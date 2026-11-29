@@ -17,10 +17,10 @@ internal static class ImageOperations
     public static ImageTarget Capture(Project project, ImageEntry image)
     {
         var root = project.Roots.SingleOrDefault(item => item.Id == image.Root.Id && item.Enabled) ??
-            throw new IOException("画像の参照ルートが無効です。");
+            throw new IOException(UiText.Get("TheImageReferenceRootIsDisabled"));
         string rootPath = image.FromArchive ? ArchiveDirectory.GetPath(project.Id, root) : root.OutputPath;
         if (!Path.GetFullPath(Path.Combine(rootPath, image.RelativePath)).Equals(image.FullPath, StringComparison.OrdinalIgnoreCase))
-            throw new IOException("画像の参照先が変わりました。");
+            throw new IOException(UiText.Get("TheImageReferenceLocationChanged"));
         using var file = VerifiedFile.Open(image.FullPath, rootPath);
         return new(image, rootPath, file.Stamp);
     }
@@ -36,7 +36,7 @@ internal static class ImageOperations
     internal static ImageMoveMatch[] PlanProjectMove(Project destination, ImageEntry[] images, CancellationToken token)
     {
         var labels = CatalogService.IndexLabels(CatalogService.ReadCheckpoints(destination, error =>
-            throw new IOException($"移動先のCheckpoint一覧を確認できません。{Environment.NewLine}{error}"), token));
+            throw new IOException(UiText.Format("CouldNotVerifyTheDestinationCheckpointList", Environment.NewLine, error)), token));
 
         return images.DistinctBy(image => image.FullPath, StringComparer.OrdinalIgnoreCase).Select(image =>
         {
@@ -45,8 +45,8 @@ internal static class ImageOperations
             return matches switch
             {
                 [var checkpoint] => new ImageMoveMatch(image, checkpoint, null),
-                [] => new(image, null, "ファイル名に一致するCheckpointがありません。"),
-                _ => new(image, null, "ファイル名に一致するCheckpointが複数あります。" + Environment.NewLine +
+                [] => new(image, null, UiText.Get("NoCheckpointMatchesTheFilename")),
+                _ => new(image, null, UiText.Get("MultipleCheckpointsMatchTheFilename") + Environment.NewLine +
                     string.Join(Environment.NewLine, matches.Select(checkpoint => checkpoint.FullPath)))
             };
         }).ToArray();
@@ -63,7 +63,7 @@ internal static class ImageOperations
 
             var current = latest[match.Image.FullPath];
             return current.Checkpoint == match.Checkpoint ? current :
-                current with { Checkpoint = null, Problem = current.Problem ?? "確認後にファイル名の一致先が変わりました。" };
+                current with { Checkpoint = null, Problem = current.Problem ?? UiText.Get("TheFilenameMatchChangedAfterConfirmation") };
         }).ToArray();
     }
 
@@ -84,9 +84,9 @@ internal static class ImageOperations
 
         string destination = Path.GetFullPath(Path.Combine(checkpointFolder, relativePath));
         if (!WorkspacePaths.Within(destination, checkpointFolder) || destination.Equals(checkpointFolder, StringComparison.OrdinalIgnoreCase))
-            throw new IOException("Archiveの保存先が正しくありません。");
+            throw new IOException(UiText.Get("TheArchiveDestinationIsInvalid"));
         if (destination.Equals(image.FullPath, StringComparison.OrdinalIgnoreCase))
-            throw new IOException("画像はすでに移動先にあります。");
+            throw new IOException(UiText.Get("TheImageIsAlreadyAtTheDestination"));
         CreateBelow(checkpointFolder, Path.GetDirectoryName(destination)!);
         return destination;
     }
@@ -97,7 +97,7 @@ internal static class ImageOperations
         if (file.TryRename(destination))
             return;
         if (!confirmCopy(sourcePath, destination))
-            throw new IOException("コピーをキャンセルしました。元画像は保存されています。");
+            throw new IOException(UiText.Get("CopyCanceledTheOriginalImageIsStillIn"));
 
         string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -108,7 +108,7 @@ internal static class ImageOperations
                 input.CopyTo(output);
                 output.Flush(flushToDisk: true);
                 if (output.Length != file.Stamp.Length)
-                    throw new IOException("コピーした画像のサイズが元画像と一致しません。");
+                    throw new IOException(UiText.Get("TheCopiedImageSizeDiffersFromTheOriginal"));
             }
             if (preserveLastWrite)
                 File.SetLastWriteTimeUtc(temporary, DateTime.FromFileTimeUtc(file.Stamp.LastWrite));
@@ -127,7 +127,7 @@ internal static class ImageOperations
     {
         checkpoint.RequireUniquePath();
         if (source.Image.CheckpointPath != checkpoint.RelativePath)
-            throw new IOException("選んだ画像の所属を確認してください。");
+            throw new IOException(UiText.Get("VerifyWhichCheckpointOwnsTheSelectedImage"));
         using var model = VerifiedFile.Open(checkpoint.FullPath, checkpoint.RootPath);
         SaveThumbnail(checkpoint, model.Stamp, EncodeThumbnail(source), overwrite: true);
         return Path.ChangeExtension(checkpoint.FullPath, ".jpg");
@@ -175,7 +175,7 @@ internal static class ImageOperations
             }
         }
 
-        string counts = $"登録 {registered} 件 / 設定済み {existing} 件 / 候補画像なし {noImages} 件 / 参照先の重複 {ambiguous} 件 / 失敗 {errors.Count} 件";
+        string counts = UiText.Format("AddedAlreadySetNoCandidateImageDuplicateLocations", registered, existing, noImages, ambiguous, errors.Count);
         return errors.Count == 0 ? counts : counts + Environment.NewLine + Environment.NewLine +
             string.Join(Environment.NewLine + Environment.NewLine, errors);
     }
@@ -190,7 +190,7 @@ internal static class ImageOperations
             try { return EncodeThumbnail(Capture(project, image)); }
             catch (Exception error) when (MainWindow.IsOperationError(error)) { firstError ??= error; }
         }
-        throw new IOException($"候補画像を読み込めません。{Environment.NewLine}{firstError?.Message}", firstError);
+        throw new IOException(UiText.Format("CouldNotLoadTheCandidateImages", Environment.NewLine, firstError?.Message), firstError);
     }
 
     private static JpegBitmapEncoder EncodeThumbnail(ImageTarget source)
@@ -218,7 +218,7 @@ internal static class ImageOperations
             if (!overwrite && HasThumbnail(checkpoint))
                 return false;
             if (overwrite && File.Exists(destination) && File.GetAttributes(destination).HasFlag(FileAttributes.ReparsePoint))
-                throw new IOException("リンクになっている代表サムネイルは置き換えられません。");
+                throw new IOException(UiText.Get("CouldNotReplaceTheLinkedThumbnail"));
             try { File.Move(temporary, destination, overwrite); }
             catch (IOException) when (!overwrite && Path.Exists(destination)) { return false; }
             return true;
@@ -324,7 +324,7 @@ internal static class ImageOperations
     {
         checkpoint.RequireUniquePath();
         if (!root.Enabled || !checkpoint.Project.Roots.Contains(root) || !Directory.Exists(root.OutputPath))
-            throw new IOException("接続中で有効な参照ルートを選んでください。");
+            throw new IOException(UiText.Get("SelectAnEnabledConnectedReferenceRoot"));
         using (VerifiedFile.Open(checkpoint.FullPath, checkpoint.RootPath)) { }
         string archive = ArchiveDirectory.GetPath(checkpoint.Project.Id, root);
         ArchiveDirectory.EnsureExists(root, archive, CancellationToken.None);

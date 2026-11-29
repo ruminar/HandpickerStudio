@@ -53,14 +53,14 @@ public sealed class GitHubUpdates : IDisposable
         var matches = assets.Where(asset => asset.GetProperty("name").GetString() == name).ToArray();
         if (matches is not [var item] || item.GetProperty("state").GetString() != "uploaded" ||
             !item.GetProperty("size").TryGetInt64(out long size) || size <= 0 || size > maxSize)
-            throw new InvalidDataException($"配布物を確認できません。{name}");
+            throw new InvalidDataException(UiText.Format("CouldNotVerifyTheApplicationPackage", name));
         return new UpdateAsset(name, size, item.TryGetProperty("digest", out var digest) ? digest.GetString() : null);
     }
 
     public async Task StageAsync(UpdateCandidate candidate, UpdateLayout layout, CancellationToken token)
     {
         if (UpdateLayout.Exists(layout.AttemptPath))
-            throw new IOException("前回の更新の後処理を待っています。HandpickerStudioを起動し直してください。");
+            throw new IOException(UiText.Get("ThePreviousUpdateIsStillCleaningUpRestart"));
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromMinutes(10));
         string temporary = layout.NewWorkDirectory();
@@ -70,7 +70,7 @@ public sealed class GitHubUpdates : IDisposable
             byte[] signatures = await DownloadSmallAsync(candidate.Tag, candidate.Signatures, deadline.Token);
             var manifest = UpdatePackage.ReadManifest(manifestBytes, signatures, profile, candidate.Version);
             if (candidate.Zip.Size != manifest.Size || !MatchesDigest(candidate.Zip.Digest, manifest.Sha256))
-                throw new InvalidDataException("GitHub Releasesと署名済みマニフェストのZIP情報が一致しません。");
+                throw new InvalidDataException(UiText.Get("TheGitHubReleaseZIPDoesNotMatchThe"));
 
             using (var response = await GetAssetAsync(candidate.Tag, candidate.Zip.Name, deadline.Token))
             using (var file = new FileStream(Path.Combine(temporary, "package.zip"), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
@@ -100,7 +100,7 @@ public sealed class GitHubUpdates : IDisposable
         await CopyResponseAsync(response, output, asset.Size, token);
         output.Position = 0;
         if (!MatchesDigest(asset.Digest, UpdatePackage.Hash(output)))
-            throw new InvalidDataException($"配布物のハッシュが一致しません。{asset.Name}");
+            throw new InvalidDataException(UiText.Format("ThePackageHashDoesNotMatch", asset.Name));
         return output.ToArray();
     }
 
@@ -114,7 +114,7 @@ public sealed class GitHubUpdates : IDisposable
         {
             if (uri.Scheme != Uri.UriSchemeHttps || !uri.IsDefaultPort || uri.UserInfo.Length != 0 ||
                 uri.Host is not ("github.com" or "release-assets.githubusercontent.com" or "objects.githubusercontent.com"))
-                throw new InvalidDataException("配布ファイルのリダイレクト先が許可されていません。");
+                throw new InvalidDataException(UiText.Get("TheDownloadRedirectedToAnUnapprovedLocation"));
             var response = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, token);
             if (response.IsSuccessStatusCode)
                 return response;
@@ -126,11 +126,11 @@ public sealed class GitHubUpdates : IDisposable
                 {
                     uri = new Uri(uri, location);
                     if (uri.Host == "github.com")
-                        throw new InvalidDataException("別のGitHubリリースへのリダイレクトを拒否しました。");
+                        throw new InvalidDataException(UiText.Get("TheDownloadRedirectedToADifferentGitHubRelease"));
                 }
             }
         }
-        throw new InvalidDataException("配布ファイルのリダイレクト回数が上限を超えました。");
+        throw new InvalidDataException(UiText.Get("TheDownloadExceededTheRedirectLimit"));
     }
 
     private static async Task<byte[]> ReadSmallAsync(HttpResponseMessage response, int maxBytes, CancellationToken token)
@@ -146,7 +146,7 @@ public sealed class GitHubUpdates : IDisposable
     {
         if (expected < 0 || expected > maximum ||
             (response.Content.Headers.ContentLength is { } length && length != expected))
-            throw new InvalidDataException("配布ファイルのサイズが不正です。");
+            throw new InvalidDataException(UiText.Get("TheDownloadFileSizeIsInvalid"));
         using var input = await response.Content.ReadAsStreamAsync(token);
         byte[] buffer = new byte[64 * 1024];
         long copied = 0;
@@ -155,11 +155,11 @@ public sealed class GitHubUpdates : IDisposable
         {
             copied += count;
             if (copied > expected)
-                throw new InvalidDataException("ダウンロードサイズが上限を超えています。");
+                throw new InvalidDataException(UiText.Get("TheDownloadExceedsTheSizeLimit"));
             await output.WriteAsync(buffer.AsMemory(0, count), token);
         }
         if (exact && copied != expected)
-            throw new InvalidDataException("ダウンロードが途中で終了しました。");
+            throw new InvalidDataException(UiText.Get("TheDownloadEndedBeforeItCompleted"));
     }
 
     public void Dispose() => client.Dispose();

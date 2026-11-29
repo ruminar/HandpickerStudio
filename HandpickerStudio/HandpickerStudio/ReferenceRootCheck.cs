@@ -22,7 +22,7 @@ internal sealed class ReferenceRootCheck
             try { outputs.Add((root, ArchiveDirectory.ResolvePhysicalPath(root.OutputPath, token))); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                check.OutputErrors.Add(root.Id, $"「{root.Name}」のOutputを確認できません。{root.OutputPath}\n{error.Message}");
+                check.OutputErrors.Add(root.Id, UiText.Format("CouldNotVerifyOutputFor", root.Name, root.OutputPath, error.Message));
             }
         }
 
@@ -34,7 +34,7 @@ internal sealed class ReferenceRootCheck
             if (path is not null)
                 archives.Add((root, path));
             else if (root.Enabled)
-                check.ArchiveErrors.Add(root.Id, $"「{root.Name}」のArchiveを確認できません。{root.ArchivePath}\n{error}");
+                check.ArchiveErrors.Add(root.Id, UiText.Format("CouldNotVerifyArchiveFor", root.Name, root.ArchivePath, error));
         }
 
         string cachePath = WorkspacePaths.CacheBase(project);
@@ -61,7 +61,7 @@ internal sealed class ReferenceRootCheck
                 AddConflict(null, $"cache {cachePath}");
 
             void AddConflict(Guid? otherId, string destination) =>
-                check.Conflicts.Add(new(output.Id, otherId, $"参照先の実体が重複しています。\n{source}\n{destination}"));
+                check.Conflicts.Add(new(output.Id, otherId, UiText.Format("ReferenceLocationsOverlap2", source, destination)));
         }
         return check;
 

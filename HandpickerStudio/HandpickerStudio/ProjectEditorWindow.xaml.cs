@@ -24,7 +24,7 @@ public partial class ProjectEditorWindow : Window
         originalProject = project;
         this.viewModel = viewModel;
         projectId = project?.Id ?? Guid.NewGuid();
-        Title = project is null ? "プロジェクトを登録" : "プロジェクト設定";
+        Title = project is null ? UiText.Get("AddProject") : UiText.Get("ProjectSettings");
         NameInput.Text = project?.Name ?? "";
         CheckpointInput.Text = project?.CheckpointPath ?? "";
         EvaluationInput.Text = project?.EvaluationPath ?? "";
@@ -41,7 +41,7 @@ public partial class ProjectEditorWindow : Window
         RatingTransferTab.Visibility = project is null ? Visibility.Collapsed : Visibility.Visible;
         RatingTransferActions.IsEnabled = project is { EvaluationPath.Length: > 0 };
         if (!RatingTransferActions.IsEnabled)
-            RatingTransferDescription.Text = "基本設定で評価JSONを指定して保存してください。";
+            RatingTransferDescription.Text = UiText.Get("SelectARatingsJSONInGeneralAndSave");
         if (showRoots)
             EditorTabs.SelectedItem = RootsTab;
         AdvancedSettings.IsExpanded = project is not null && ComfyUiInput.Text.Length == 0;
@@ -69,7 +69,7 @@ public partial class ProjectEditorWindow : Window
             originalProject is not { } project || viewModel.SelectedProject?.Id != project.Id)
             return;
 
-        await RunProjectOperationAsync(ThumbnailReport, "登録中…", () => viewModel.RegisterMissingThumbnailsAsync(project));
+        await RunProjectOperationAsync(ThumbnailReport, UiText.Get("AddingProject"), () => viewModel.RegisterMissingThumbnailsAsync(project));
     }
 
     private async Task RunProjectOperationAsync(TextBox report, string progress, Func<Task<string>> operation)
@@ -118,7 +118,7 @@ public partial class ProjectEditorWindow : Window
 
                     var suite = SuitePicker.SelectedItem as DetectedSuite;
                     if (suite is null && detected.Suites.Count(candidate => candidate.HasEvaluation) > 1)
-                        throw new ArgumentException("使用するHandpickerSuiteのデータフォルダーを選択してください。");
+                        throw new ArgumentException(UiText.Get("SelectTheHandpickerSuiteDataFolderToUse"));
                     var modelFolders = detected.Checkpoints;
                     edited = WorkspacePaths.Normalize(new Project(projectId, NameInput.Text, modelFolders[0].Path,
                         suite?.EvaluationPath ?? "", CacheInput.Text, imageRoots,
@@ -166,9 +166,9 @@ public partial class ProjectEditorWindow : Window
 
         string paths = string.Join(Environment.NewLine + Environment.NewLine, warnings.Select(root =>
             $"{root.Name}{Environment.NewLine}{root.OutputPath}{Environment.NewLine}→ {root.ArchivePath}"));
-        return MessageBox.Show(this, "別のドライブやネットワーク共有への移動では、コピーの完了を確認してから元画像を削除します。" +
-            $"{Environment.NewLine}この参照ルート設定を保存しますか？{Environment.NewLine}{Environment.NewLine}{paths}",
-            "Archiveの保存先を確認", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+        return MessageBox.Show(this, UiText.Get("MovingAcrossDrivesOrNetworkSharesCopiesThe") +
+            UiText.Format("SaveTheseReferenceRootSettings", Environment.NewLine, Environment.NewLine, Environment.NewLine, paths),
+            UiText.Get("ConfirmTheArchiveLocation"), MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
     }
 
     private async void Detect(object sender, RoutedEventArgs e) => await DetectInstallationAsync();
@@ -191,13 +191,13 @@ public partial class ProjectEditorWindow : Window
         ErrorText.Text = "";
         if (!automatic)
         {
-            DetectionStatus.Text = "ComfyUI_windows_portable またはComfyUI本体のフォルダーを選択してください。";
+            DetectionStatus.Text = UiText.Get("SelectComfyUIWindowsPortableOrTheComfyUIApplication");
             return false;
         }
 
         using var request = new CancellationTokenSource();
         pendingDetection = request;
-        DetectionStatus.Text = "ComfyUIの参照先を確認中…";
+        DetectionStatus.Text = UiText.Get("CheckingComfyUIPaths");
         try
         {
             if (debounce)
@@ -213,7 +213,7 @@ public partial class ProjectEditorWindow : Window
             DetectedFolders.Text = string.Join(Environment.NewLine, detected.CheckpointLines);
             DetectedFolders.Visibility = detected.CheckpointLines.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             if (detected.CheckpointLines.Length == 0)
-                DetectionStatus.Text += $"{Environment.NewLine}存在するCheckpointフォルダーが見つかりませんでした。";
+                DetectionStatus.Text += UiText.Format("NoExistingCheckpointFoldersWereFound", Environment.NewLine);
             if (string.IsNullOrWhiteSpace(NameInput.Text))
                 NameInput.Text = SuggestedName(detected.SelectedPath);
             string lastSuite = preferredSuite.Length == 0 ? originalProject?.EvaluationPath ?? "" : preferredSuite;
@@ -230,7 +230,7 @@ public partial class ProjectEditorWindow : Window
         {
             if (!request.IsCancellationRequested && initialized)
             {
-                DetectionStatus.Text = "ComfyUIの参照先を検出できませんでした。";
+                DetectionStatus.Text = UiText.Get("CouldNotDetectTheComfyUIPaths");
                 ErrorText.Text = exception.Message;
             }
             return false;
@@ -265,13 +265,13 @@ public partial class ProjectEditorWindow : Window
             return;
 
         SuiteStatus.Text = SuitePicker.SelectedItem is DetectedSuite suite ? suite.Details :
-            detected.Suites.Length == 0 ? "HandpickerSuiteが見つかりませんでした。" : "データフォルダーを選択すると確認結果が表示されます。";
+            detected.Suites.Length == 0 ? UiText.Get("HandpickerSuiteWasNotFound") : UiText.Get("SelectADataFolderToSeeTheCheck");
     }
 
     private void AddRoot(object sender, RoutedEventArgs e)
     {
         CommitRootEdits();
-        var root = new RootDraft(new(Guid.NewGuid(), "参照ルート", "", "", true));
+        var root = new RootDraft(new(Guid.NewGuid(), UiText.Get("ReferenceRoots"), "", "", true));
         roots.Add(root);
         RootsGrid.SelectedItem = root;
         RootsGrid.ScrollIntoView(root);
@@ -292,7 +292,7 @@ public partial class ProjectEditorWindow : Window
 
     private void BrowseEvaluation(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Title = "HandpickerSuiteの評価JSONを選択", Filter = "JSON (*.json)|*.json" };
+        var dialog = new OpenFileDialog { Title = UiText.Get("SelectTheHandpickerSuiteRatingsJSON"), Filter = "JSON (*.json)|*.json" };
         if (dialog.ShowDialog(this) == true)
             EvaluationInput.Text = dialog.FileName;
     }
@@ -306,7 +306,7 @@ public partial class ProjectEditorWindow : Window
         CommitRootEdits();
         if (RootsGrid.SelectedItem is not RootDraft root)
         {
-            ErrorText.Text = "編集する参照ルートを選択してください。";
+            ErrorText.Text = UiText.Get("SelectAReferenceRootToEdit");
             return;
         }
 
@@ -325,7 +325,7 @@ public partial class ProjectEditorWindow : Window
 
     private string? PickFolder(string currentPath)
     {
-        var dialog = new OpenFolderDialog { Title = "フォルダーを選択" };
+        var dialog = new OpenFolderDialog { Title = UiText.Get("SelectFolder") };
         if (Path.IsPathFullyQualified(currentPath.Trim()))
             dialog.InitialDirectory = currentPath.Trim();
         return dialog.ShowDialog(this) == true ? dialog.FolderName : null;

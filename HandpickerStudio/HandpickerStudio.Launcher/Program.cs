@@ -32,6 +32,7 @@ internal static partial class Program
                 return 1;
 
             var installation = new UpdateLayout(Path.GetDirectoryName(Binary)!);
+            LoadLanguage(installation);
             installation.EnsureUpdateDirectories();
             string worker = Path.Combine(installation.UpdateDirectory, $"worker-{Guid.NewGuid():N}.exe");
             File.Copy(Binary, worker, overwrite: false);
@@ -40,7 +41,7 @@ internal static partial class Program
         }
         catch (Exception error) when (IsUpdateError(error))
         {
-            Notify("HandpickerStudioを起動できません", error.Message);
+            Notify(UiText.Get("HandpickerStudioCouldNotStart"), error.Message);
             return 1;
         }
     }
@@ -51,6 +52,7 @@ internal static partial class Program
         if (!name.StartsWith("worker-", StringComparison.Ordinal) || !Guid.TryParseExact(name[7..], "N", out _) ||
             !UpdateLayout.PathEquals(Path.GetDirectoryName(Binary)!, layout.UpdateDirectory))
             return 1;
+        LoadLanguage(layout);
         try
         {
             using var source = Process.GetProcessById(parent);
@@ -101,13 +103,20 @@ internal static partial class Program
                 try { updater.Recover(state); }
                 catch (Exception recovery) when (IsUpdateError(recovery))
                 {
-                    Notify("更新の復旧に確認が必要です", $"{error.Message}\n{recovery.Message}");
+                    Notify(UiText.Get("UpdateRecoveryNeedsAttention"), $"{error.Message}\n{recovery.Message}");
                     return 1;
                 }
-                Notify("HandpickerStudioの更新結果", $"現在の版 {state.Current} を起動します。\n{error.Message}");
+                Notify(UiText.Get("HandpickerStudioUpdateResult"), UiText.Format("StartingTheCurrentVersion", state.Current, error.Message));
             }
             updater.RemoveObsolete(state);
         }
+    }
+
+    private static void LoadLanguage(UpdateLayout layout)
+    {
+        if (UpdateLayout.Exists(layout.Data))
+            UpdateLayout.RequireDirectory(layout.Data);
+        UiText.LoadPreference(Path.Combine(layout.Data, "settings.json"), Path.Combine(layout.Root, "settings.json"));
     }
 
     private static FileStream OpenInstallationLock(string path)
@@ -115,7 +124,7 @@ internal static partial class Program
         try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
         catch (IOException error) when ((error.HResult & 0xffff) is 32 or 33)
         {
-            throw new IOException("この展開先のHandpickerStudioは起動中か、更新中です。", error);
+            throw new IOException(UiText.Get("HandpickerStudioIsRunningOrUpdatingInThisFolder"), error);
         }
     }
 
@@ -143,7 +152,7 @@ internal static partial class Program
         CheckApplication(layout, version);
         using var probe = Start(layout.ApplicationPath(version), layout.Root, "--probe", layout.Root);
         if (!probe.WaitForExit(30000) || probe.ExitCode != 0)
-            throw new IOException($"バージョン {version} の起動を確認できませんでした。");
+            throw new IOException(UiText.Format("CouldNotVerifyThatVersionStarts", version));
     }
 
     internal static Process Start(string exe, string workingDirectory, params string[] arguments)
@@ -152,7 +161,7 @@ internal static partial class Program
         var start = new ProcessStartInfo(exe) { WorkingDirectory = workingDirectory, UseShellExecute = false };
         foreach (string argument in arguments)
             start.ArgumentList.Add(argument);
-        return Process.Start(start) ?? throw new IOException($"起動できません。{exe}");
+        return Process.Start(start) ?? throw new IOException(UiText.Format("CouldNotStart", exe));
     }
 
     private static bool LegacyDataNeedsMigration(UpdateLayout layout)
@@ -163,7 +172,7 @@ internal static partial class Program
         {
             UpdateLayout.RequireDirectory(layout.Data);
             if (legacy && !File.Exists(Path.Combine(layout.Data, ".legacy-imported")))
-                throw new IOException("旧配置とdataフォルダーの両方に保存情報があります。内容を確認してから起動してください。");
+                throw new IOException(UiText.Get("SavedDataExistsInBothTheOldLocation"));
             return false;
         }
         return legacy;
@@ -223,7 +232,7 @@ internal static partial class Program
         }
         input.Position = 0;
         if (UpdatePackage.Hash(input) != UpdatePackage.HashFile(destination))
-            throw new IOException($"設定の引き継ぎを検証できません。{source}");
+            throw new IOException(UiText.Format("CouldNotVerifyTheSettingsMigration", source));
     }
 
     internal static bool IsUpdateError(Exception error) => error is IOException or UnauthorizedAccessException or InvalidDataException or

@@ -1,5 +1,6 @@
 <Window x:Class="HandpickerStudio.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:loc="clr-namespace:HandpickerStudio"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:HandpickerStudio"
         Style="{StaticResource StudioWindowStyle}" Title="HandpickerStudio" Width="1130" Height="760" MinWidth="790" MinHeight="510"
@@ -70,17 +71,17 @@
                 BorderThickness="0,0,0,1" Padding="18,14">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Left" Text="HandpickerStudio" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center" />
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button Content="登録" Click="AddProject" IsEnabled="{Binding CanSave}" Margin="0,0,6,0" />
-                    <Button Content="設定" Click="EditProject" IsEnabled="{Binding CanEditProject}" Margin="0,0,6,0" />
-                    <Button Content="登録解除" Click="RemoveProject" IsEnabled="{Binding CanEditProject}" Margin="0,0,6,0" />
-                    <Button Content="更新" Click="Reload" Margin="0,0,6,0" />
-                    <Button x:Name="AppUpdateButton" Content="アプリの更新を確認" Click="CheckForAppUpdate" Margin="0,0,6,0" />
-                    <Button Content="アプリの設定" Click="EditAppearance" IsEnabled="{Binding CanSave}" />
-                </StackPanel>
-                <ComboBox x:Name="ProjectPicker" ItemsSource="{Binding Projects}" DisplayMemberPath="Name"
-                          SelectedItem="{Binding SelectedProject, Mode=TwoWay}" AutomationProperties.Name="プロジェクト"
-                          Margin="22,0,14,0" MinWidth="115" Padding="7,4" VerticalContentAlignment="Center" />
+                <ComboBox DockPanel.Dock="Left" x:Name="ProjectPicker" ItemsSource="{Binding Projects}" DisplayMemberPath="Name"
+                          SelectedItem="{Binding SelectedProject, Mode=TwoWay}" AutomationProperties.Name="{loc:Text Project}"
+                          Margin="18,0,14,0" Width="180" Padding="7,4" VerticalAlignment="Center" VerticalContentAlignment="Center" />
+                <WrapPanel HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Content="{loc:Text Add}" Click="AddProject" IsEnabled="{Binding CanSave}" Margin="0,0,6,0" />
+                    <Button Content="{loc:Text Settings}" Click="EditProject" IsEnabled="{Binding CanEditProject}" Margin="0,0,6,0" />
+                    <Button Content="{loc:Text RemoveProject}" Click="RemoveProject" IsEnabled="{Binding CanEditProject}" Margin="0,0,6,0" />
+                    <Button Content="{loc:Text Refresh}" Click="Reload" Margin="0,0,6,0" />
+                    <Button x:Name="AppUpdateButton" Content="{loc:Text CheckForUpdates}" Click="CheckForAppUpdate" Margin="0,0,6,0" />
+                    <Button Content="{loc:Text AppSettings}" Click="EditAppearance" IsEnabled="{Binding CanSave}" />
+                </WrapPanel>
             </DockPanel>
         </Border>
 
@@ -88,9 +89,9 @@
                 BorderThickness="0,1,0,0" Padding="18,7">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" />
-                <Button DockPanel.Dock="Left" Content="確認事項" Click="ShowWarnings" Margin="0,0,8,0"
+                <Button DockPanel.Dock="Left" Content="{loc:Text Warnings}" Click="ShowWarnings" Margin="0,0,8,0"
                         Visibility="{Binding HasWarnings, Converter={StaticResource BooleanVisibility}}" />
-                <Button DockPanel.Dock="Left" Content="名前の重複" Click="ShowCollisions" Foreground="{DynamicResource WarningBrush}"
+                <Button DockPanel.Dock="Left" Content="{loc:Text NameConflicts}" Click="ShowCollisions" Foreground="{DynamicResource WarningBrush}"
                         Visibility="{Binding HasCollisions, Converter={StaticResource BooleanVisibility}}" />
                 <TextBlock />
             </DockPanel>
@@ -116,19 +117,19 @@
                                     PreviewMouseRightButtonDown="CheckpointMenuTarget" ContextMenuOpening="PrepareCheckpointMenu">
                             <StackPanel.ContextMenu>
                                 <ContextMenu>
-                                    <MenuItem x:Name="RatingMenu" Header="評価を変更" />
-                                    <MenuItem x:Name="ArchiveMenu" Header="アーカイブ化" Click="ArchiveSelectedCheckpoints" />
-                                    <MenuItem x:Name="RestoreArchiveMenu" Header="アーカイブ化解除" Click="RestoreSelectedCheckpoints" />
-                                    <MenuItem x:Name="DisposeMenu" Header="Checkpointを廃棄…" Click="DisposeCheckpoint" />
-                                    <MenuItem Header="廃棄後処理を再開" Click="ResumeDisposal" />
+                                    <MenuItem x:Name="RatingMenu" Header="{loc:Text ChangeRating}" />
+                                    <MenuItem x:Name="ArchiveMenu" Header="{loc:Text ArchiveImages}" Click="ArchiveSelectedCheckpoints" />
+                                    <MenuItem x:Name="RestoreArchiveMenu" Header="{loc:Text UndoArchive}" Click="RestoreSelectedCheckpoints" />
+                                    <MenuItem x:Name="DisposeMenu" Header="{loc:Text RetireCheckpoint2}" Click="DisposeCheckpoint" />
+                                    <MenuItem Header="{loc:Text ResumeRetirementCleanup}" Click="ResumeDisposal" />
                                 </ContextMenu>
                             </StackPanel.ContextMenu>
                         </StackPanel>
                     </DockPanel>
                 </TabItem>
-                <TabItem Header="参照ルート">
+                <TabItem Header="{loc:Text ReferenceRoots}">
                     <DockPanel Margin="8">
-                        <Button DockPanel.Dock="Bottom" Content="参照ルートを編集" Click="EditRoots"
+                        <Button DockPanel.Dock="Bottom" Content="{loc:Text EditReferenceRoots}" Click="EditRoots"
                                 IsEnabled="{Binding CanEditProject}" Margin="0,8,0,0" />
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <ItemsControl ItemsSource="{Binding Roots}">
@@ -160,7 +161,7 @@
                     BorderThickness="1" CornerRadius="6" Padding="14">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                        <Button DockPanel.Dock="Right" Content="開く" Click="OpenSelectedImage" Margin="10,0,0,0"
+                        <Button DockPanel.Dock="Right" Content="{loc:Text Open}" Click="OpenSelectedImage" Margin="10,0,0,0"
                                 VerticalAlignment="Center">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -173,11 +174,11 @@
                             </Button.Style>
                         </Button>
                         <ComboBox x:Name="GalleryViewPicker" DockPanel.Dock="Right" VerticalAlignment="Center" MinWidth="106"
-                                  AutomationProperties.Name="画像の表示形式" ToolTip="タイルでは Ctrl＋ホイールでサイズを変更"
+                                  AutomationProperties.Name="{loc:Text ImageLayout}" ToolTip="{loc:Text CtrlMouseWheelResizesTiles}"
                                   SelectedIndex="{Binding GalleryViewIndex, Mode=OneWay}" SelectionChanged="ChangeGalleryView">
-                            <ComboBoxItem Content="一覧" />
-                            <ComboBoxItem Content="タイル" />
-                            <ComboBoxItem Content="タイル(簡易)" />
+                            <ComboBoxItem Content="{loc:Text List}" />
+                            <ComboBoxItem Content="{loc:Text Tiles}" />
+                            <ComboBoxItem Content="{loc:Text ImageOnlyTiles}" />
                         </ComboBox>
                         <StackPanel>
                             <TextBlock Text="{Binding GalleryTitle}" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -195,10 +196,10 @@
                                  VirtualizingPanel.ScrollUnit="Item">
                             <ListBox.ContextMenu>
                                 <ContextMenu>
-                                    <MenuItem x:Name="RecycleImagesMenu" Header="ごみ箱へ移動" InputGestureText="Delete" Click="RecycleSelectedImages" />
-                                    <MenuItem x:Name="MoveImagesMenu" Header="プロジェクトへ移動…" Click="MoveSelectedImages" />
-                                    <MenuItem x:Name="ThumbnailMenu" Header="代表サムネイルに設定" Click="SetSelectedThumbnail" />
-                                    <MenuItem x:Name="ReleaseLegacyHoldsMenu" Header="旧版の保留を解除…" Click="ReleaseLegacyHolds" Visibility="Collapsed" />
+                                    <MenuItem x:Name="RecycleImagesMenu" Header="{loc:Text MoveToRecycleBin}" InputGestureText="Delete" Click="RecycleSelectedImages" />
+                                    <MenuItem x:Name="MoveImagesMenu" Header="{loc:Text MoveToProject}" Click="MoveSelectedImages" />
+                                    <MenuItem x:Name="ThumbnailMenu" Header="{loc:Text SetAsThumbnail}" Click="SetSelectedThumbnail" />
+                                    <MenuItem x:Name="ReleaseLegacyHoldsMenu" Header="{loc:Text ClearLegacyHold2}" Click="ReleaseLegacyHolds" Visibility="Collapsed" />
                                 </ContextMenu>
                             </ListBox.ContextMenu>
                             <ListBox.Style>

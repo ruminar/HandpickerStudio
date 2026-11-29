@@ -30,7 +30,7 @@ internal static class RatingTransfer
     public static string Export(Project project, string path, bool includeDeletedHistory)
     {
         if (project.EvaluationPath.Length == 0)
-            throw new IOException("評価JSONが未指定です。プロジェクト設定から指定できます。");
+            throw new IOException(UiText.Get("NoRatingsJSONIsConfiguredSelectOneIn"));
 
         var (ratings, deleted) = ReadExportSnapshot(project, includeDeletedHistory);
         var models = ratings.Length == 0 ? [] : ReadModels(project);
@@ -73,7 +73,7 @@ internal static class RatingTransfer
             File.Move(temporary, path);
         }
         finally { File.Delete(temporary); }
-        return $"書き出し {entries.Count} 件 / 廃棄履歴 {deleted.Length} 件 / スキップ {skipped} 件{Environment.NewLine}{path}";
+        return UiText.Format("ExportedRetirementRecordsSkipped", entries.Count, deleted.Length, skipped, Environment.NewLine, path);
     }
 
     private static (KeyValuePair<string, Rating>[] Ratings, DeletedCheckpoint[] Deleted) ReadExportSnapshot(Project project, bool includeDeletedHistory)
@@ -93,7 +93,7 @@ internal static class RatingTransfer
         if (document.ValueKind != JsonValueKind.Object || !document.TryGetProperty("format_version", out var version) ||
             version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int format) || format != 1 ||
             !document.TryGetProperty("evaluations", out var evaluations) || evaluations.ValueKind != JsonValueKind.Array)
-            throw new InvalidDataException("HandpickerSuite互換の評価JSON（format_version 1）を指定してください。");
+            throw new InvalidDataException(UiText.Get("SelectAHandpickerSuiteCompatibleRatingsJSONFormatVersion"));
 
         var deleted = DeletedCheckpointHistory.ReadTransfer(document);
         int skipped = 0, missing = 0, ambiguous = 0, unchanged = 0;
@@ -185,15 +185,15 @@ internal static class RatingTransfer
             }
         }
         string? notice = suite.SaveImportedRatings(accepted, plan.Deleted, out int historyAdded);
-        string result = $"適用 {accepted.Count} 件 / 変更なし {plan.Unchanged} 件 / 一致なし {plan.Missing} 件 / " +
-            $"複数一致・競合 {plan.Ambiguous} 件 / スキップ {plan.Skipped + plan.Changes.Length - accepted.Count} 件" +
-            (plan.Deleted.Length == 0 ? "" : $"{Environment.NewLine}廃棄履歴に追加 {historyAdded} 件");
+        string result = UiText.Format("AppliedUnchangedNoMatch", accepted.Count, plan.Unchanged, plan.Missing) +
+            UiText.Format("AmbiguousOrConflictingSkipped", plan.Ambiguous, plan.Skipped + plan.Changes.Length - accepted.Count) +
+            (plan.Deleted.Length == 0 ? "" : UiText.Format("RetirementRecordsAdded", Environment.NewLine, historyAdded));
         return string.Join(Environment.NewLine, new[] { result, notice }.OfType<string>().Concat(rejected));
     }
 
     private static ((string Name, long Size) Identity, Checkpoint Model)[] ReadModels(Project project)
     {
-        var checkpoints = CatalogService.ReadCheckpoints(project, error => throw new IOException($"Checkpointをすべて確認できません。{error}"),
+        var checkpoints = CatalogService.ReadCheckpoints(project, error => throw new IOException(UiText.Format("CouldNotVerifyAllCheckpoints", error)),
             CancellationToken.None);
         return checkpoints.Select(checkpoint =>
             ((Path.GetFileName(checkpoint.RelativePath), new FileInfo(checkpoint.FullPath).Length), checkpoint)).ToArray();

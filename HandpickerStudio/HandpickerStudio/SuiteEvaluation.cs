@@ -29,7 +29,7 @@ internal sealed class SuiteEvaluation : IDisposable
     public SuiteEvaluation(Project project)
     {
         if (!IsConfigured(project))
-            throw new IOException("HandpickerSuiteの連携対応版を起動してから評価を変更してください。");
+            throw new IOException(UiText.Get("StartACompatibleVersionOfHandpickerSuiteBeforeChanging"));
         projectId = project.Id;
         databasePath = project.EvaluationPath;
         string dataPath = Path.GetDirectoryName(databasePath)!;
@@ -41,18 +41,18 @@ internal sealed class SuiteEvaluation : IDisposable
             if (manifest["protocolVersion"]?.GetValue<int>() != 1 ||
                 manifest["checkpointRoots"] is not JsonArray checkpointRoots || checkpointRoots.Count == 0 ||
                 manifest["deleteQueuePath"]?.GetValue<string>() is not { } queue || !Path.IsPathFullyQualified(queue))
-                throw new InvalidDataException("HandpickerSuiteの連携情報を確認できません。");
+                throw new InvalidDataException(UiText.Get("CouldNotVerifyTheHandpickerSuiteIntegrationInformation"));
             roots = checkpointRoots.Select(item => WorkspacePaths.Normalize(item!.GetValue<string>())).ToArray();
             queuePath = queue;
             outputCheckpointPath = GetOutputCheckpointPath(queuePath);
             database = ReadObject(databasePath);
             if (database["version"]?.GetValue<int>() != 1 || database["statuses"] is not JsonObject entries)
-                throw new InvalidDataException("評価JSONの形式に対応していません。");
+                throw new InvalidDataException(UiText.Get("TheRatingsJSONFormatIsNotSupported"));
             var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var (key, entry) in entries)
             {
                 if (!keys.Add(key) || entry is not JsonObject || !ParseRating(entry["status"]?.GetValue<string>(), out _))
-                    throw new InvalidDataException("評価JSONに重複または無効な評価があります。");
+                    throw new InvalidDataException(UiText.Get("TheRatingsJSONContainsDuplicateOrInvalidRatings"));
             }
             statuses = entries;
         }
@@ -68,7 +68,7 @@ internal sealed class SuiteEvaluation : IDisposable
         checkpoint.RequireUniquePath();
         if (statuses.Any(item => item.Key.Equals(checkpoint.RelativePath, StringComparison.OrdinalIgnoreCase) &&
             item.Key != checkpoint.RelativePath))
-            throw new IOException("評価キーの大文字小文字が実ファイルと異なります。");
+            throw new IOException(UiText.Get("TheRatingKeyDiffersFromTheFilenameIn"));
 
         using var file = VerifiedFile.Open(checkpoint.FullPath, checkpoint.RootPath);
         int matches = 0;
@@ -82,11 +82,11 @@ internal sealed class SuiteEvaluation : IDisposable
                 continue;
             using var verified = VerifiedFile.Open(candidate, root);
             if (verified.Stamp != file.Stamp || ++matches > 1)
-                throw new IOException("Suiteの評価キーが複数または別のCheckpointを指しています。");
+                throw new IOException(UiText.Get("TheSuiteRatingKeyPointsToMultipleCheckpoints"));
         }
 
         if (matches != 1)
-            throw new IOException("SuiteのCheckpoint参照先と一致しません。");
+            throw new IOException(UiText.Get("TheLocationDoesNotMatchTheSuiteCheckpoint"));
         return file.Stamp;
     }
 
@@ -118,13 +118,13 @@ internal sealed class SuiteEvaluation : IDisposable
             return notice;
         if (notice is not null)
             failures.Add(notice);
-        return $"評価を変更 {updated} 件。変更できなかった項目があります。{Environment.NewLine}{string.Join(Environment.NewLine, failures)}";
+        return UiText.Format("ChangedRatingsSomeRatingsCouldNotBeChanged", updated, Environment.NewLine, string.Join(Environment.NewLine, failures));
     }
 
     private bool UpdateCheckpointRating(Checkpoint checkpoint, Rating rating)
     {
         if (rating == Rating.Unavailable)
-            throw new ArgumentException("指定できない評価です。", nameof(rating));
+            throw new ArgumentException(UiText.Get("ThisRatingCannotBeAssigned"), nameof(rating));
         VerifyCheckpoint(checkpoint);
         RequireIdle(checkpoint.RelativePath);
         if (GetRating(checkpoint.RelativePath) == rating)
@@ -149,7 +149,7 @@ internal sealed class SuiteEvaluation : IDisposable
     internal void RequireSafeRating(string key, Rating rating)
     {
         if (rating == Rating.Delete && FindActiveReservation(key) is not null)
-            throw new IOException("旧削除予約が残っています。現在の評価を設定し直して予約を取り消してから、deleteに変更してください。");
+            throw new IOException(UiText.Get("AnEarlierDeletionReservationStillExistsReapplyThe"));
     }
 
     private void UpdateRating(Checkpoint checkpoint, Rating rating)
@@ -171,7 +171,7 @@ internal sealed class SuiteEvaluation : IDisposable
     public void RequireIdle(string relativePath)
     {
         if (Pending().Any(record => record.Key.Equals(relativePath, StringComparison.OrdinalIgnoreCase)))
-            throw new IOException("このCheckpointの廃棄結果が確定していません。廃棄記録を確認してください。");
+            throw new IOException(UiText.Get("ThisCheckpointSRetirementIsIncompleteReviewThe"));
     }
 
     public bool IsOutsideCheckpointRoots(string path)
@@ -193,11 +193,11 @@ internal sealed class SuiteEvaluation : IDisposable
                     root.Equals(outputCheckpointPath, StringComparison.OrdinalIgnoreCase) &&
                     Directory.Exists(Path.GetDirectoryName(root)))
                     continue;
-                throw new IOException($"SuiteのCheckpoint参照先を確認できません。{root}", error);
+                throw new IOException(UiText.Format("CouldNotVerifyTheSuiteCheckpointSearchPath", root), error);
             }
 
             if (!attributes.HasFlag(FileAttributes.Directory))
-                throw new IOException($"SuiteのCheckpoint参照先がフォルダーではありません。{root}");
+                throw new IOException(UiText.Format("TheSuiteCheckpointSearchPathIsNotA", root));
             yield return root;
         }
     }
@@ -226,7 +226,7 @@ internal sealed class SuiteEvaluation : IDisposable
             if (record is null || record.Id == Guid.Empty || record.Key is null || record.OriginalPath is null ||
                 record.StagedPath is null || string.IsNullOrWhiteSpace(record.Machine) || record.Phase is not ("prepared" or "recycled") ||
                 !Path.GetFileName(path).Equals(record.Id.ToString("N") + ".json", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Checkpointの廃棄記録を確認できません。");
+                throw new InvalidDataException(UiText.Get("CouldNotVerifyTheCheckpointRetirementRecord"));
             return record;
         }).ToArray();
     }
@@ -243,7 +243,7 @@ internal sealed class SuiteEvaluation : IDisposable
     public void VerifyRecord(DisposalRecord record)
     {
         if (!Pending().Contains(record))
-            throw new IOException("Checkpointの廃棄記録が変更されました。");
+            throw new IOException(UiText.Get("TheCheckpointRetirementRecordChanged"));
     }
 
     private string RecordPath(DisposalRecord record) => Path.Combine(recordDirectory, record.Id.ToString("N") + ".json");
@@ -253,7 +253,7 @@ internal sealed class SuiteEvaluation : IDisposable
     public string? FinishDisposal(DisposalRecord record, out bool reservationCleared)
     {
         if (record.Phase != "recycled")
-            throw new IOException("ごみ箱への移動結果が確定していません。");
+            throw new IOException(UiText.Get("TheMoveToTheRecycleBinHasNot"));
         VerifyRecord(record);
         if (record.RememberForTransfer)
             DeletedCheckpointHistory.Remember(database, record.ProjectId, [new(Path.GetFileName(record.OriginalPath), record.Stamp.Length)]);
@@ -263,7 +263,7 @@ internal sealed class SuiteEvaluation : IDisposable
         string? cancellationError = TryCancelReservation(record.Key, "studio_checkpoint_recycled");
         reservationCleared = cancellationError is null;
         return JoinNotices(notice, cancellationError is null ? null :
-            $"廃棄後の評価は保存しました。削除予約の取消は「廃棄後処理を再開」から再試行できます。{Environment.NewLine}{cancellationError}");
+            UiText.Format("TheRatingWasSavedAfterRetirementUseResume", Environment.NewLine, cancellationError));
     }
 
     private string? FindActiveReservation(string key)
@@ -274,13 +274,13 @@ internal sealed class SuiteEvaluation : IDisposable
         string? reservationId = null;
         foreach (string line in lines.Where(line => !string.IsNullOrWhiteSpace(line)))
         {
-            var entry = JsonNode.Parse(line) as JsonObject ?? throw new InvalidDataException("削除予約情報が破損しています。");
+            var entry = JsonNode.Parse(line) as JsonObject ?? throw new InvalidDataException(UiText.Get("TheDeletionReservationDataIsCorrupt"));
             string? type = entry["type"]?.GetValue<string>();
             string? relpath = entry["ckpt_name_str"]?.GetValue<string>();
             string? id = entry["id"]?.GetValue<string>();
             if (type is not ("reserve" or "cancel") || string.IsNullOrWhiteSpace(id) ||
                 (type == "reserve" && string.IsNullOrWhiteSpace(relpath)))
-                throw new InvalidDataException("削除予約情報が破損しています。");
+                throw new InvalidDataException(UiText.Get("TheDeletionReservationDataIsCorrupt"));
             if (type == "reserve" && string.Equals(relpath, key, StringComparison.OrdinalIgnoreCase))
                 reservationId = id;
             if (type == "cancel" && id == reservationId &&
@@ -313,7 +313,7 @@ internal sealed class SuiteEvaluation : IDisposable
         if (errors.Length == 0)
             return notice;
 
-        string heading = save ? "評価は保存しました。削除予約の取消を完了できませんでした。" : "削除予約の取消を完了できませんでした。";
+        string heading = save ? UiText.Get("TheRatingsWereSavedButTheDeletionReservation") : UiText.Get("CouldNotCancelTheDeletionReservation");
         return JoinNotices(notice, heading + Environment.NewLine + string.Join(Environment.NewLine, errors));
     }
 
@@ -340,7 +340,7 @@ internal sealed class SuiteEvaluation : IDisposable
         }
         catch (Exception exception) when (MainWindow.IsOperationError(exception))
         {
-            return $"評価JSONは保存しました。favorite互換データの再生成が必要です。{exception.Message}";
+            return UiText.Format("TheRatingsJSONWasSavedTheFavoriteCompatibility", exception.Message);
         }
     }
 
@@ -368,7 +368,7 @@ internal sealed class SuiteEvaluation : IDisposable
         using var stream = CatalogService.OpenForReading(path);
         using var document = JsonDocument.Parse(stream);
         ValidateUniqueKeys(document.RootElement);
-        return JsonNode.Parse(document.RootElement.GetRawText()) as JsonObject ?? throw new InvalidDataException($"JSONが正しくありません。{path}");
+        return JsonNode.Parse(document.RootElement.GetRawText()) as JsonObject ?? throw new InvalidDataException(UiText.Format("TheJSONIsInvalid", path));
     }
 
     private static void ValidateUniqueKeys(JsonElement element)
@@ -379,7 +379,7 @@ internal sealed class SuiteEvaluation : IDisposable
             foreach (var property in element.EnumerateObject())
             {
                 if (!keys.Add(property.Name))
-                    throw new InvalidDataException("JSONに重複キーがあります。");
+                    throw new InvalidDataException(UiText.Get("TheJSONContainsDuplicateKeys"));
                 ValidateUniqueKeys(property.Value);
             }
         }

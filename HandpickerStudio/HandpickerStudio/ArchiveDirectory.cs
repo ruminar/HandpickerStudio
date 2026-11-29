@@ -18,7 +18,7 @@ internal static class ArchiveDirectory
         // An archive base can be a mapped drive or a link. Compare the resolved locations
         // before creating anything, and keep links out of Studio's own namespace.
         if (WorkspacePaths.Overlap(ResolvePhysicalPath(root.OutputPath, token), ResolvePhysicalPath(root.ArchivePath, token, allowMissing: true)))
-            throw new IOException("OutputとArchiveが同じ領域を参照しています。");
+            throw new IOException(UiText.Get("OutputAndArchivePointToOverlappingLocations"));
 
         RequireManagedDirectory(Path.GetDirectoryName(archivePath)!);
         RequireManagedDirectory(archivePath);
@@ -30,7 +30,7 @@ internal static class ArchiveDirectory
     {
         if (GetAttributes(path) is { } attributes &&
             (!attributes.HasFlag(FileAttributes.Directory) || attributes.HasFlag(FileAttributes.ReparsePoint)))
-            throw new IOException($"Archiveの管理フォルダーを利用できません。{path}");
+            throw new IOException(UiText.Format("CouldNotUseTheManagedArchiveFolder", path));
     }
 
     public static string ResolvePath(string path, CancellationToken token = default) => ResolvePath(path, token, ResolveExistingPath);
@@ -47,7 +47,7 @@ internal static class ArchiveDirectory
     {
         token.ThrowIfCancellationRequested();
         if (!File.GetAttributes(path).HasFlag(FileAttributes.Directory))
-            throw new IOException($"フォルダーではありません。{path}");
+            throw new IOException(UiText.Format("ThisPathIsNotAFolder", path));
 
         return ResolvePhysicalDirectory(path);
     }
@@ -79,14 +79,14 @@ internal static class ArchiveDirectory
             if (GetAttributes(directory.FullName) is { } attributes)
             {
                 if (!attributes.HasFlag(FileAttributes.Directory))
-                    throw new IOException($"フォルダーではありません。{directory.FullName}");
+                    throw new IOException(UiText.Format("ThisPathIsNotAFolder", directory.FullName));
 
                 return Path.TrimEndingDirectorySeparator(Path.Combine([resolveExisting(directory.FullName), .. missing]));
             }
             missing.Push(directory.Name);
         }
 
-        throw new DirectoryNotFoundException($"フォルダーの保存先を確認できません。{path}");
+        throw new DirectoryNotFoundException(UiText.Format("CouldNotResolveTheFolderLocation", path));
     }
 
     private static FileAttributes? GetAttributes(string path)
@@ -161,7 +161,7 @@ internal static class ArchiveDirectory
     }
 
     private static IOException ResolutionError(string path) =>
-        new($"フォルダーの実体を確認できません。{path}", new Win32Exception(Marshal.GetLastWin32Error()));
+        new(UiText.Format("CouldNotResolveTheActualFolder", path), new Win32Exception(Marshal.GetLastWin32Error()));
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern SafeFileHandle CreateFile(string path, uint access, FileShare share, IntPtr security,

@@ -25,7 +25,7 @@ internal static class DeletedCheckpointHistory
         if (deleted.Count == 0)
             return 0;
         if (deleted.Any(item => !IsValidIdentity(item.FileName, item.FileSize)))
-            throw new InvalidDataException("Checkpointの廃棄履歴に不正なファイル名またはバイト数があります。");
+            throw new InvalidDataException(UiText.Get("TheCheckpointRetirementHistoryContainsAnInvalidFilename"));
 
         var existing = ProjectEntries(database, projectId);
         var merged = existing.Concat(deleted).Distinct()
@@ -64,20 +64,20 @@ internal static class DeletedCheckpointHistory
     private static DeletedCheckpoint[] ReadProjectEntries(JsonElement history, Guid projectId)
     {
         if (history.ValueKind != JsonValueKind.Object)
-            throw new InvalidDataException("Checkpointの廃棄履歴を読み込めません。");
+            throw new InvalidDataException(UiText.Get("CouldNotReadTheCheckpointRetirementHistory"));
         return history.TryGetProperty(projectId.ToString("N"), out var entries) ? ReadEntries(entries) : [];
     }
 
     private static DeletedCheckpoint[] ReadEntries(JsonElement entries)
     {
         if (entries.ValueKind != JsonValueKind.Array)
-            throw new InvalidDataException("Checkpointの廃棄履歴を読み込めません。");
+            throw new InvalidDataException(UiText.Get("CouldNotReadTheCheckpointRetirementHistory"));
 
         var deleted = new HashSet<DeletedCheckpoint>();
         foreach (var entry in entries.EnumerateArray())
         {
             if (!TryReadIdentity(entry, out var identity))
-                throw new InvalidDataException("Checkpointの廃棄履歴に不正なファイル名またはバイト数があります。");
+                throw new InvalidDataException(UiText.Get("TheCheckpointRetirementHistoryContainsAnInvalidFilename"));
             deleted.Add(identity);
         }
         return deleted.ToArray();

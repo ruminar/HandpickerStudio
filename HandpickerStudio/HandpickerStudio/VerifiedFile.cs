@@ -29,17 +29,17 @@ internal sealed class VerifiedFile : IDisposable
         try
         {
             if (handle.IsInvalid || !GetFileInformationByHandle(handle, out var information))
-                throw Win32Error($"ファイルを開けません。{path}");
+                throw Win32Error(UiText.Format("CouldNotOpenTheFile", path));
             if ((information.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0 ||
                 !WorkspacePaths.Within(ArchiveDirectory.ResolveHandlePath(handle, path), ArchiveDirectory.ResolveExistingPath(root)))
-                throw new IOException($"保存先の範囲内にある通常ファイルを指定してください。{path}");
+                throw new IOException(UiText.Format("SelectARegularFileWithinTheDestinationFolder", path));
             if (!GetFileInformationByHandleEx(handle, 18, out var id, (uint)Marshal.SizeOf<FileId>()))
-                throw Win32Error($"ファイルを識別できません。{path}");
+                throw Win32Error(UiText.Format("CouldNotIdentifyTheFile", path));
             var stamp = new FileStamp(id.Volume, id.Low, id.High,
                 ((long)information.SizeHigh << 32) | information.SizeLow,
                 ((long)information.WriteHigh << 32) | information.WriteLow);
             if (expected is { } value && stamp != value)
-                throw new IOException($"確認後にファイルが変わりました。{path}");
+                throw new IOException(UiText.Format("TheFileChangedAfterConfirmation", path));
             return new VerifiedFile(path, handle, stamp);
         }
         catch
@@ -65,12 +65,12 @@ internal sealed class VerifiedFile : IDisposable
             return true;
         if (Marshal.GetLastWin32Error() == NotSameDevice)
             return false;
-        throw Win32Error($"移動先を利用できません。{destination}");
+        throw Win32Error(UiText.Format("TheDestinationIsUnavailable", destination));
     }
 
-    public void RemoveAfterCopy() => Delete("コピーは完了しました。移動元の整理に失敗しました。");
+    public void RemoveAfterCopy() => Delete(UiText.Get("CopyCompleteCouldNotCleanUpTheSource"));
 
-    public void DeleteCacheFile() => Delete("画像キャッシュを削除できません。");
+    public void DeleteCacheFile() => Delete(UiText.Get("CouldNotDeleteTheImageCache"));
 
     internal void Delete(string message)
     {

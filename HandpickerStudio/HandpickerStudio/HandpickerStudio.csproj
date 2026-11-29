@@ -3,7 +3,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
@@ -12,6 +12,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Using Include="HandpickerStudio.Update" />
     <PackageReference Include="YamlDotNet" Version="18.1.0" />
     <ProjectReference Include="../HandpickerStudio.Update/HandpickerStudio.Update.csproj" />
     <EmbeddedResource Include="$(UpdateProfileFile)" LogicalName="HandpickerStudio.UpdateProfile.json" Condition="'$(UpdateProfileFile)' != ''" />

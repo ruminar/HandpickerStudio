@@ -51,10 +51,10 @@ public partial class MainWindow
 
         string details = string.Join(Environment.NewLine, holds.Take(8).Select(hold => $"{hold.Label} | {hold.OutputPath}"));
         if (holds.Length > 8)
-            details += $"{Environment.NewLine}ほか {holds.Length - 8} 件";
-        if (MessageBox.Show(this, $"旧版の保留を {holds.Length} 件解除します。同じラベルとOutput範囲の画像をまとめて再照合します。" +
-            $"{Environment.NewLine}当時の重複相手は記録されていません。所属を確認できる場合に続けてください。" +
-            $"{Environment.NewLine}{Environment.NewLine}{details}", "旧版の保留を解除", MessageBoxButton.OKCancel,
+            details += UiText.Format("More2", Environment.NewLine, holds.Length - 8);
+        if (MessageBox.Show(this, UiText.Format("ClearLegacyHoldsImagesWithTheSameLabel", holds.Length) +
+            UiText.Format("TheEarlierConflictingCheckpointsWereNotRecordedContinue", Environment.NewLine) +
+            $"{Environment.NewLine}{Environment.NewLine}{details}", UiText.Get("ClearLegacyHold"), MessageBoxButton.OKCancel,
             MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK)
             await viewModel.ReleaseLegacyHoldsAsync(holds);
     }
@@ -69,7 +69,7 @@ public partial class MainWindow
             return;
 
         var cleanup = BeginCacheCleanup();
-        await RunOperation("ごみ箱へ移動", () => ProcessImages(project, images, ImageOperations.Recycle, cleanup),
+        await RunOperation(UiText.Get("MoveToRecycleBin"), () => ProcessImages(project, images, ImageOperations.Recycle, cleanup),
             shell: true, reload: false, cleanup: cleanup);
         await ReloadGalleryAfterRecycleAsync();
     }
@@ -81,9 +81,9 @@ public partial class MainWindow
             return true;
 
         string paths = string.Join(Environment.NewLine, images.Select(image => image.FullPath));
-        string message = $"選択した {images.Length} 枚をWindowsのごみ箱へ移動します（所属未確定 {unresolved} 枚）。" +
+        string message = UiText.Format("MoveSelectedImagesToTheWindowsRecycleBin", images.Length, unresolved) +
             $"{Environment.NewLine}{Environment.NewLine}{paths}";
-        return ShowReport(owner, "ごみ箱へ移動の確認", message, "ごみ箱へ移動");
+        return ShowReport(owner, UiText.Get("ConfirmRecycleBinMove"), message, UiText.Get("MoveToRecycleBin"));
     }
 
     private async void MoveSelectedImages(object sender, RoutedEventArgs e)
@@ -99,7 +99,7 @@ public partial class MainWindow
         {
             var cleanup = BeginCacheCleanup();
             var confirmCopy = ConfirmCopyOnce();
-            await RunOperation("画像を移動", () => MoveImagesToProject(project, destination, root, dialog.Confirmed, cleanup, confirmCopy),
+            await RunOperation(UiText.Get("MoveImages"), () => MoveImagesToProject(project, destination, root, dialog.Confirmed, cleanup, confirmCopy),
                 cleanup: cleanup);
         }
     }
@@ -116,8 +116,8 @@ public partial class MainWindow
         if (skipped.Length == 0)
             return result;
 
-        return $"{result ?? $"移動完了 {moving.Length} 枚"}{Environment.NewLine}{Environment.NewLine}" +
-            $"対象外 {skipped.Length} 枚{Environment.NewLine}" + string.Join(Environment.NewLine + Environment.NewLine,
+        return $"{result ?? UiText.Format("ImagesMoved", moving.Length)}{Environment.NewLine}{Environment.NewLine}" +
+            UiText.Format("ImagesSkipped", skipped.Length, Environment.NewLine) + string.Join(Environment.NewLine + Environment.NewLine,
                 skipped.Select(match => $"{match.Image.FullPath}{Environment.NewLine}{match.Problem}"));
     }
 
@@ -127,8 +127,8 @@ public partial class MainWindow
             viewModel.SelectedProject is not { } project || viewModel.SelectedCheckpoint is not { } checkpoint)
             return;
 
-        await RunOperation("代表サムネイルに設定", () =>
-            $"保存しました。{Environment.NewLine}{ImageOperations.SetThumbnail(ImageOperations.Capture(project, image), checkpoint)}");
+        await RunOperation(UiText.Get("SetAsThumbnail"), () =>
+            UiText.Format("Saved", Environment.NewLine, ImageOperations.SetThumbnail(ImageOperations.Capture(project, image), checkpoint)));
     }
 
     private static string? ProcessImages(Project project, ImageEntry[] images, Action<ImageTarget> operation, PreviewCache.RemovalBatch? cleanup)
@@ -152,7 +152,7 @@ public partial class MainWindow
             }
         }
 
-        return problems.Count == 0 ? null : $"完了: {completed} 件 / 要確認: {problems.Count} 件{Environment.NewLine}{Environment.NewLine}" +
+        return problems.Count == 0 ? null : UiText.Format("CompletedReviewRequired", completed, problems.Count, Environment.NewLine, Environment.NewLine) +
             string.Join(Environment.NewLine + Environment.NewLine, problems);
     }
 
@@ -283,7 +283,7 @@ public partial class MainWindow
             selection.Any(checkpoint => checkpoint.Project.Id != project.Id))
             return Task.CompletedTask;
 
-        return RunOperation("評価を変更", () =>
+        return RunOperation(UiText.Get("ChangeRating"), () =>
         {
             using var suite = new SuiteEvaluation(project);
             return suite.ChangeRatings(selection, rating);
@@ -298,17 +298,17 @@ public partial class MainWindow
 
         FileStamp stamp;
         try { stamp = await Task.Run(() => CheckpointDisposal.Capture(checkpoint)); }
-        catch (Exception error) when (IsOperationError(error)) { ShowReport("Checkpointを廃棄できません", error.Message); return; }
+        catch (Exception error) when (IsOperationError(error)) { ShowReport(UiText.Get("CouldNotRetireTheCheckpoint"), error.Message); return; }
         if (viewModel.SelectedProject?.Id != checkpoint.Project.Id)
             return;
 
         string roots = string.Join(Environment.NewLine, checkpoint.Project.Roots.Where(root => root.Enabled)
             .Select(root => $"{root.Name}: {root.OutputPath}"));
         if (roots.Length == 0)
-            roots = "有効な参照ルートなし";
-        var answer = MessageBox.Show(this, $"Checkpoint本体をごみ箱へ移しますか？{Environment.NewLine}{checkpoint.FullPath}" +
-            $"{Environment.NewLine}{Environment.NewLine}対象画像の生成を停止してから実行してください。退避対象のルート:{Environment.NewLine}{roots}",
-            "Checkpointを廃棄", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
+            roots = UiText.Get("NoEnabledReferenceRoots");
+        var answer = MessageBox.Show(this, UiText.Format("MoveTheCheckpointFileToTheRecycleBin", Environment.NewLine, checkpoint.FullPath) +
+            UiText.Format("StopGeneratingImagesForThisCheckpointBeforeProceeding", Environment.NewLine, Environment.NewLine, Environment.NewLine, roots),
+            UiText.Get("RetireCheckpoint"), MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
         if (answer != MessageBoxResult.OK)
             return;
 
@@ -316,7 +316,7 @@ public partial class MainWindow
         HeldLabel[] holds = viewModel.HeldLabels;
         var cleanup = BeginCacheCleanup();
         var confirmCopy = ConfirmCopyOnce();
-        await RunOperation("Checkpointを廃棄", () => CheckpointDisposal.Execute(checkpoint, stamp, projects, holds, cleanup, confirmCopy),
+        await RunOperation(UiText.Get("RetireCheckpoint"), () => CheckpointDisposal.Execute(checkpoint, stamp, projects, holds, cleanup, confirmCopy),
             shell: true, cleanup: cleanup);
     }
 
@@ -325,7 +325,7 @@ public partial class MainWindow
         if (viewModel.SelectedProject is { } project)
         {
             var cleanup = BeginCacheCleanup();
-            await RunOperation("廃棄後処理を再開", () => CheckpointDisposal.Resume(project, cleanup), cleanup: cleanup);
+            await RunOperation(UiText.Get("ResumeRetirementCleanup"), () => CheckpointDisposal.Resume(project, cleanup), cleanup: cleanup);
         }
     }
 
@@ -339,9 +339,9 @@ public partial class MainWindow
         return (source, destination) =>
         {
             approved ??= owner.Dispatcher.Invoke(() => MessageBox.Show(owner,
-                "コピーの完了を確認してから元画像を削除します。この操作で必要になるコピーを続けますか？" +
+                UiText.Get("OriginalImagesWillBeRemovedAfterTheirCopies") +
                 $"{Environment.NewLine}{Environment.NewLine}{source}{Environment.NewLine}→ {destination}",
-                "画像をコピーして移動", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK);
+                UiText.Get("CopyAndMoveImages"), MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK);
             return approved.Value;
         };
     }

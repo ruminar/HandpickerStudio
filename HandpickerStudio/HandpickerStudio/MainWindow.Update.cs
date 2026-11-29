@@ -23,14 +23,14 @@ public partial class MainWindow
         if (App.Installation is not { } installation || App.ReleaseProfile is not { } profile)
         {
             if (!automatic)
-                ShowReport("アプリの更新",
-                    $"現在の版 {App.Version}{Environment.NewLine}署名付きのポータブル版で更新を利用できます。");
+                ShowReport(UiText.Get("AppUpdate"),
+                    UiText.Format("CurrentVersionUpdatesAreAvailableInSignedPortable", App.Version, Environment.NewLine));
             return;
         }
         if (!viewModel.CanSave)
         {
             if (!automatic)
-                ShowReport("アプリの更新", "設定を読み込める状態にしてから、更新を確認してください。");
+                ShowReport(UiText.Get("AppUpdate"), UiText.Get("MakeSureSettingsCanBeReadBeforeChecking"));
             return;
         }
 
@@ -47,22 +47,22 @@ public partial class MainWindow
                 if (!automatic)
                 {
                     await WaitForIdleAsync(token);
-                    ShowReport("アプリの更新", $"現在の版 {App.Version} は最新版です。");
+                    ShowReport(UiText.Get("AppUpdate"), UiText.Format("YouHaveTheLatestVersion", App.Version));
                 }
                 return;
             }
 
             await WaitForIdleAsync(token);
             approved = MessageBox.Show(this,
-                $"HandpickerStudio {App.Version} を {candidate.Version} に更新しますか？\n\n{candidate.Notes}",
-                "アプリの更新", MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+                UiText.Format("UpdateHandpickerStudioTo", App.Version, candidate.Version, candidate.Notes),
+                UiText.Get("AppUpdate"), MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK;
             if (!approved)
                 return;
 
-            AppUpdateButton.Content = "更新を準備中…";
+            AppUpdateButton.Content = UiText.Get("PreparingTheUpdate");
             await ValidateUpdateLocationAsync(installation, token);
             await Task.Run(() => updates.StageAsync(candidate, installation, token), token);
-            AppUpdateButton.Content = "操作の完了を待機中…";
+            AppUpdateButton.Content = UiText.Get("WaitingForTheOperationToFinish");
             await WaitForIdleAsync(token);
             IsEnabled = false;
             try { await ValidateUpdateLocationAsync(installation, token); }
@@ -73,7 +73,7 @@ public partial class MainWindow
             if (!windowLifetime.IsCancellationRequested)
             {
                 App.ExitForUpdate = false;
-                ShowReport("アプリの更新", "設定を保存して終了できませんでした。設定とアクセス権を確認してください。");
+                ShowReport(UiText.Get("AppUpdate"), UiText.Get("CouldNotSaveSettingsAndExitCheckThe"));
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -84,7 +84,7 @@ public partial class MainWindow
                 try
                 {
                     await WaitForIdleAsync(token);
-                    ShowReport("アプリの更新を完了できません", error is OperationCanceledException ? "通信がタイムアウトしました。" : error.Message);
+                    ShowReport(UiText.Get("CouldNotCompleteTheAppUpdate"), error is OperationCanceledException ? UiText.Get("TheConnectionTimedOut") : error.Message);
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             }
@@ -92,7 +92,7 @@ public partial class MainWindow
         finally
         {
             checkingUpdate = false;
-            AppUpdateButton.Content = "アプリの更新を確認";
+            AppUpdateButton.Content = UiText.Get("CheckForUpdates");
             AppUpdateButton.IsEnabled = true;
         }
     }
@@ -131,7 +131,7 @@ public partial class MainWindow
             {
                 foreach (string path in locations)
                     if (WorkspacePaths.Overlap(ArchiveDirectory.ResolvePath(path, token), application))
-                        throw new IOException($"更新対象のフォルダーとデータの参照先が重複しています。{path}");
+                        throw new IOException(UiText.Format("TheUpdateFolderOverlapsADataLocation", path));
             }
         }, token);
     }

@@ -28,7 +28,7 @@ public partial class App : Application
                 Installation = new UpdateLayout(root);
                 if (!UpdateLayout.PathEquals(AppContext.BaseDirectory, Installation.VersionDirectory(Version)) ||
                     !UpdateLayout.PathEquals(Environment.ProcessPath!, Installation.ApplicationPath(Version)))
-                    throw new InvalidDataException("ポータブル版の本体の配置を確認できません。");
+                    throw new InvalidDataException(UiText.Get("CouldNotVerifyThePortableApplicationLocation"));
                 UpdateLayout.RequireDirectory(Installation.Root);
                 if (UpdateLayout.Exists(Installation.Data))
                     UpdateLayout.RequireDirectory(Installation.Data);
@@ -39,15 +39,16 @@ public partial class App : Application
                 ReleaseProfile = UpdateProfile.Load(typeof(App).Assembly);
             }
             else if (e.Args.Length != 0)
-                throw new InvalidDataException("起動引数が正しくありません。");
+                throw new InvalidDataException(UiText.Get("InvalidStartupArguments"));
             else if (Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory)) is { } parent &&
                 string.Equals(Path.GetFileName(parent), "versions", StringComparison.OrdinalIgnoreCase) &&
                 string.Equals(Path.GetFileName(Path.GetDirectoryName(parent)), "app", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("展開先直下の HandpickerStudio.exe から起動してください。");
+                throw new InvalidDataException(UiText.Get("StartHandpickerStudioExeFromTheTopLevelOf"));
 
+            UiText.LoadPreference(WorkspacePaths.SettingsPath);
             var window = new MainWindow();
             MainWindow = window;
-            window.Title += ReleaseProfile?.Test == true ? $"（更新試験用 {Version}）" : $" {Version}";
+            window.Title += ReleaseProfile?.Test == true ? UiText.Format("UpdateTestBuild", Version) : $" {Version}";
             if (IsProbe)
             {
                 window.ShowInTaskbar = false;
@@ -61,7 +62,7 @@ public partial class App : Application
         catch (Exception error) when (HandpickerStudio.MainWindow.IsOperationError(error))
         {
             if (!IsProbe)
-                MessageBox.Show(error.Message, "HandpickerStudioを起動できません", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(error.Message, UiText.Get("HandpickerStudioCouldNotStart"), MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
     }

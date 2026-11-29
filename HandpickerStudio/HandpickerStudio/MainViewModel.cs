@@ -35,6 +35,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     public bool CanSave { get; private set; }
     internal bool SettingsLoaded { get; private set; }
     internal bool CheckUpdatesOnStartup => settings.CheckUpdatesOnStartup;
+    internal string DisplayLanguage => UiText.NormalizePreference(settings.Language);
     internal string[] CacheLocations => settings.PreviewCacheRoots ?? [];
     public bool CanEditProject => CanSave && SelectedProject is not null;
     public AppearanceTheme Appearance => Enum.IsDefined(settings.Appearance) ? settings.Appearance : AppearanceTheme.Light;
@@ -51,16 +52,16 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     public string CollisionReport { get; private set; } = "";
     public bool HasCollisions => CollisionReport.Length > 0;
     public int UnresolvedCount => allImages.Count(image => image.Problem is not null);
-    public string UnresolvedLabel => $"所属未確定 ({UnresolvedCount})";
-    public string GalleryTitle => showingUnresolved ? "所属未確定" : selectedCheckpoint?.Name ?? "画像一覧";
+    public string UnresolvedLabel => UiText.Format("Unassigned", UnresolvedCount);
+    public string GalleryTitle => showingUnresolved ? UiText.Get("Unassigned2") : selectedCheckpoint?.Name ?? UiText.Get("Images");
     public string GalleryContext => selectedCheckpoint?.RelativePath ?? "";
-    public string StatusText => IsLoading ? "走査中…" : $"{Images.Length} 枚";
+    public string StatusText => IsLoading ? UiText.Get("Scanning") : UiText.Format("Images2", Images.Length);
     public string Warnings => string.Join(Environment.NewLine,
         new[] { settingsNotice, cacheNotice }.Concat(scanWarnings).Where(value => value.Length != 0));
     public bool HasWarnings => Warnings.Length > 0;
     public bool IsGalleryEmpty => Images.Length == 0;
-    public string EmptyGalleryMessage => SelectedProject is null ? "プロジェクトを登録してください。" : IsLoading ? "走査中…" :
-        selectedCheckpoint is null && !showingUnresolved ? "左の一覧からCheckpointを選択してください。" : "表示できる画像がありません。";
+    public string EmptyGalleryMessage => SelectedProject is null ? UiText.Get("AddAProjectToGetStarted") : IsLoading ? UiText.Get("Scanning") :
+        selectedCheckpoint is null && !showingUnresolved ? UiText.Get("SelectACheckpointFromTheListOnThe") : UiText.Get("NoImagesToDisplay");
 
     public Project? SelectedProject
     {
@@ -93,7 +94,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidDataException)
         {
             CanSave = false;
-            settingsNotice = $"設定を読み込めません。元の設定を保持します。{exception.Message}";
+            settingsNotice = UiText.Format("CouldNotLoadSettingsTheOriginalSettingsAre", exception.Message);
             Changed(nameof(CanSave));
         }
 
@@ -225,11 +226,12 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             TrySave(settings with { TileSize = size });
     }
 
-    public async Task ChangeDisplaySettingsAsync(AppearanceTheme appearance, bool createCache, bool checkUpdatesOnStartup)
+    public async Task ChangeDisplaySettingsAsync(AppearanceTheme appearance, bool createCache, bool checkUpdatesOnStartup, string language)
     {
         bool cacheChanged = CreateImageCache != createCache;
-        if ((Appearance != appearance || cacheChanged || CheckUpdatesOnStartup != checkUpdatesOnStartup) &&
-            TrySave(settings with { Appearance = appearance, CreateImageCache = createCache, CheckUpdatesOnStartup = checkUpdatesOnStartup }))
+        if ((Appearance != appearance || cacheChanged || CheckUpdatesOnStartup != checkUpdatesOnStartup || DisplayLanguage != language) &&
+            TrySave(settings with { Appearance = appearance, CreateImageCache = createCache, CheckUpdatesOnStartup = checkUpdatesOnStartup,
+                Language = language }))
         {
             Changed(nameof(Appearance));
             if (cacheChanged)
@@ -279,7 +281,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         hasScannedImages = false;
         if (!keepGallery)
             allImages = [];
-        Roots = project?.Roots.Select(root => new RootStatus(root, root.Enabled ? "確認中…" : "無効・接続未確認")).ToArray() ?? [];
+        Roots = project?.Roots.Select(root => new RootStatus(root, root.Enabled ? UiText.Get("Checking") : UiText.Get("DisabledConnectionUnchecked"))).ToArray() ?? [];
         CollisionReport = "";
         scanWarnings = [];
         IsLoading = project is not null;
@@ -323,7 +325,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         {
             if (ReferenceEquals(currentLoad, load))
             {
-                scanWarnings = [.. scanWarnings, $"走査を完了できません。{exception.Message}"];
+                scanWarnings = [.. scanWarnings, UiText.Format("CouldNotCompleteTheScan", exception.Message)];
                 NotifyScan();
             }
         }
@@ -376,7 +378,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         if (!CreateImageCache)
         {
             cacheNotice = failures.Count == 0 ? "" :
-                $"画像キャッシュの削除を完了できません。{Environment.NewLine}{string.Join(Environment.NewLine, failures)}";
+                UiText.Format("CouldNotFinishRemovingTheImageCache", Environment.NewLine, string.Join(Environment.NewLine, failures));
             NotifyWarnings();
         }
     }
@@ -406,7 +408,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            settingsNotice = $"設定を保存できません。{exception.Message}";
+            settingsNotice = UiText.Format("CouldNotSaveSettings", exception.Message);
             NotifyWarnings();
             return false;
         }

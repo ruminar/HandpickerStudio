@@ -25,7 +25,7 @@ public sealed class UpdateLayout
     public string VersionDirectory(string version)
     {
         if (UpdatePackage.ParseVersion(version) is null)
-            throw new InvalidDataException("版のディレクトリ名が正しくありません。");
+            throw new InvalidDataException(UiText.Get("TheVersionFolderNameIsInvalid"));
         return Path.Combine(Versions, version);
     }
 
@@ -53,20 +53,20 @@ public sealed class UpdateLayout
     {
         if (name.Length != 38 || !name.StartsWith("stage-", StringComparison.Ordinal) ||
             !Guid.TryParseExact(name[6..], "N", out _))
-            throw new InvalidDataException("更新作業ディレクトリの名前が正しくありません。");
+            throw new InvalidDataException(UiText.Get("TheUpdateWorkingFolderNameIsInvalid"));
         return Path.Combine(UpdateDirectory, name);
     }
 
     public void DeleteWorkDirectory(string path)
     {
         if (!PathEquals(path, WorkDirectory(Path.GetFileName(path))))
-            throw new InvalidDataException("更新作業ディレクトリの範囲が正しくありません。");
+            throw new InvalidDataException(UiText.Get("TheUpdateWorkingFolderIsOutsideTheAllowed"));
         if (!Exists(path))
             return;
         RequireDirectory(path);
         if (!System.Text.Encoding.UTF8.GetString(ReadSmallFile(Path.Combine(path, ".update-work")))
             .Equals(Path.GetFileName(path), StringComparison.Ordinal))
-            throw new IOException($"更新処理が作成したフォルダーではありません。{path}");
+            throw new IOException(UiText.Format("ThisFolderWasNotCreatedByTheUpdater", path));
         DeleteOwnedTree(path);
     }
 
@@ -75,7 +75,7 @@ public sealed class UpdateLayout
     public void WritePending(PendingUpdate pending)
     {
         if (Exists(AttemptPath))
-            throw new IOException("前回の更新の後処理を待っています。HandpickerStudioを起動し直してください。");
+            throw new IOException(UiText.Get("ThePreviousUpdateIsStillCleaningUpRestart"));
         var old = Read<PendingUpdate>(PendingPath);
         WriteAtomic(PendingPath, pending);
         if (old is { WorkDirectory: not null } && old.WorkDirectory != pending.WorkDirectory)
@@ -92,13 +92,13 @@ public sealed class UpdateLayout
     public static void RequireDirectory(string path)
     {
         if ((File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory)
-            throw new IOException($"通常のフォルダーを指定してください。{path}");
+            throw new IOException(UiText.Format("SelectARegularFolder", path));
     }
 
     public static void RequireFile(string path)
     {
         if ((File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
-            throw new IOException($"通常のファイルを指定してください。{path}");
+            throw new IOException(UiText.Format("SelectARegularFile", path));
     }
 
     public static void EnsureDirectory(string path)
@@ -112,7 +112,7 @@ public sealed class UpdateLayout
         if (!Exists(path))
             return default;
         return JsonSerializer.Deserialize<T>(ReadSmallFile(path), UpdatePackage.Json) ??
-            throw new InvalidDataException($"更新管理ファイルを読み込めません。{path}");
+            throw new InvalidDataException(UiText.Format("CouldNotReadTheUpdateStateFile", path));
     }
 
     public static byte[] ReadSmallFile(string path)
@@ -120,7 +120,7 @@ public sealed class UpdateLayout
         RequireFile(path);
         using var stream = File.OpenRead(path);
         if (stream.Length > 1024 * 1024)
-            throw new InvalidDataException($"更新管理ファイルが大きすぎます。{path}");
+            throw new InvalidDataException(UiText.Format("TheUpdateStateFileIsTooLarge", path));
         var bytes = new byte[(int)stream.Length];
         stream.ReadExactly(bytes);
         return bytes;
@@ -162,7 +162,7 @@ public sealed class UpdateLayout
         {
             var attributes = File.GetAttributes(child);
             if ((attributes & FileAttributes.ReparsePoint) != 0)
-                throw new IOException($"リンクを含む更新フォルダーを削除できません。{child}");
+                throw new IOException(UiText.Format("CouldNotDeleteAnUpdateFolderThatContains", child));
             if ((attributes & FileAttributes.Directory) != 0)
                 DeleteOwnedTree(child);
             else

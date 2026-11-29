@@ -36,7 +36,7 @@ public partial class MoveDestinationWindow : Window
         RootsBox.ItemsSource = roots;
         if (roots.Length == 1)
             RootsBox.SelectedIndex = 0;
-        DestinationPath.Text = "Checkpointを確認中…";
+        DestinationPath.Text = UiText.Get("CheckingCheckpoints");
         using var load = new CancellationTokenSource();
         pending = load;
         try
@@ -68,9 +68,9 @@ public partial class MoveDestinationWindow : Window
         if (matches.Length == 0)
             return;
 
-        DestinationPath.Text = $"移動対象 {eligible} 枚 / 対象外 {matches.Length - eligible} 枚";
+        DestinationPath.Text = UiText.Format("ImagesToMoveImagesToSkip", eligible, matches.Length - eligible);
         if (eligible == 0)
-            DestinationPath.Text += $"{Environment.NewLine}ファイル名から移動先を特定できる画像がありません。";
+            DestinationPath.Text += UiText.Format("NoImageFilenamesMatchADestinationCheckpoint", Environment.NewLine);
         else if (ProjectsBox.SelectedItem is Project project && RootsBox.SelectedItem is ImageRoot root)
             DestinationPath.Text += $"{Environment.NewLine}{project.Name} / {root.Name}{Environment.NewLine}{root.ArchivePath}";
     }

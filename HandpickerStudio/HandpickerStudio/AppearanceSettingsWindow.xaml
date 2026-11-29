@@ -1,22 +1,30 @@
 <Window x:Class="HandpickerStudio.AppearanceSettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:loc="clr-namespace:HandpickerStudio"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Style="{StaticResource StudioWindowStyle}" Title="アプリの設定"
-        Width="330" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+        Style="{StaticResource StudioWindowStyle}" Title="{loc:Text AppSettings}"
+        Width="390" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <StackPanel Margin="16">
-        <Label Content="_配色" Target="{Binding ElementName=AppearancePicker}" Padding="0,0,0,6" />
-        <ComboBox x:Name="AppearancePicker" AutomationProperties.Name="配色">
-            <ComboBoxItem Content="ライト" />
-            <ComboBoxItem Content="ダーク" />
-            <ComboBoxItem Content="システムに合わせる" />
+        <Label Content="{loc:Text Theme}" Target="{Binding ElementName=AppearancePicker}" Padding="0,0,0,6" />
+        <ComboBox x:Name="AppearancePicker" AutomationProperties.Name="{loc:Text Theme2}">
+            <ComboBoxItem Content="{loc:Text Light}" />
+            <ComboBoxItem Content="{loc:Text Dark}" />
+            <ComboBoxItem Content="{loc:Text MatchSystem}" />
         </ComboBox>
-        <CheckBox x:Name="CacheOption" Content="画像キャッシュを作る" Margin="0,14,0,3" />
-        <TextBlock Text="オフにすると、作成済みの画像キャッシュを削除します。"
+        <Label Content="{loc:Text DisplayLanguage}" Target="{Binding ElementName=LanguagePicker}" Padding="0,0,0,6" Margin="0,14,0,0" />
+        <ComboBox x:Name="LanguagePicker" SelectedValuePath="Tag" AutomationProperties.Name="{loc:Text DisplayLanguage}">
+            <ComboBoxItem Tag="system" Content="{loc:Text MatchSystem}" />
+            <ComboBoxItem Tag="ja" Content="日本語" />
+            <ComboBoxItem Tag="en" Content="English" />
+            <ComboBoxItem Tag="zh-Hans" Content="简体中文" />
+        </ComboBox>
+        <CheckBox x:Name="CacheOption" Content="{loc:Text CacheImagePreviews}" Margin="0,14,0,3" />
+        <TextBlock Text="{loc:Text TurningThisOffRemovesTheImageCache}"
                    TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
-        <CheckBox x:Name="UpdateOption" Content="起動時にアプリの更新を確認する" Margin="0,14,0,0" />
+        <CheckBox x:Name="UpdateOption" Content="{loc:Text CheckForAppUpdatesAtStartup}" Margin="0,14,0,0" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
-            <Button Content="適用" IsDefault="True" Click="Apply" MinWidth="76" Margin="0,0,8,0" />
-            <Button Content="キャンセル" IsCancel="True" MinWidth="76" />
+            <Button Content="{loc:Text Apply}" IsDefault="True" Click="Apply" MinWidth="76" Margin="0,0,8,0" />
+            <Button Content="{loc:Text Cancel}" IsCancel="True" MinWidth="76" />
         </StackPanel>
     </StackPanel>
 </Window>

@@ -8,13 +8,13 @@ internal sealed class InstallationUpdater(UpdateLayout layout, UpdateProfile? pr
     internal InstallationState Apply(InstallationState current)
     {
         if (UpdateLayout.Exists(layout.AttemptPath))
-            throw new IOException("前回の更新の後処理が完了していません。");
+            throw new IOException(UiText.Get("ThePreviousUpdateHasNotFinishedCleaningUp"));
         if (profile is null)
-            throw new InvalidDataException("このビルドには更新用の公開鍵がありません。");
-        var pending = UpdateLayout.Read<PendingUpdate>(layout.PendingPath) ?? throw new IOException("更新の準備が見つかりません。");
+            throw new InvalidDataException(UiText.Get("ThisBuildHasNoUpdateVerificationKey"));
+        var pending = UpdateLayout.Read<PendingUpdate>(layout.PendingPath) ?? throw new IOException(UiText.Get("NoStagedUpdateWasFound"));
         if (UpdatePackage.ParseVersion(pending.Version) is not { } next ||
             UpdatePackage.ParseVersion(current.Current) is not { } version || next <= version)
-            throw new InvalidDataException("更新先が現在の版より新しくありません。");
+            throw new InvalidDataException(UiText.Get("TheUpdateVersionIsNotNewerThanThe"));
 
         string work = layout.WorkDirectory(pending.WorkDirectory);
         UpdateLayout.RequireDirectory(work);
@@ -25,7 +25,7 @@ internal sealed class InstallationUpdater(UpdateLayout layout, UpdateProfile? pr
         UpdateLayout.RequireFile(zipPath);
         string destination = layout.VersionDirectory(pending.Version);
         if (UpdateLayout.Exists(destination))
-            throw new IOException($"更新先の版が既にあります。{destination}");
+            throw new IOException(UiText.Format("TheUpdateVersionAlreadyExists", destination));
         UpdateLayout.WriteAtomic(layout.AttemptPath, new Attempt(pending.Version, pending.WorkDirectory));
         string extracted = Path.Combine(work, "extracted");
         UpdateLayout.EnsureDirectory(extracted);
@@ -60,7 +60,7 @@ internal sealed class InstallationUpdater(UpdateLayout layout, UpdateProfile? pr
         using var check = Program.Start(layout.Launcher, layout.Root, "--verify-entry", layout.Root, current, next,
             release.Repository, release.Test ? "test" : "release");
         if (!check.WaitForExit(15000) || check.ExitCode != 0)
-            throw new IOException("新しい起動窓口を検証できませんでした。");
+            throw new IOException(UiText.Get("CouldNotVerifyTheNewLauncher"));
     }
 
     internal bool Recover(InstallationState state)

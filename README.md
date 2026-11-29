@@ -2,6 +2,8 @@
 
 複数のComfyUI環境で生成した画像を、Checkpointごとに閲覧・整理するWindowsアプリです。
 
+[English](#quick-start) · [简体中文](#快速入门)
+
 ## 起動
 
 Windows 11 x64 と **.NET 10 Windows Desktop Runtime（x64）** が必要です。Microsoftの公式ページで「.NET Desktop Runtime」のWindows x64を選んでください。 [Microsoft公式の .NET 10 ダウンロード](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
@@ -22,6 +24,8 @@ Windows 11 x64 と **.NET 10 Windows Desktop Runtime（x64）** が必要です�
 Checkpointの評価別ペインは、見出しをクリックすると開閉できます。ペインごとにスクロールでき、展開したペイン間の境界をドラッグすると高さを調整できます。
 
 **アプリの設定** の配色は **ライト**、**ダーク**、**システムに合わせる** から選べます。**画像キャッシュを作る** の初期値はオフです。オンにすると一覧用の縮小画像を保存します。オフに戻すと、このアプリの設定で作成した画像キャッシュを削除します。
+
+**表示言語** はシステムに合わせる、日本語、English、简体中文から選べます。変更は次回起動時に反映されます。
 
 画像をごみ箱に送ったときや、プロジェクト間の振り分け・Checkpoint廃棄で画像を移動したときは、元のパスに対応するキャッシュを取り除きます。キャッシュの整理に失敗した場合は別途お知らせします。
 
@@ -69,3 +73,23 @@ Archive化と解除では、作成済みの画像キャッシュを移動先に�
 `artifacts/HandpickerStudio-<version>-win-x64.zip` が生成されます。ビルドは実行ごとの作業フォルダで行い、検証済みのZIPを成果物ディレクトリに配置します。
 
 正式配布では `Release` モードで署名付きZIP・`update-manifest.json`・`update-signatures.json` を生成し、同じGitHub Releaseに添付します。更新試験には `Test` モードを使います。 [自動アップデート詳細設計](https://github.com/ruminar/HandpickerStudio/blob/develop/spec/HandpickerStudio_AutoUpdate.md#3-ビルドと署名鍵)
+
+## Quick start
+
+HandpickerStudio organizes ComfyUI images by checkpoint. Install the **.NET 10 Windows Desktop Runtime (x64)** on Windows 11 x64, extract the portable ZIP to a writable folder, and run `HandpickerStudio.exe` from the top level. [Releases](https://github.com/ruminar/HandpickerStudio/releases) · [.NET 10 download](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
+
+1. In **App settings → Display language**, choose **English** and restart the app.
+2. Select **Add** to register your ComfyUI folder. Under **Reference roots**, add the image Output folder and check where Archive images will be stored.
+3. Select a checkpoint to browse its images. Double-click an image to open the viewer. Use **Unassigned** for images that could not be matched.
+
+For rating edits, imports, and checkpoint retirement, install **Checkpoint Handpicker Suite 0.3.4** from ComfyUI Manager and restart ComfyUI. In the Studio project settings, select the detected ratings JSON. [Comfy Registry](https://registry.comfy.org/nodes/checkpoint-handpicker-suite)
+
+## 快速入门
+
+HandpickerStudio 可以按 Checkpoint 浏览和整理 ComfyUI 图像。在 Windows 11 x64 上安装 **.NET 10 Windows Desktop Runtime（x64）**，将便携版 ZIP 解压到可写入的文件夹，然后运行解压目录顶层的 `HandpickerStudio.exe`。 [下载发行版](https://github.com/ruminar/HandpickerStudio/releases) · [.NET 10 下载](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
+
+1. 在 **应用设置 → 显示语言** 中选择 **简体中文**，然后重新启动应用。
+2. 点击 **添加** 来注册 ComfyUI 文件夹。在 **引用根目录** 中添加图像的 Output 文件夹，并检查归档图像的保存位置。
+3. 选择 Checkpoint 来浏览图像。双击图像可打开查看器。无法匹配的图像可在 **未归属** 中查看。
+
+如需修改或导入评分、淘汰 Checkpoint，请从 ComfyUI Manager 安装 **Checkpoint Handpicker Suite 0.3.4** 并重新启动 ComfyUI。然后在 Studio 的项目设置中选择检测到的评分 JSON。 [Comfy Registry](https://registry.comfy.org/nodes/checkpoint-handpicker-suite)

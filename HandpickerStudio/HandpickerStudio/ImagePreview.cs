@@ -84,7 +84,7 @@ public sealed class ImagePreview : Image
             ArgumentException or InvalidOperationException or FileFormatException)
         {
             if (!token.IsCancellationRequested)
-                ToolTip = $"画像を表示できません。{exception.Message}";
+                ToolTip = UiText.Format("CouldNotDisplayTheImage", exception.Message);
         }
         finally
         {

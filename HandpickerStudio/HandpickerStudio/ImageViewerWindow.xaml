@@ -1,5 +1,6 @@
 <Window x:Class="HandpickerStudio.ImageViewerWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:loc="clr-namespace:HandpickerStudio"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:HandpickerStudio"
         Style="{StaticResource StudioWindowStyle}" Width="960" Height="690" MinWidth="380" MinHeight="260" WindowStartupLocation="CenterOwner"
@@ -8,9 +9,9 @@
     <DockPanel Margin="12">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button x:Name="PreviousButton" Content="前へ" Click="Previous" Margin="3,0" />
-                <Button x:Name="NextButton" Content="次へ" Click="Next" Margin="3,0" />
-                <Button Content="閉じる" IsCancel="True" Margin="3,0" />
+                <Button x:Name="PreviousButton" Content="{loc:Text Previous}" Click="Previous" Margin="3,0" />
+                <Button x:Name="NextButton" Content="{loc:Text Next}" Click="Next" Margin="3,0" />
+                <Button Content="{loc:Text Close}" IsCancel="True" Margin="3,0" />
             </StackPanel>
             <StackPanel VerticalAlignment="Center" Margin="0,0,9,0">
                 <TextBlock x:Name="ImageName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -22,8 +23,8 @@
                 MouseLeftButtonDown="ToggleExpandedView" ContextMenuOpening="PrepareMenu">
             <Border.ContextMenu>
                 <ContextMenu>
-                    <MenuItem x:Name="ViewerRecycle" Header="ごみ箱へ移動" InputGestureText="Delete" Click="RecycleCurrent" />
-                    <MenuItem x:Name="ViewerThumbnail" Header="代表サムネイルに設定" Click="SetCurrentThumbnail" />
+                    <MenuItem x:Name="ViewerRecycle" Header="{loc:Text MoveToRecycleBin}" InputGestureText="Delete" Click="RecycleCurrent" />
+                    <MenuItem x:Name="ViewerThumbnail" Header="{loc:Text SetAsThumbnail}" Click="SetCurrentThumbnail" />
                 </ContextMenu>
             </Border.ContextMenu>
             <local:ImagePreview x:Name="Preview" DecodeLimit="3200" Stretch="Uniform" Focusable="True" />

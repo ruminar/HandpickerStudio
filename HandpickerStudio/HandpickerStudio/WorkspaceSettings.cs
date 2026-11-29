@@ -27,7 +27,7 @@ internal sealed record WorkspaceSettings(int Version, Project[] Projects, Guid? 
     bool UseTileView = false, GalleryLayout? Layout = null, int TileSize = WorkspaceSettings.DefaultTileSize,
     AppearanceTheme Appearance = AppearanceTheme.Light, bool CreateImageCache = false,
     Guid? PreviewCacheOwner = null, string[]? PreviewCacheRoots = null, MainWindowPlacement? MainWindowPlacement = null,
-    ArchivePreference[]? ArchivePreferences = null, bool CheckUpdatesOnStartup = true)
+    ArchivePreference[]? ArchivePreferences = null, bool CheckUpdatesOnStartup = true, string Language = UiText.System)
 {
     public const int DefaultTileSize = 174;
     public const int MinimumTileSize = 96;
@@ -48,7 +48,7 @@ internal static class WorkspacePaths
     {
         path = path.Trim();
         if (!Path.IsPathFullyQualified(path))
-            throw new ArgumentException("ドライブ名を含む絶対パスか、UNCパスを指定してください。");
+            throw new ArgumentException(UiText.Get("EnterAnAbsolutePathWithADriveLetter"));
 
         return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
     }
@@ -80,12 +80,12 @@ internal static class WorkspacePaths
     public static Project Normalize(Project project)
     {
         if (project.Id == Guid.Empty || string.IsNullOrWhiteSpace(project.Name) || project.Roots is null)
-            throw new ArgumentException("プロジェクト名とCheckpointフォルダーを指定してください。");
+            throw new ArgumentException(UiText.Get("EnterAProjectNameAndSelectACheckpoint"));
 
         var roots = project.Roots.Select(root =>
         {
             if (root is null || root.Id == Guid.Empty || string.IsNullOrWhiteSpace(root.Name))
-                throw new ArgumentException("参照ルートの名前を指定してください。");
+                throw new ArgumentException(UiText.Get("EnterANameForTheReferenceRoot"));
 
             return root with
             {
@@ -98,23 +98,23 @@ internal static class WorkspacePaths
         string cachePath = string.IsNullOrWhiteSpace(project.CachePath) ? "" : Normalize(project.CachePath);
         string effectiveCachePath = cachePath.Length == 0 ? DefaultCachePath : cachePath;
         if (roots.Select(root => root.Id).Distinct().Count() != roots.Length)
-            throw new ArgumentException("参照ルートの識別子が重複しています。");
+            throw new ArgumentException(UiText.Get("TheReferenceRootIDsContainADuplicate"));
 
         foreach (var root in roots)
         {
             if (roots.Any(other => other.Id != root.Id && Overlap(root.OutputPath, other.OutputPath)))
-                throw new ArgumentException($"Outputの範囲が重複しています。{root.Name}");
+                throw new ArgumentException(UiText.Format("OutputLocationsOverlap", root.Name));
             if (roots.Any(other => Overlap(root.OutputPath, other.ArchivePath)) || Overlap(root.OutputPath, effectiveCachePath))
-                throw new ArgumentException($"Outputとarchiveまたはcacheの範囲が重複しています。{root.Name}");
+                throw new ArgumentException(UiText.Format("OutputOverlapsAnArchiveOrCacheLocation", root.Name));
         }
 
         string installation = string.IsNullOrWhiteSpace(project.ComfyUiPath) ? "" : Normalize(project.ComfyUiPath);
         var modelFolders = project.CheckpointFolders?.Select(folder => folder is not null
             ? folder with { Path = Normalize(folder.Path ?? "") }
-            : throw new ArgumentException("Checkpoint参照先を確認できません。"))
+            : throw new ArgumentException(UiText.Get("CouldNotVerifyTheCheckpointSearchPath")))
             .DistinctBy(folder => folder.Path, StringComparer.OrdinalIgnoreCase).ToArray();
         if (modelFolders is { Length: 0 } || (installation.Length != 0 && modelFolders is null))
-            throw new ArgumentException("Checkpointの参照先を指定してください。");
+            throw new ArgumentException(UiText.Get("SelectACheckpointSearchPath"));
 
         return project with
         {
@@ -151,7 +151,7 @@ internal sealed class SettingsStore(string path, bool readOnly = false)
             settings.ArchivePreferences?.Any(item => item is null) == true ||
             settings.HeldLabels.Any(hold => hold is null || string.IsNullOrWhiteSpace(hold.Label) ||
                 string.IsNullOrWhiteSpace(hold.OutputPath)))
-            throw new InvalidDataException("設定ファイルの形式に対応していません。");
+            throw new InvalidDataException(UiText.Get("TheSettingsFileFormatIsNotSupported"));
 
         var projects = settings.Projects.Select(WorkspacePaths.Normalize).ToArray();
         var holds = settings.HeldLabels.Select(hold => hold with { OutputPath = WorkspacePaths.Normalize(hold.OutputPath) }).ToArray();
@@ -164,12 +164,12 @@ internal sealed class SettingsStore(string path, bool readOnly = false)
     public void Save(WorkspaceSettings settings)
     {
         if (readOnly)
-            throw new IOException("起動確認中は設定を保存できません。");
+            throw new IOException(UiText.Get("SettingsCannotBeSavedDuringStartupVerification"));
         using var writeLock = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         byte[]? currentBytes = ReadBytes();
         if ((savedBytes is null) != (currentBytes is null) ||
             (savedBytes is not null && !savedBytes.AsSpan().SequenceEqual(currentBytes)))
-            throw new IOException("別のウィンドウまたはアプリで設定が変わりました。再起動して読み直してください。");
+            throw new IOException(UiText.Get("SettingsChangedInAnotherWindowOrAppRestart"));
 
         byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(settings, JsonOptions);
         string temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";

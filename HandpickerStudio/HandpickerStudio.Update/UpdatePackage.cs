@@ -53,7 +53,7 @@ public static partial class UpdatePackage
     {
         var proofs = JsonSerializer.Deserialize<UpdateSignature[]>(signatures, Json) ?? [];
         if (proofs.Length > 8 || !proofs.Any(proof => IsTrustedSignature(proof, bytes, profile)))
-            throw new InvalidDataException("更新マニフェストの署名を検証できません。");
+            throw new InvalidDataException(UiText.Get("CouldNotVerifyTheUpdateManifestSignature"));
 
         var value = JsonSerializer.Deserialize<UpdateManifest>(bytes, Json);
         if (value is not { Product: "HandpickerStudio", Runtime: "win-x64", Size: > 0 and <= MaximumZipBytes } ||
@@ -61,7 +61,7 @@ public static partial class UpdatePackage
             !string.Equals(value.Repository, profile.Repository, StringComparison.OrdinalIgnoreCase) ||
             value.Asset != profile.AssetName(expectedVersion) ||
             value.Sha256 is not { Length: 64 } || !value.Sha256.All(Uri.IsHexDigit))
-            throw new InvalidDataException("更新マニフェストと配布対象が一致しません。");
+            throw new InvalidDataException(UiText.Get("TheUpdateManifestDoesNotMatchThisApplication"));
         return value;
     }
 
@@ -83,7 +83,7 @@ public static partial class UpdatePackage
     public static void VerifyZip(Stream stream, UpdateManifest manifest)
     {
         if (stream.Length != manifest.Size || !Hash(stream).Equals(manifest.Sha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("更新ZIPのサイズまたはSHA-256が一致しません。");
+            throw new InvalidDataException(UiText.Get("TheUpdateZIPSizeOrSHADoesNot"));
         stream.Position = 0;
     }
 
@@ -91,7 +91,7 @@ public static partial class UpdatePackage
     {
         using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
         if (zip.Entries.Count is < 1 or > 4096)
-            throw new InvalidDataException("更新ZIPの項目数が上限を超えています。");
+            throw new InvalidDataException(UiText.Get("TheUpdateZIPContainsTooManyEntries"));
 
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var directories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -112,25 +112,25 @@ public static partial class UpdatePackage
             bool code = name.StartsWith(prefix, StringComparison.Ordinal);
             bool allowedDirectory = directory && (code || prefix.StartsWith(name, StringComparison.Ordinal));
             if (!allowedDirectory && (directory || (!code && !required.Contains(name))))
-                throw new InvalidDataException($"更新ZIPに想定外のファイルがあります。{name}");
+                throw new InvalidDataException(UiText.Format("TheUpdateZIPContainsAnUnexpectedFile", name));
             if (code && !directory && IsUserData(relative[prefix.Length..]))
-                throw new InvalidDataException($"更新ZIPにユーザーデータが含まれています。{name}");
+                throw new InvalidDataException(UiText.Format("TheUpdateZIPContainsUserData", name));
 
             string target = Path.Combine(destination, relative.Replace('/', Path.DirectorySeparatorChar));
             string? ancestor = directory ? relative : ParentEntry(relative);
             while (ancestor is not null)
             {
                 if (files.Contains(ancestor))
-                    throw new InvalidDataException($"更新ZIP内でパスが衝突しています。{name}");
+                    throw new InvalidDataException(UiText.Format("TheUpdateZIPContainsConflictingPaths", name));
                 directories.Add(ancestor);
                 ancestor = ParentEntry(ancestor);
             }
             if (directory)
                 continue;
             if (directories.Contains(relative) || !files.Add(relative))
-                throw new InvalidDataException($"更新ZIP内でパスが衝突しています。{name}");
+                throw new InvalidDataException(UiText.Format("TheUpdateZIPContainsConflictingPaths", name));
             if (entry.Length < 0 || entry.Length > MaximumExtractedBytes - bytes)
-                throw new InvalidDataException("更新ZIPの展開サイズが上限を超えています。");
+                throw new InvalidDataException(UiText.Get("TheExtractedUpdateZIPExceedsTheSizeLimit"));
             bytes += entry.Length;
 
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
@@ -140,7 +140,7 @@ public static partial class UpdatePackage
             required.Remove(name);
         }
         if (required.Count > 0)
-            throw new InvalidDataException("更新ZIPに必要なファイルがありません。");
+            throw new InvalidDataException(UiText.Get("TheUpdateZIPIsMissingARequiredFile"));
     }
 
     private static string? ParentEntry(string path)
@@ -165,7 +165,7 @@ public static partial class UpdatePackage
             relative.Split('/').Any(part => part.Length == 0 || part.Length > 120 || part.EndsWith('.') ||
                 part.EndsWith(' ') || ReservedName().IsMatch(part) ||
                 part.Any(c => char.IsControl(c) || "<>:\"\\|?*".Contains(c))))
-            throw new InvalidDataException($"更新ZIPに使用できないパスがあります。{entry.FullName}");
+            throw new InvalidDataException(UiText.Format("TheUpdateZIPContainsAnInvalidPath", entry.FullName));
     }
 
     private static void CopyLimited(Stream source, Stream destination, long length)
@@ -177,11 +177,11 @@ public static partial class UpdatePackage
         {
             written += count;
             if (written > length)
-                throw new InvalidDataException("更新ZIPの展開結果が宣言されたサイズを超えています。");
+                throw new InvalidDataException(UiText.Get("TheExtractedUpdateZIPExceedsItsDeclaredSize"));
             destination.Write(buffer, 0, count);
         }
         if (written != length)
-            throw new InvalidDataException("更新ZIPの展開結果が宣言されたサイズと一致しません。");
+            throw new InvalidDataException(UiText.Get("TheExtractedUpdateZIPDoesNotMatchIts"));
         destination.Flush();
     }
 }

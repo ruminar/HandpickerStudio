@@ -20,7 +20,7 @@ internal static partial class ComfyUiDiscovery
         string selected = WorkspacePaths.Normalize(selectedPath);
         string inner = Path.Combine(selected, "ComfyUI");
         string root = IsComfyUi(selected) ? selected : IsComfyUi(inner) ? inner :
-            throw new DirectoryNotFoundException("ComfyUI本体、またはComfyUI_windows_portableのフォルダーを指定してください。");
+            throw new DirectoryNotFoundException(UiText.Get("SelectTheComfyUIOrComfyUIWindowsPortableFolder"));
 
         string config = Path.Combine(root, ConfigName);
         var checkpoints = new List<CheckpointFolder> { new(Path.Combine(root, "models", "checkpoints")) };
@@ -54,13 +54,13 @@ internal static partial class ComfyUiDiscovery
                 string evaluation = Path.Combine(data, "checkpoint_statuses.json");
                 string integration = Path.Combine(data, "checkpoint_studio.json");
                 suites.Add(new(data, evaluation, File.Exists(evaluation),
-                    $"data フォルダー  {Status(data, directory: true)}{Environment.NewLine}" +
+                    UiText.Format("DataFolder", Status(data, directory: true), Environment.NewLine) +
                     $"checkpoint_statuses.json  {Status(evaluation, directory: false)}{Environment.NewLine}" +
                     $"checkpoint_studio.json  {Status(integration, directory: false)}"));
             }
         }
 
-        return new(selected, root, hasConfig ? "extra_model_paths.yaml を読み込みました。" : "extra_model_paths.yaml はありません。",
+        return new(selected, root, hasConfig ? UiText.Get("ExtraModelPathsYamlLoaded") : UiText.Get("ExtraModelPathsYamlNotFound"),
             checkpoints.ToArray(), checkpointLines.ToArray(), suites.ToArray());
     }
 
@@ -79,7 +79,7 @@ internal static partial class ComfyUiDiscovery
             if (document.Documents.Count == 0 || (document.Documents.Count == 1 && IsEmpty(document.Documents[0].RootNode)))
                 return true;
             if (document.Documents.Count != 1 || document.Documents[0].RootNode is not YamlMappingNode sections)
-                throw new InvalidDataException("設定はセクション名で始まるマッピングにしてください。");
+                throw new InvalidDataException(UiText.Get("UseAMappingWithNamedSectionsForThe"));
 
             string directory = Path.GetDirectoryName(config)!;
             foreach (var (name, node) in sections.Children)
@@ -88,7 +88,7 @@ internal static partial class ComfyUiDiscovery
                 if (IsEmpty(node))
                     continue;
                 if (node is not YamlMappingNode section)
-                    throw new InvalidDataException($"「{name}」の設定を読み込めません。");
+                    throw new InvalidDataException(UiText.Format("CouldNotReadTheSettingsFor", name));
                 string? basePath = Scalar(section, "base_path");
                 string baseDirectory = string.IsNullOrEmpty(basePath) ? directory : Path.GetFullPath(ExpandBasePath(basePath), directory);
                 bool preferred = Scalar(section, "is_default")?.ToLowerInvariant() is "true" or "yes" or "on";
@@ -107,7 +107,7 @@ internal static partial class ComfyUiDiscovery
         catch (FileNotFoundException) { return false; }
         catch (Exception error) when (error is YamlException or ArgumentException or InvalidDataException)
         {
-            throw new InvalidDataException($"{ConfigName} を読み込めません。{error.Message}", error);
+            throw new InvalidDataException(UiText.Format("CouldNotRead", ConfigName, error.Message), error);
         }
     }
 
@@ -120,7 +120,7 @@ internal static partial class ComfyUiDiscovery
         if (!section.Children.TryGetValue(new YamlScalarNode(name), out var value) || IsEmpty(value))
             return null;
         return value is YamlScalarNode scalar ? scalar.Value :
-            throw new InvalidDataException($"「{name}」は文字列または複数行の文字列で指定してください。");
+            throw new InvalidDataException(UiText.Format("SpecifyAsASingleLineOrMultilineString", name));
     }
 
     private static void AddFolder(List<CheckpointFolder> folders, CheckpointFolder folder, bool preferred)
@@ -151,10 +151,10 @@ internal static partial class ComfyUiDiscovery
         try
         {
             var attributes = File.GetAttributes(path);
-            return attributes.HasFlag(FileAttributes.Directory) == directory ? "あり" : "種類が異なります";
+            return attributes.HasFlag(FileAttributes.Directory) == directory ? UiText.Get("Present") : UiText.Get("WrongType");
         }
-        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return "なし"; }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return "確認できません"; }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return UiText.Get("Missing"); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return UiText.Get("Unverified"); }
     }
 
     [GeneratedRegex(@"\$\{([^}]+)\}|\$([A-Za-z_][A-Za-z0-9_]*)", RegexOptions.CultureInvariant)]

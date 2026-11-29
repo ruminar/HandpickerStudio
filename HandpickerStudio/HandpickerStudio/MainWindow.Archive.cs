@@ -28,11 +28,11 @@ public partial class MainWindow
         }
         catch (IOException error)
         {
-            ShowReport("Archive設定を保存できません", error.Message);
+            ShowReport(UiText.Get("CouldNotSaveArchiveSettings"), error.Message);
             return;
         }
         var cleanup = BeginCacheCleanup();
-        await RunOperation(restore ? "アーカイブ化解除" : "アーカイブ化",
+        await RunOperation(restore ? UiText.Get("UndoArchive") : UiText.Get("ArchiveImages"),
             CreateArchiveOperation(this, viewModel, project, selection, restore, cleanup, quiet: automatic),
             keepGallery: true, cleanup: cleanup);
     }
@@ -49,10 +49,10 @@ public partial class MainWindow
             return true;
 
         string action = restore
-            ? "Archive化した画像のうち、Archiveに残っている画像を元のOutputへ戻します。"
-            : "Outputにある前日までの画像を、CheckpointごとのArchiveフォルダーへ移動します。";
-        if (MessageBox.Show(owner, $"「{project.Name}」で{action}\nこのプロジェクトでは、次回からこの確認を省略します。",
-            restore ? "Archiveを戻す" : "Archive実行", MessageBoxButton.OKCancel, MessageBoxImage.Question,
+            ? UiText.Get("ImagesPreviouslyArchivedAndStillInArchiveWill")
+            : UiText.Get("EligibleOutputImagesFromBeforeTodayWillBe");
+        if (MessageBox.Show(owner, UiText.Format("ProjectThisConfirmationWillBeSkippedNextTime", project.Name, action),
+            restore ? UiText.Get("RestoreArchivedImages") : UiText.Get("RunArchive"), MessageBoxButton.OKCancel, MessageBoxImage.Question,
             MessageBoxResult.Cancel) != MessageBoxResult.OK)
             return false;
 
@@ -63,7 +63,7 @@ public partial class MainWindow
     private static void SaveArchivePreference(MainViewModel viewModel, ArchivePreference preference)
     {
         if (!viewModel.SaveArchivePreference(preference))
-            throw new IOException("Archive設定を保存できません。メイン画面の確認事項を確認してください。");
+            throw new IOException(UiText.Get("CouldNotSaveArchiveSettingsReviewTheWarnings"));
     }
 
     internal static Func<string?> CreateArchiveOperation(Window owner, MainViewModel viewModel, Project project,

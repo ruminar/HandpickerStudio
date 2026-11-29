@@ -1,0 +1,1867 @@
+{
+  "ACheckpointListCouldNotBeVerified": {
+    "ja": "照合対象の一覧が未確認",
+    "en": "A checkpoint list could not be verified",
+    "zh-Hans": "无法确认用于匹配的 Checkpoint 列表"
+  },
+  "AFileWithTheSameNameExistsIn": {
+    "ja": "Archiveに同名のファイルがあります。{0}",
+    "en": "A file with the same name exists in Archive. {0}",
+    "zh-Hans": "Archive 中存在同名文件。{0}"
+  },
+  "AFileWithTheSameNameExistsIn2": {
+    "ja": "元のOutputに同名のファイルがあります。{0}",
+    "en": "A file with the same name exists in the original Output. {0}",
+    "zh-Hans": "原 Output 中存在同名文件。{0}"
+  },
+  "Add": {
+    "ja": "登録",
+    "en": "Add",
+    "zh-Hans": "添加"
+  },
+  "AddAProjectToGetStarted": {
+    "ja": "プロジェクトを登録してください。",
+    "en": "Add a project to get started.",
+    "zh-Hans": "请先添加项目。"
+  },
+  "AddProject": {
+    "ja": "プロジェクトを登録",
+    "en": "Add project",
+    "zh-Hans": "添加项目"
+  },
+  "AddRoot": {
+    "ja": "ルートを追加",
+    "en": "Add root",
+    "zh-Hans": "添加根目录"
+  },
+  "AddedAlreadySetNoCandidateImageDuplicateLocations": {
+    "ja": "登録 {0} 件 / 設定済み {1} 件 / 候補画像なし {2} 件 / 参照先の重複 {3} 件 / 失敗 {4} 件",
+    "en": "Added {0} / Already set {1} / No candidate image {2} / Duplicate locations {3} / Failed {4}",
+    "zh-Hans": "已设置 {0} / 已有 {1} / 无候选图像 {2} / 位置重复 {3} / 失败 {4}"
+  },
+  "AddingProject": {
+    "ja": "登録中…",
+    "en": "Adding project…",
+    "zh-Hans": "正在添加项目…"
+  },
+  "AmbiguousOrConflictingSkipped": {
+    "ja": "複数一致・競合 {0} 件 / スキップ {1} 件",
+    "en": "Ambiguous or conflicting {0} / Skipped {1}",
+    "zh-Hans": "多重匹配或冲突 {0} / 已跳过 {1}"
+  },
+  "AnEarlierDeletionReservationStillExistsReapplyThe": {
+    "ja": "旧削除予約が残っています。現在の評価を設定し直して予約を取り消してから、deleteに変更してください。",
+    "en": "An earlier deletion reservation still exists. Reapply the current rating to cancel it before switching to delete.",
+    "zh-Hans": "仍有旧的删除预留记录。请重新应用当前评分以取消预留，再改为 delete。"
+  },
+  "AppSettings": {
+    "ja": "アプリの設定",
+    "en": "App settings",
+    "zh-Hans": "应用设置"
+  },
+  "AppUpdate": {
+    "ja": "アプリの更新",
+    "en": "App update",
+    "zh-Hans": "应用更新"
+  },
+  "AppliedUnchangedNoMatch": {
+    "ja": "適用 {0} 件 / 変更なし {1} 件 / 一致なし {2} 件 / ",
+    "en": "Applied {0} / Unchanged {1} / No match {2} / ",
+    "zh-Hans": "已应用 {0} / 未更改 {1} / 无匹配 {2} / "
+  },
+  "Apply": {
+    "ja": "適用",
+    "en": "Apply",
+    "zh-Hans": "应用"
+  },
+  "ArchiveFor": {
+    "ja": "{0}のarchive: {1}",
+    "en": "Archive for {0}: {1}",
+    "zh-Hans": "{0} 的 Archive：{1}"
+  },
+  "ArchiveImages": {
+    "ja": "アーカイブ化",
+    "en": "Archive images",
+    "zh-Hans": "归档图像"
+  },
+  "ArchiveImagesAutomaticallyAtAppStartup": {
+    "ja": "アプリ起動時に自動でArchiveを実行します",
+    "en": "Archive images automatically at app startup",
+    "zh-Hans": "启动应用时自动归档图像"
+  },
+  "ArchiveOperationResults": {
+    "ja": "Archive処理の結果",
+    "en": "Archive operation results",
+    "zh-Hans": "归档操作结果"
+  },
+  "ArchiveSettings": {
+    "ja": "アーカイブ設定",
+    "en": "Archive settings",
+    "zh-Hans": "归档设置"
+  },
+  "ArchivingImages": {
+    "ja": "Archive化しています…",
+    "en": "Archiving images…",
+    "zh-Hans": "正在归档图像…"
+  },
+  "Browse": {
+    "ja": "選択…",
+    "en": "Browse…",
+    "zh-Hans": "浏览…"
+  },
+  "BulkThumbnailResults": {
+    "ja": "サムネイル一括登録の結果",
+    "en": "Bulk thumbnail results",
+    "zh-Hans": "批量设置缩略图结果"
+  },
+  "CacheFolderLeaveBlankForTheAppS": {
+    "ja": "キャッシュ保存先（空欄でアプリ配下のcache）",
+    "en": "Cache folder (leave blank for the app’s cache folder)",
+    "zh-Hans": "缓存文件夹（留空则使用应用的 cache 文件夹）"
+  },
+  "CacheImagePreviews": {
+    "ja": "画像キャッシュを作る",
+    "en": "Cache image previews",
+    "zh-Hans": "缓存图像预览"
+  },
+  "Cancel": {
+    "ja": "キャンセル",
+    "en": "Cancel",
+    "zh-Hans": "取消"
+  },
+  "Canceled": {
+    "ja": "キャンセルしました。",
+    "en": "Canceled.",
+    "zh-Hans": "已取消。"
+  },
+  "ChangeRating": {
+    "ja": "評価を変更",
+    "en": "Change rating",
+    "zh-Hans": "更改评分"
+  },
+  "ChangedRatingsSomeRatingsCouldNotBeChanged": {
+    "ja": "評価を変更 {0} 件。変更できなかった項目があります。{1}{2}",
+    "en": "Changed {0} ratings. Some ratings could not be changed. {1}{2}",
+    "zh-Hans": "已更改 {0} 条评分。部分评分未能更改。{1}{2}"
+  },
+  "CheckForAppUpdatesAtStartup": {
+    "ja": "起動時にアプリの更新を確認する",
+    "en": "Check for app updates at startup",
+    "zh-Hans": "启动时检查应用更新"
+  },
+  "CheckForUpdates": {
+    "ja": "アプリの更新を確認",
+    "en": "Check for updates",
+    "zh-Hans": "检查应用更新"
+  },
+  "Checking": {
+    "ja": "確認中…",
+    "en": "Checking…",
+    "zh-Hans": "正在检查…"
+  },
+  "CheckingArchive": {
+    "ja": "Archiveを確認しています…",
+    "en": "Checking Archive…",
+    "zh-Hans": "正在检查 Archive…"
+  },
+  "CheckingCheckpoints": {
+    "ja": "Checkpointを確認中…",
+    "en": "Checking checkpoints…",
+    "zh-Hans": "正在检查 Checkpoint…"
+  },
+  "CheckingComfyUIPaths": {
+    "ja": "ComfyUIの参照先を確認中…",
+    "en": "Checking ComfyUI paths…",
+    "zh-Hans": "正在检查 ComfyUI 路径…"
+  },
+  "CheckpointFolder": {
+    "ja": "Checkpointフォルダー",
+    "en": "Checkpoint folder",
+    "zh-Hans": "Checkpoint 文件夹"
+  },
+  "CheckpointList": {
+    "ja": "{0}のCheckpoint一覧: {1}",
+    "en": "{0} checkpoint list: {1}",
+    "zh-Hans": "{0} 的 Checkpoint 列表：{1}"
+  },
+  "CheckpointNameConflicts": {
+    "ja": "Checkpoint名の重複",
+    "en": "Checkpoint name conflicts",
+    "zh-Hans": "Checkpoint 名称冲突"
+  },
+  "CheckpointRatingsJsonJson": {
+    "ja": "Checkpoint評価 (*.json)|*.json",
+    "en": "Checkpoint ratings (*.json)|*.json",
+    "zh-Hans": "Checkpoint 评分 (*.json)|*.json"
+  },
+  "CheckpointSearchPaths": {
+    "ja": "Checkpointの参照先",
+    "en": "Checkpoint search paths",
+    "zh-Hans": "Checkpoint 搜索路径"
+  },
+  "ChooseAWorkingFolderOutsideTheCheckpointSearch": {
+    "ja": "Checkpointの参照範囲外に廃棄用の作業場所を確保してください。",
+    "en": "Choose a working folder outside the checkpoint search paths.",
+    "zh-Hans": "请选择 Checkpoint 搜索路径之外的工作文件夹。"
+  },
+  "ChooseAWorkingFolderOutsideTheImageReference": {
+    "ja": "画像の参照範囲外に廃棄用の作業場所を確保してください。",
+    "en": "Choose a working folder outside the image reference roots.",
+    "zh-Hans": "请选择图像引用根目录之外的工作文件夹。"
+  },
+  "ChooseArchive": {
+    "ja": "Archiveを選択…",
+    "en": "Choose Archive…",
+    "zh-Hans": "选择 Archive…"
+  },
+  "ChooseOutput": {
+    "ja": "Outputを選択…",
+    "en": "Choose Output…",
+    "zh-Hans": "选择 Output…"
+  },
+  "ClearLegacyHold": {
+    "ja": "旧版の保留を解除",
+    "en": "Clear legacy hold",
+    "zh-Hans": "解除旧版暂缓"
+  },
+  "ClearLegacyHold2": {
+    "ja": "旧版の保留を解除…",
+    "en": "Clear legacy hold…",
+    "zh-Hans": "解除旧版暂缓…"
+  },
+  "ClearLegacyHoldsImagesWithTheSameLabel": {
+    "ja": "旧版の保留を {0} 件解除します。同じラベルとOutput範囲の画像をまとめて再照合します。",
+    "en": "Clear {0} legacy holds? Images with the same label within the affected Output area will be matched again.",
+    "zh-Hans": "要解除 {0} 项旧版暂缓记录吗？受影响的 Output 范围内带有相同标签的图像将重新匹配。"
+  },
+  "Close": {
+    "ja": "閉じる",
+    "en": "Close",
+    "zh-Hans": "关闭"
+  },
+  "ComfyUIFolder": {
+    "ja": "ComfyUIフォルダー",
+    "en": "ComfyUI folder",
+    "zh-Hans": "ComfyUI 文件夹"
+  },
+  "CompletedReviewRequired": {
+    "ja": "完了: {0} 件 / 要確認: {1} 件{2}{3}",
+    "en": "Completed: {0} / Review required: {1}{2}{3}",
+    "zh-Hans": "已完成：{0} / 待确认：{1}{2}{3}"
+  },
+  "ConfirmRecycleBinMove": {
+    "ja": "ごみ箱へ移動の確認",
+    "en": "Confirm Recycle Bin move",
+    "zh-Hans": "确认移到回收站"
+  },
+  "ConfirmTheArchiveLocation": {
+    "ja": "Archiveの保存先を確認",
+    "en": "Confirm the Archive location",
+    "zh-Hans": "确认 Archive 位置"
+  },
+  "Connected": {
+    "ja": "接続中",
+    "en": "Connected",
+    "zh-Hans": "已连接"
+  },
+  "Copy": {
+    "ja": "コピー",
+    "en": "Copy",
+    "zh-Hans": "复制"
+  },
+  "CopyAndMoveImages": {
+    "ja": "画像をコピーして移動",
+    "en": "Copy and move images",
+    "zh-Hans": "复制并移动图像"
+  },
+  "CopyCanceledTheOriginalImageIsStillIn": {
+    "ja": "コピーをキャンセルしました。元画像は保存されています。",
+    "en": "Copy canceled. The original image is still in place.",
+    "zh-Hans": "复制已取消。原图像仍保留在原位置。"
+  },
+  "CopyCompleteCouldNotCleanUpTheSource": {
+    "ja": "コピーは完了しました。移動元の整理に失敗しました。",
+    "en": "Copy complete. Could not clean up the source.",
+    "zh-Hans": "复制已完成，但无法清理源文件。"
+  },
+  "CouldNotAccessArchive": {
+    "ja": "Archiveに接続できません。{0}",
+    "en": "Could not access Archive. {0}",
+    "zh-Hans": "无法访问 Archive。{0}"
+  },
+  "CouldNotAccessOutputOrArchive": {
+    "ja": "OutputまたはArchiveに接続できません。{0}",
+    "en": "Could not access Output or Archive. {0}",
+    "zh-Hans": "无法访问 Output 或 Archive。{0}"
+  },
+  "CouldNotAccessTheClipboard": {
+    "ja": "クリップボードを利用できません。",
+    "en": "Could not access the clipboard.",
+    "zh-Hans": "无法访问剪贴板。"
+  },
+  "CouldNotCancelTheDeletionReservation": {
+    "ja": "削除予約の取消を完了できませんでした。",
+    "en": "Could not cancel the deletion reservation.",
+    "zh-Hans": "无法取消删除预留记录。"
+  },
+  "CouldNotCompleteTheAppUpdate": {
+    "ja": "アプリの更新を完了できません",
+    "en": "Could not complete the app update",
+    "zh-Hans": "无法完成应用更新"
+  },
+  "CouldNotCompleteTheScan": {
+    "ja": "走査を完了できません。{0}",
+    "en": "Could not complete the scan. {0}",
+    "zh-Hans": "无法完成扫描。{0}"
+  },
+  "CouldNotConfirmTheRecycleBinOperationWorking": {
+    "ja": "ごみ箱への移動結果を確定できません。作業場所: {0}{1}{2}",
+    "en": "Could not confirm the Recycle Bin operation. Working location {0}{1}{2}",
+    "zh-Hans": "无法确认回收站操作的结果。工作位置 {0}{1}{2}"
+  },
+  "CouldNotCreateAWorkingFolderOnThe": {
+    "ja": "同じドライブに作業場所を確保できません。",
+    "en": "Could not create a working folder on the same drive.",
+    "zh-Hans": "无法在同一驱动器上创建工作文件夹。"
+  },
+  "CouldNotDeleteAnUpdateFolderThatContains": {
+    "ja": "リンクを含む更新フォルダーを削除できません。{0}",
+    "en": "Could not delete an update folder that contains links. {0}",
+    "zh-Hans": "无法删除包含链接的更新文件夹。{0}"
+  },
+  "CouldNotDeleteTheArchiveMetadataFile": {
+    "ja": "Archiveの管理ファイルを削除できません。{0}{1}",
+    "en": "Could not delete the Archive metadata file. {0}{1}",
+    "zh-Hans": "无法删除 Archive 管理文件。{0}{1}"
+  },
+  "CouldNotDeleteTheImageCache": {
+    "ja": "画像キャッシュを削除できません。",
+    "en": "Could not delete the image cache.",
+    "zh-Hans": "无法删除图像缓存。"
+  },
+  "CouldNotDetectTheComfyUIPaths": {
+    "ja": "ComfyUIの参照先を検出できませんでした。",
+    "en": "Could not detect the ComfyUI paths.",
+    "zh-Hans": "无法检测 ComfyUI 路径。"
+  },
+  "CouldNotDetermineWhichCheckpointOwnsTheArchived": {
+    "ja": "archiveの所属を確認できません",
+    "en": "Could not determine which checkpoint owns the archived image",
+    "zh-Hans": "无法确定归档图像所属的 Checkpoint"
+  },
+  "CouldNotDisplayTheImage": {
+    "ja": "画像を表示できません。{0}",
+    "en": "Could not display the image. {0}",
+    "zh-Hans": "无法显示图像。{0}"
+  },
+  "CouldNotFinishCleaningTheImageCache": {
+    "ja": "画像キャッシュの清掃を完了できませんでした。",
+    "en": "Could not finish cleaning the image cache.",
+    "zh-Hans": "无法完成图像缓存的清理。"
+  },
+  "CouldNotFinishRemovingTheImageCache": {
+    "ja": "画像キャッシュの削除を完了できません。{0}{1}",
+    "en": "Could not finish removing the image cache. {0}{1}",
+    "zh-Hans": "无法完成图像缓存的清理。{0}{1}"
+  },
+  "CouldNotIdentifyTheFile": {
+    "ja": "ファイルを識別できません。{0}",
+    "en": "Could not identify the file. {0}",
+    "zh-Hans": "无法识别文件。{0}"
+  },
+  "CouldNotLoadSettingsTheOriginalSettingsAre": {
+    "ja": "設定を読み込めません。元の設定を保持します。{0}",
+    "en": "Could not load settings. The original settings are preserved. {0}",
+    "zh-Hans": "无法加载设置。原设置已保留。{0}"
+  },
+  "CouldNotLoadTheCandidateImages": {
+    "ja": "候補画像を読み込めません。{0}{1}",
+    "en": "Could not load the candidate images. {0}{1}",
+    "zh-Hans": "无法加载候选图像。{0}{1}"
+  },
+  "CouldNotMoveTheArchiveMetadataFileAside": {
+    "ja": "Archiveの管理ファイルを退避できません。{0}",
+    "en": "Could not move the Archive metadata file aside. {0}",
+    "zh-Hans": "无法暂存 Archive 管理文件。{0}"
+  },
+  "CouldNotOpenArchive": {
+    "ja": "Archiveを開けません。{0}",
+    "en": "Could not open Archive. {0}",
+    "zh-Hans": "无法打开 Archive。{0}"
+  },
+  "CouldNotOpenTheFile": {
+    "ja": "ファイルを開けません。{0}",
+    "en": "Could not open the file. {0}",
+    "zh-Hans": "无法打开文件。{0}"
+  },
+  "CouldNotRead": {
+    "ja": "{0} を読み込めません。{1}",
+    "en": "Could not read {0}. {1}",
+    "zh-Hans": "无法读取 {0}。{1}"
+  },
+  "CouldNotReadTheCheckpointRetirementHistory": {
+    "ja": "Checkpointの廃棄履歴を読み込めません。",
+    "en": "Could not read the checkpoint retirement history.",
+    "zh-Hans": "无法读取 Checkpoint 淘汰记录。"
+  },
+  "CouldNotReadTheMoveRecord": {
+    "ja": "移動記録を読み込めません。",
+    "en": "Could not read the move record.",
+    "zh-Hans": "无法读取移动记录。"
+  },
+  "CouldNotReadTheRatingsJSON": {
+    "ja": "評価JSONを読み込めません。{0}",
+    "en": "Could not read the ratings JSON. {0}",
+    "zh-Hans": "无法读取评分 JSON。{0}"
+  },
+  "CouldNotReadTheSettingsFor": {
+    "ja": "「{0}」の設定を読み込めません。",
+    "en": "Could not read the settings for “{0}”.",
+    "zh-Hans": "无法读取“{0}”的设置。"
+  },
+  "CouldNotReadTheUpdateStateFile": {
+    "ja": "更新管理ファイルを読み込めません。{0}",
+    "en": "Could not read the update state file. {0}",
+    "zh-Hans": "无法读取更新状态文件。{0}"
+  },
+  "CouldNotRemoveTheEmptyFolder": {
+    "ja": "空フォルダーを削除できません。{0}{1}{2}",
+    "en": "Could not remove the empty folder. {0}{1}{2}",
+    "zh-Hans": "无法删除空文件夹。{0}{1}{2}"
+  },
+  "CouldNotReplaceTheLinkedThumbnail": {
+    "ja": "リンクになっている代表サムネイルは置き換えられません。",
+    "en": "Could not replace the linked thumbnail.",
+    "zh-Hans": "无法替换作为链接的代表缩略图。"
+  },
+  "CouldNotResolveTheActualFolder": {
+    "ja": "フォルダーの実体を確認できません。{0}",
+    "en": "Could not resolve the actual folder. {0}",
+    "zh-Hans": "无法确定文件夹的实际位置。{0}"
+  },
+  "CouldNotResolveTheFolderLocation": {
+    "ja": "フォルダーの保存先を確認できません。{0}",
+    "en": "Could not resolve the folder location. {0}",
+    "zh-Hans": "无法确定文件夹的位置。{0}"
+  },
+  "CouldNotRestoreTheArchiveMetadataFileTemporary": {
+    "ja": "Archiveの管理ファイルを元に戻せません。退避先 {0}",
+    "en": "Could not restore the Archive metadata file. Temporary location {0}",
+    "zh-Hans": "无法还原 Archive 管理文件。暂存位置 {0}"
+  },
+  "CouldNotRestoreTheCheckpointToItsOriginal": {
+    "ja": "Checkpointを元の場所に戻せません。",
+    "en": "Could not restore the checkpoint to its original location.",
+    "zh-Hans": "无法将 Checkpoint 还原到原位置。"
+  },
+  "CouldNotRetireTheCheckpoint": {
+    "ja": "Checkpointを廃棄できません",
+    "en": "Could not retire the checkpoint",
+    "zh-Hans": "无法淘汰 Checkpoint"
+  },
+  "CouldNotSaveArchiveSettings": {
+    "ja": "Archive設定を保存できません",
+    "en": "Could not save Archive settings",
+    "zh-Hans": "无法保存归档设置"
+  },
+  "CouldNotSaveArchiveSettingsReviewTheWarnings": {
+    "ja": "Archive設定を保存できません。メイン画面の確認事項を確認してください。",
+    "en": "Could not save Archive settings. Review the warnings in the main window.",
+    "zh-Hans": "无法保存归档设置。请查看主窗口中的待确认事项。"
+  },
+  "CouldNotSaveSettings": {
+    "ja": "設定を保存できません。{0}",
+    "en": "Could not save settings. {0}",
+    "zh-Hans": "无法保存设置。{0}"
+  },
+  "CouldNotSaveSettingsAndExitCheckThe": {
+    "ja": "設定を保存して終了できませんでした。設定とアクセス権を確認してください。",
+    "en": "Could not save settings and exit. Check the settings and access permissions.",
+    "zh-Hans": "无法保存设置并退出。请检查设置和访问权限。"
+  },
+  "CouldNotStageTheCheckpointOnTheSame": {
+    "ja": "同じドライブにCheckpointを一時移動できません。",
+    "en": "Could not stage the checkpoint on the same drive.",
+    "zh-Hans": "无法在同一驱动器上暂存 Checkpoint。"
+  },
+  "CouldNotStart": {
+    "ja": "起動できません。{0}",
+    "en": "Could not start. {0}",
+    "zh-Hans": "无法启动。{0}"
+  },
+  "CouldNotUniquelyDetermineTheSourceLocationOf": {
+    "ja": "このCheckpointの参照範囲を一意に確認できません。",
+    "en": "Could not uniquely determine the source location of this checkpoint.",
+    "zh-Hans": "无法唯一确定此 Checkpoint 的来源位置。"
+  },
+  "CouldNotUseTheManagedArchiveFolder": {
+    "ja": "Archiveの管理フォルダーを利用できません。{0}",
+    "en": "Could not use the managed Archive folder. {0}",
+    "zh-Hans": "无法使用 Archive 管理文件夹。{0}"
+  },
+  "CouldNotVerifyAllCheckpoints": {
+    "ja": "Checkpointをすべて確認できません。{0}",
+    "en": "Could not verify all checkpoints. {0}",
+    "zh-Hans": "无法确认所有 Checkpoint。{0}"
+  },
+  "CouldNotVerifyAnActiveReferenceRootOr": {
+    "ja": "有効な参照ルートまたは対象画像の退避を確認できません。確認事項と所属未確定の画像を確認してください。",
+    "en": "Could not verify an active reference root or its archived images. Review warnings and unassigned images.",
+    "zh-Hans": "无法确认启用的引用根目录或相关图像的归档情况。请查看待确认事项和未归属图像。"
+  },
+  "CouldNotVerifyArchive": {
+    "ja": "Archiveを確認できません",
+    "en": "Could not verify Archive",
+    "zh-Hans": "无法确认 Archive"
+  },
+  "CouldNotVerifyArchiveFor": {
+    "ja": "「{0}」のArchiveを確認できません。{1}\n{2}",
+    "en": "Could not verify Archive for “{0}”. {1}\n{2}",
+    "zh-Hans": "无法确认“{0}”的 Archive。{1}\n{2}"
+  },
+  "CouldNotVerifyOutput": {
+    "ja": "Outputを確認できません",
+    "en": "Could not verify Output",
+    "zh-Hans": "无法确认 Output"
+  },
+  "CouldNotVerifyOutputFor": {
+    "ja": "「{0}」のOutputを確認できません。{1}\n{2}",
+    "en": "Could not verify Output for “{0}”. {1}\n{2}",
+    "zh-Hans": "无法确认“{0}”的 Output。{1}\n{2}"
+  },
+  "CouldNotVerifyThatVersionStarts": {
+    "ja": "バージョン {0} の起動を確認できませんでした。",
+    "en": "Could not verify that version {0} starts.",
+    "zh-Hans": "无法确认版本 {0} 能否启动。"
+  },
+  "CouldNotVerifyTheApplicationPackage": {
+    "ja": "配布物を確認できません。{0}",
+    "en": "Could not verify the application package. {0}",
+    "zh-Hans": "无法验证应用程序包。{0}"
+  },
+  "CouldNotVerifyTheCheckpointRetirementRecord": {
+    "ja": "Checkpointの廃棄記録を確認できません。",
+    "en": "Could not verify the checkpoint retirement record.",
+    "zh-Hans": "无法确认 Checkpoint 淘汰记录。"
+  },
+  "CouldNotVerifyTheCheckpointSearchPath": {
+    "ja": "Checkpoint参照先を確認できません。",
+    "en": "Could not verify the checkpoint search path.",
+    "zh-Hans": "无法确认 Checkpoint 搜索路径。"
+  },
+  "CouldNotVerifyTheDestinationCheckpointList": {
+    "ja": "移動先のCheckpoint一覧を確認できません。{0}{1}",
+    "en": "Could not verify the destination checkpoint list. {0}{1}",
+    "zh-Hans": "无法确认目标 Checkpoint 列表。{0}{1}"
+  },
+  "CouldNotVerifyTheHandpickerSuiteIntegrationInformation": {
+    "ja": "HandpickerSuiteの連携情報を確認できません。",
+    "en": "Could not verify the HandpickerSuite integration information.",
+    "zh-Hans": "无法确认 HandpickerSuite 的集成信息。"
+  },
+  "CouldNotVerifyTheImageCachePath": {
+    "ja": "画像キャッシュのパスを確認できません。{0}",
+    "en": "Could not verify the image cache path. {0}",
+    "zh-Hans": "无法确认图像缓存路径。{0}"
+  },
+  "CouldNotVerifyTheManagedImageCacheFolder": {
+    "ja": "画像キャッシュの管理フォルダーを確認できません。{0}",
+    "en": "Could not verify the managed image cache folder. {0}",
+    "zh-Hans": "无法确认图像缓存管理文件夹。{0}"
+  },
+  "CouldNotVerifyTheNewLauncher": {
+    "ja": "新しい起動窓口を検証できませんでした。",
+    "en": "Could not verify the new launcher.",
+    "zh-Hans": "无法验证新的启动程序。"
+  },
+  "CouldNotVerifyThePortableApplicationLocation": {
+    "ja": "ポータブル版の本体の配置を確認できません。",
+    "en": "Could not verify the portable application location.",
+    "zh-Hans": "无法验证便携版应用程序的位置。"
+  },
+  "CouldNotVerifyTheSettingsMigration": {
+    "ja": "設定の引き継ぎを検証できません。{0}",
+    "en": "Could not verify the settings migration. {0}",
+    "zh-Hans": "无法验证设置迁移。{0}"
+  },
+  "CouldNotVerifyTheSuiteCheckpointSearchPath": {
+    "ja": "SuiteのCheckpoint参照先を確認できません。{0}",
+    "en": "Could not verify the Suite checkpoint search path. {0}",
+    "zh-Hans": "无法确认 Suite 的 Checkpoint 搜索路径。{0}"
+  },
+  "CouldNotVerifyTheUpdateManifestSignature": {
+    "ja": "更新マニフェストの署名を検証できません。",
+    "en": "Could not verify the update manifest signature.",
+    "zh-Hans": "无法验证更新清单的签名。"
+  },
+  "CtrlMouseWheelResizesTiles": {
+    "ja": "タイルでは Ctrl＋ホイールでサイズを変更",
+    "en": "Ctrl + mouse wheel resizes tiles",
+    "zh-Hans": "按住 Ctrl 并滚动鼠标滚轮可调整磁贴大小"
+  },
+  "CurrentVersionUpdatesAreAvailableInSignedPortable": {
+    "ja": "現在の版 {0}{1}署名付きのポータブル版で更新を利用できます。",
+    "en": "Current version {0}{1}Updates are available in signed portable builds.",
+    "zh-Hans": "当前版本 {0}{1}已签名的便携版支持应用更新。"
+  },
+  "Dark": {
+    "ja": "ダーク",
+    "en": "Dark",
+    "zh-Hans": "深色"
+  },
+  "DataFolder": {
+    "ja": "data フォルダー  {0}{1}",
+    "en": "Data folder  {0}{1}",
+    "zh-Hans": "data 文件夹  {0}{1}"
+  },
+  "DestinationProject": {
+    "ja": "移動先プロジェクト",
+    "en": "Destination project",
+    "zh-Hans": "目标项目"
+  },
+  "DetectAgain": {
+    "ja": "再検出",
+    "en": "Detect again",
+    "zh-Hans": "重新检测"
+  },
+  "Disable": {
+    "ja": "無効にする",
+    "en": "Disable",
+    "zh-Hans": "禁用"
+  },
+  "DisabledConnectionUnchecked": {
+    "ja": "無効・接続未確認",
+    "en": "Disabled · connection unchecked",
+    "zh-Hans": "已禁用 · 尚未检查连接"
+  },
+  "DisplayLanguage": {
+    "ja": "表示言語",
+    "en": "Display language",
+    "zh-Hans": "显示语言"
+  },
+  "DragToResizeThePane": {
+    "ja": "ドラッグでペインの高さを変更",
+    "en": "Drag to resize the pane",
+    "zh-Hans": "拖动以调整窗格高度"
+  },
+  "EditReferenceRoots": {
+    "ja": "参照ルートを編集",
+    "en": "Edit reference roots",
+    "zh-Hans": "编辑引用根目录"
+  },
+  "EligibleOutputImagesFromBeforeTodayWillBe": {
+    "ja": "Outputにある前日までの画像を、CheckpointごとのArchiveフォルダーへ移動します。",
+    "en": "Eligible Output images from before today will be moved to Archive folders by checkpoint.",
+    "zh-Hans": "Output 中符合条件的往日图像将按 Checkpoint 移入 Archive 文件夹。"
+  },
+  "EmptyFoldersRemoved": {
+    "ja": "削除した空フォルダー {0} 件",
+    "en": "Empty folders removed: {0}",
+    "zh-Hans": "已删除的空文件夹：{0} 个"
+  },
+  "Enable": {
+    "ja": "有効にする",
+    "en": "Enable",
+    "zh-Hans": "启用"
+  },
+  "Enabled": {
+    "ja": "有効",
+    "en": "Enabled",
+    "zh-Hans": "已启用"
+  },
+  "EnterANameForTheReferenceRoot": {
+    "ja": "参照ルートの名前を指定してください。",
+    "en": "Enter a name for the reference root.",
+    "zh-Hans": "请输入引用根目录的名称。"
+  },
+  "EnterAProjectNameAndSelectACheckpoint": {
+    "ja": "プロジェクト名とCheckpointフォルダーを指定してください。",
+    "en": "Enter a project name and select a checkpoint folder.",
+    "zh-Hans": "请输入项目名称并选择 Checkpoint 文件夹。"
+  },
+  "EnterAnAbsolutePathWithADriveLetter": {
+    "ja": "ドライブ名を含む絶対パスか、UNCパスを指定してください。",
+    "en": "Enter an absolute path with a drive letter or a UNC path.",
+    "zh-Hans": "请输入带驱动器号的绝对路径或 UNC 路径。"
+  },
+  "ExportRatings": {
+    "ja": "評価をエクスポート",
+    "en": "Export ratings",
+    "zh-Hans": "导出评分"
+  },
+  "ExportRatings2": {
+    "ja": "評価をエクスポート…",
+    "en": "Export ratings…",
+    "zh-Hans": "导出评分…"
+  },
+  "ExportedRetirementRecordsSkipped": {
+    "ja": "書き出し {0} 件 / 廃棄履歴 {1} 件 / スキップ {2} 件{3}{4}",
+    "en": "Exported {0} / Retirement records {1} / Skipped {2}{3}{4}",
+    "zh-Hans": "已导出 {0} / 淘汰记录 {1} / 已跳过 {2}{3}{4}"
+  },
+  "Exporting": {
+    "ja": "エクスポート中…",
+    "en": "Exporting…",
+    "zh-Hans": "正在导出…"
+  },
+  "ExtraModelPathsYamlLoaded": {
+    "ja": "extra_model_paths.yaml を読み込みました。",
+    "en": "extra_model_paths.yaml loaded.",
+    "zh-Hans": "已读取 extra_model_paths.yaml。"
+  },
+  "ExtraModelPathsYamlNotFound": {
+    "ja": "extra_model_paths.yaml はありません。",
+    "en": "extra_model_paths.yaml not found.",
+    "zh-Hans": "未找到 extra_model_paths.yaml。"
+  },
+  "FillInMissingThumbnailsUsingTheSavedProject": {
+    "ja": "保存済みのプロジェクト設定で、未設定の代表サムネイルを補います。サムネイルはその場で保存します。",
+    "en": "Fill in missing thumbnails using the saved project settings. Thumbnails are saved immediately.",
+    "zh-Hans": "根据已保存的项目设置补齐缺失的代表缩略图。缩略图会立即保存。"
+  },
+  "FillMissingThumbnails": {
+    "ja": "サムネイル一括登録",
+    "en": "Fill missing thumbnails",
+    "zh-Hans": "补齐缺失的缩略图"
+  },
+  "General": {
+    "ja": "基本設定",
+    "en": "General",
+    "zh-Hans": "常规"
+  },
+  "HandpickerStudioCouldNotStart": {
+    "ja": "HandpickerStudioを起動できません",
+    "en": "HandpickerStudio could not start",
+    "zh-Hans": "无法启动 HandpickerStudio"
+  },
+  "HandpickerStudioIsRunningOrUpdatingInThisFolder": {
+    "ja": "この展開先のHandpickerStudioは起動中か、更新中です。",
+    "en": "HandpickerStudio is running or updating in this folder.",
+    "zh-Hans": "此文件夹中的 HandpickerStudio 正在运行或更新。"
+  },
+  "HandpickerStudioUpdateResult": {
+    "ja": "HandpickerStudioの更新結果",
+    "en": "HandpickerStudio update result",
+    "zh-Hans": "HandpickerStudio 更新结果"
+  },
+  "HandpickerSuiteData": {
+    "ja": "HandpickerSuiteのデータ",
+    "en": "HandpickerSuite data",
+    "zh-Hans": "HandpickerSuite 数据"
+  },
+  "HandpickerSuiteDataFolder": {
+    "ja": "HandpickerSuiteのデータフォルダー",
+    "en": "HandpickerSuite data folder",
+    "zh-Hans": "HandpickerSuite 数据文件夹"
+  },
+  "HandpickerSuiteRatingsJSONOptional": {
+    "ja": "HandpickerSuiteの評価JSON（任意）",
+    "en": "HandpickerSuite ratings JSON (optional)",
+    "zh-Hans": "HandpickerSuite 评分 JSON（可选）"
+  },
+  "HandpickerSuiteWasNotFound": {
+    "ja": "HandpickerSuiteが見つかりませんでした。",
+    "en": "HandpickerSuite was not found.",
+    "zh-Hans": "未找到 HandpickerSuite。"
+  },
+  "HeldBecauseOfALabelConflict": {
+    "ja": "ラベルの重複により保留",
+    "en": "Held because of a label conflict",
+    "zh-Hans": "因标签冲突而暂缓"
+  },
+  "HeldBecauseOfALegacyLabelConflict": {
+    "ja": "旧版のラベル重複記録により保留",
+    "en": "Held because of a legacy label conflict",
+    "zh-Hans": "因旧版标签冲突而暂缓"
+  },
+  "ImageCache": {
+    "ja": "画像キャッシュ",
+    "en": "Image cache",
+    "zh-Hans": "图像缓存"
+  },
+  "ImageDestination": {
+    "ja": "画像の移動先",
+    "en": "Image destination",
+    "zh-Hans": "图像移动目标"
+  },
+  "ImageLayout": {
+    "ja": "画像の表示形式",
+    "en": "Image layout",
+    "zh-Hans": "图像布局"
+  },
+  "ImageOnlyTiles": {
+    "ja": "タイル(簡易)",
+    "en": "Image-only tiles",
+    "zh-Hans": "仅图像磁贴"
+  },
+  "ImageOperation": {
+    "ja": "画像の操作",
+    "en": "Image operation",
+    "zh-Hans": "图像操作"
+  },
+  "Images": {
+    "ja": "画像一覧",
+    "en": "Images",
+    "zh-Hans": "图像"
+  },
+  "Images2": {
+    "ja": "{0} 枚",
+    "en": "Images: {0}",
+    "zh-Hans": "{0} 张图像"
+  },
+  "ImagesArchived": {
+    "ja": "Archive化した画像 {0} 枚",
+    "en": "Images archived: {0}",
+    "zh-Hans": "已归档的图像：{0} 张"
+  },
+  "ImagesMissingFromArchive": {
+    "ja": "Archiveに見つからなかった画像 {0} 枚",
+    "en": "Images missing from Archive: {0}",
+    "zh-Hans": "Archive 中缺失的图像：{0} 张"
+  },
+  "ImagesMoved": {
+    "ja": "移動完了 {0} 枚",
+    "en": "Images moved: {0}",
+    "zh-Hans": "已移动 {0} 张图像"
+  },
+  "ImagesPreviouslyArchivedAndStillInArchiveWill": {
+    "ja": "Archive化した画像のうち、Archiveに残っている画像を元のOutputへ戻します。",
+    "en": "Images previously archived and still in Archive will be restored to their original Output.",
+    "zh-Hans": "已归档且仍在 Archive 中的图像将还原到原来的 Output。"
+  },
+  "ImagesRestoredToOutput": {
+    "ja": "Outputに戻した画像 {0} 枚",
+    "en": "Images restored to Output: {0}",
+    "zh-Hans": "已还原到 Output 的图像：{0} 张"
+  },
+  "ImagesSkipped": {
+    "ja": "対象外 {0} 枚{1}",
+    "en": "Images skipped: {0}{1}",
+    "zh-Hans": "已跳过 {0} 张图像{1}"
+  },
+  "ImagesToMoveImagesToSkip": {
+    "ja": "移動対象 {0} 枚 / 対象外 {1} 枚",
+    "en": "Images to move: {0} / Images to skip: {1}",
+    "zh-Hans": "要移动的图像：{0} 张 / 要跳过的图像：{1} 张"
+  },
+  "ImportCanceled": {
+    "ja": "インポートをキャンセルしました。",
+    "en": "Import canceled.",
+    "zh-Hans": "导入已取消。"
+  },
+  "ImportRatings": {
+    "ja": "評価をインポート",
+    "en": "Import ratings",
+    "zh-Hans": "导入评分"
+  },
+  "ImportRatings2": {
+    "ja": "評価をインポート…",
+    "en": "Import ratings…",
+    "zh-Hans": "导入评分…"
+  },
+  "Importing": {
+    "ja": "インポート中…",
+    "en": "Importing…",
+    "zh-Hans": "正在导入…"
+  },
+  "IncludeRetiredCheckpointHistoryWhenExporting": {
+    "ja": "エクスポートに廃棄したCheckpointの履歴を含める",
+    "en": "Include retired checkpoint history when exporting",
+    "zh-Hans": "导出时包含 Checkpoint 淘汰记录"
+  },
+  "InvalidStartupArguments": {
+    "ja": "起動引数が正しくありません。",
+    "en": "Invalid startup arguments.",
+    "zh-Hans": "启动参数无效。"
+  },
+  "ItemsToReview": {
+    "ja": "確認事項 {0} 件",
+    "en": "Items to review: {0}",
+    "zh-Hans": "待确认事项：{0} 项"
+  },
+  "Light": {
+    "ja": "ライト",
+    "en": "Light",
+    "zh-Hans": "浅色"
+  },
+  "List": {
+    "ja": "一覧",
+    "en": "List",
+    "zh-Hans": "列表"
+  },
+  "MakeSureSettingsCanBeReadBeforeChecking": {
+    "ja": "設定を読み込める状態にしてから、更新を確認してください。",
+    "en": "Make sure settings can be read before checking for updates.",
+    "zh-Hans": "请确认能读取设置后再检查更新。"
+  },
+  "ManualSetupAndCacheLocation": {
+    "ja": "手動設定・キャッシュ保存先",
+    "en": "Manual setup and cache location",
+    "zh-Hans": "手动设置和缓存位置"
+  },
+  "MatchSystem": {
+    "ja": "システムに合わせる",
+    "en": "Match system",
+    "zh-Hans": "跟随系统"
+  },
+  "MatchesMultipleCheckpoints": {
+    "ja": "複数のCheckpointが一致",
+    "en": "Matches multiple checkpoints",
+    "zh-Hans": "匹配多个 Checkpoint"
+  },
+  "Missing": {
+    "ja": "なし",
+    "en": "Missing",
+    "zh-Hans": "缺失"
+  },
+  "More": {
+    "ja": "ほか {0} 件",
+    "en": "{0} more",
+    "zh-Hans": "另外 {0} 项"
+  },
+  "More2": {
+    "ja": "{0}ほか {1} 件",
+    "en": "{0}{1} more",
+    "zh-Hans": "{0}另外 {1} 项"
+  },
+  "Move": {
+    "ja": "移動",
+    "en": "Move",
+    "zh-Hans": "移动"
+  },
+  "MoveEligibleOutputImagesFromBeforeTodayInto": {
+    "ja": "Outputに混在している前日までの画像を、CheckpointごとのArchiveフォルダーへ移動します。エクスプローラーで必要な成果物を取り出せます。Archiveに残った画像は、元のOutputへ戻せます。",
+    "en": "Move eligible Output images from before today into Archive folders by checkpoint. Use File Explorer to collect the images you need. Images still in Archive can be restored to their original Output.",
+    "zh-Hans": "将 Output 中符合条件的往日图像按 Checkpoint 移入 Archive 文件夹。可通过资源管理器取出所需图像。仍在 Archive 中的图像可以还原到原来的 Output。"
+  },
+  "MoveImages": {
+    "ja": "画像を移動",
+    "en": "Move images",
+    "zh-Hans": "移动图像"
+  },
+  "MoveSelectedImagesToTheWindowsRecycleBin": {
+    "ja": "選択した {0} 枚をWindowsのごみ箱へ移動します（所属未確定 {1} 枚）。",
+    "en": "Move {0} selected images to the Windows Recycle Bin ({1} unassigned)?",
+    "zh-Hans": "要将选中的 {0} 张图像移到 Windows 回收站吗？其中 {1} 张尚未归属。"
+  },
+  "MoveTheCheckpointFileToTheRecycleBin": {
+    "ja": "Checkpoint本体をごみ箱へ移しますか？{0}{1}",
+    "en": "Move the checkpoint file to the Recycle Bin?{0}{1}",
+    "zh-Hans": "要将 Checkpoint 文件移到回收站吗？{0}{1}"
+  },
+  "MoveToProject": {
+    "ja": "プロジェクトへ移動…",
+    "en": "Move to project…",
+    "zh-Hans": "移到项目…"
+  },
+  "MoveToRecycleBin": {
+    "ja": "ごみ箱へ移動",
+    "en": "Move to Recycle Bin",
+    "zh-Hans": "移到回收站"
+  },
+  "MovingAcrossDrivesOrNetworkSharesCopiesThe": {
+    "ja": "別のドライブやネットワーク共有への移動では、コピーの完了を確認してから元画像を削除します。",
+    "en": "Moving across drives or network shares copies the images first and removes the originals after verification.",
+    "zh-Hans": "跨驱动器或网络共享移动时，将先复制图像并在确认成功后删除原图像。"
+  },
+  "MultipleCheckpointsMatchTheFilename": {
+    "ja": "ファイル名に一致するCheckpointが複数あります。",
+    "en": "Multiple checkpoints match the filename.",
+    "zh-Hans": "有多个 Checkpoint 与文件名匹配。"
+  },
+  "MultipleLocationsContainACheckpointWithTheSame": {
+    "ja": "同じ相対パスのCheckpointが複数の参照先にあります。{0}",
+    "en": "Multiple locations contain a checkpoint with the same relative path. {0}",
+    "zh-Hans": "多个位置存在相同相对路径的 Checkpoint。{0}"
+  },
+  "Name": {
+    "ja": "名前",
+    "en": "Name",
+    "zh-Hans": "名称"
+  },
+  "NameConflicts": {
+    "ja": "名前の重複",
+    "en": "Name conflicts",
+    "zh-Hans": "名称冲突"
+  },
+  "NewMatchingImagesAppearedWhileArchivingStopGeneration": {
+    "ja": "退避中に対象の画像が追加されました。生成を停止したうえで、もう一度確認してください。",
+    "en": "New matching images appeared while archiving. Stop generation and try again.",
+    "zh-Hans": "归档期间出现了新的匹配图像。请停止生成后重试。"
+  },
+  "Next": {
+    "ja": "次へ",
+    "en": "Next",
+    "zh-Hans": "下一张"
+  },
+  "NoCheckpointMatchesTheFilename": {
+    "ja": "ファイル名に一致するCheckpointがありません。",
+    "en": "No checkpoint matches the filename.",
+    "zh-Hans": "没有与文件名匹配的 Checkpoint。"
+  },
+  "NoEnabledReferenceRoots": {
+    "ja": "有効な参照ルートなし",
+    "en": "No enabled reference roots",
+    "zh-Hans": "没有启用的引用根目录"
+  },
+  "NoExistingCheckpointFoldersWereFound": {
+    "ja": "{0}存在するCheckpointフォルダーが見つかりませんでした。",
+    "en": "{0}No existing checkpoint folders were found.",
+    "zh-Hans": "{0}未找到已存在的 Checkpoint 文件夹。"
+  },
+  "NoImageFilenamesMatchADestinationCheckpoint": {
+    "ja": "{0}ファイル名から移動先を特定できる画像がありません。",
+    "en": "{0}No image filenames match a destination checkpoint.",
+    "zh-Hans": "{0}没有图像文件名能匹配目标 Checkpoint。"
+  },
+  "NoImagesToDisplay": {
+    "ja": "表示できる画像がありません。",
+    "en": "No images to display.",
+    "zh-Hans": "没有可显示的图像。"
+  },
+  "NoMatchingCheckpoint": {
+    "ja": "一致するCheckpointなし",
+    "en": "No matching checkpoint",
+    "zh-Hans": "没有匹配的 Checkpoint"
+  },
+  "NoRatingsJSONIsConfiguredSelectOneIn": {
+    "ja": "評価JSONが未指定です。プロジェクト設定から指定できます。",
+    "en": "No ratings JSON is configured. Select one in project settings.",
+    "zh-Hans": "未指定评分 JSON。请在项目设置中选择文件。"
+  },
+  "NoStagedUpdateWasFound": {
+    "ja": "更新の準備が見つかりません。",
+    "en": "No staged update was found.",
+    "zh-Hans": "未找到已准备的更新。"
+  },
+  "OnlyCheckpointsRatedDeleteCanBeRetired": {
+    "ja": "delete評価のCheckpointだけを廃棄できます。",
+    "en": "Only checkpoints rated delete can be retired.",
+    "zh-Hans": "只能淘汰标记为 delete 的 Checkpoint。"
+  },
+  "Open": {
+    "ja": "開く",
+    "en": "Open",
+    "zh-Hans": "打开"
+  },
+  "OpenArchive": {
+    "ja": "Archiveを開く",
+    "en": "Open Archive",
+    "zh-Hans": "打开 Archive"
+  },
+  "OriginalImagesWillBeRemovedAfterTheirCopies": {
+    "ja": "コピーの完了を確認してから元画像を削除します。この操作で必要になるコピーを続けますか？",
+    "en": "Original images will be removed after their copies are verified. Continue with the required copies?",
+    "zh-Hans": "确认复制成功后将删除原图像。要继续执行所需的复制操作吗？"
+  },
+  "OutputAndArchivePointToOverlappingLocations": {
+    "ja": "OutputとArchiveが同じ領域を参照しています。",
+    "en": "Output and Archive point to overlapping locations.",
+    "zh-Hans": "Output 和 Archive 指向重叠的位置。"
+  },
+  "OutputFor": {
+    "ja": "{0}のOutput: {1}",
+    "en": "Output for {0}: {1}",
+    "zh-Hans": "{0} 的 Output：{1}"
+  },
+  "OutputLocationsOverlap": {
+    "ja": "Outputの範囲が重複しています。{0}",
+    "en": "Output locations overlap. {0}",
+    "zh-Hans": "Output 位置重叠。{0}"
+  },
+  "OutputOverlapsAnArchiveOrCacheLocation": {
+    "ja": "Outputとarchiveまたはcacheの範囲が重複しています。{0}",
+    "en": "Output overlaps an Archive or cache location. {0}",
+    "zh-Hans": "Output 与 Archive 或缓存位置重叠。{0}"
+  },
+  "OverwriteExistingRatingsAndAddRatingsToThe": {
+    "ja": "「{0}」の共有評価DBで既存評価を {1} 件上書きします。評価の追加は {2} 件です。続けますか？",
+    "en": "Overwrite {1} existing ratings and add {2} ratings to the shared database for “{0}”?",
+    "zh-Hans": "要在“{0}”的共享评分数据库中覆盖 {1} 条现有评分并添加 {2} 条评分吗？"
+  },
+  "PreparingTheUpdate": {
+    "ja": "更新を準備中…",
+    "en": "Preparing the update…",
+    "zh-Hans": "正在准备更新…"
+  },
+  "Present": {
+    "ja": "あり",
+    "en": "Present",
+    "zh-Hans": "存在"
+  },
+  "Previous": {
+    "ja": "前へ",
+    "en": "Previous",
+    "zh-Hans": "上一张"
+  },
+  "Project": {
+    "ja": "プロジェクト",
+    "en": "Project",
+    "zh-Hans": "项目"
+  },
+  "ProjectName": {
+    "ja": "プロジェクト名",
+    "en": "Project name",
+    "zh-Hans": "项目名称"
+  },
+  "ProjectSettings": {
+    "ja": "プロジェクト設定",
+    "en": "Project settings",
+    "zh-Hans": "项目设置"
+  },
+  "ProjectThisConfirmationWillBeSkippedNextTime": {
+    "ja": "「{0}」で{1}\nこのプロジェクトでは、次回からこの確認を省略します。",
+    "en": "Project “{0}”\n{1}\nThis confirmation will be skipped next time for this project.",
+    "zh-Hans": "项目“{0}”\n{1}\n此项目下次执行时将跳过确认。"
+  },
+  "RatingTransfer": {
+    "ja": "評価の移行",
+    "en": "Rating transfer",
+    "zh-Hans": "评分迁移"
+  },
+  "RatingTransferResults": {
+    "ja": "評価の移行結果",
+    "en": "Rating transfer results",
+    "zh-Hans": "评分迁移结果"
+  },
+  "RatingsUnavailable": {
+    "ja": "評価情報を取得できません",
+    "en": "Ratings unavailable",
+    "zh-Hans": "无法获取评分"
+  },
+  "RecoverOnThePCThatRetiredThisCheckpoint": {
+    "ja": "廃棄を実行したPCで復旧してください。",
+    "en": "Recover on the PC that retired this checkpoint.",
+    "zh-Hans": "请在执行淘汰操作的电脑上恢复。"
+  },
+  "ReferenceLocationsOverlap": {
+    "ja": "参照先の実体が重複しています",
+    "en": "Reference locations overlap",
+    "zh-Hans": "引用位置重叠"
+  },
+  "ReferenceLocationsOverlap2": {
+    "ja": "参照先の実体が重複しています。\n{0}\n{1}",
+    "en": "Reference locations overlap.\n{0}\n{1}",
+    "zh-Hans": "引用位置重叠。\n{0}\n{1}"
+  },
+  "ReferenceRootForOpeningArchive": {
+    "ja": "Archiveを開く参照ルート",
+    "en": "Reference root for opening Archive",
+    "zh-Hans": "要打开 Archive 的引用根目录"
+  },
+  "ReferenceRoots": {
+    "ja": "参照ルート",
+    "en": "Reference roots",
+    "zh-Hans": "引用根目录"
+  },
+  "Refresh": {
+    "ja": "更新",
+    "en": "Refresh",
+    "zh-Hans": "刷新"
+  },
+  "RemoveFromTheProjectListItsImagesAnd": {
+    "ja": "「{0}」の登録を解除しますか？画像とCheckpointは元の場所に残ります。",
+    "en": "Remove “{0}” from the project list? Its images and checkpoints will stay in place.",
+    "zh-Hans": "要从列表中移除“{0}”吗？图像和 Checkpoint 仍会保留在原位置。"
+  },
+  "RemoveProject": {
+    "ja": "登録解除",
+    "en": "Remove project",
+    "zh-Hans": "移除项目"
+  },
+  "RemoveRoot": {
+    "ja": "ルートを外す",
+    "en": "Remove root",
+    "zh-Hans": "移除根目录"
+  },
+  "RestartToChangeLanguage": {
+    "ja": "表示言語は次回起動時に切り替わります。",
+    "en": "The display language changes the next time you start HandpickerStudio.",
+    "zh-Hans": "下次启动 HandpickerStudio 时将切换显示语言。"
+  },
+  "RestoreArchivedImages": {
+    "ja": "Archiveを戻す",
+    "en": "Restore archived images",
+    "zh-Hans": "还原已归档图像"
+  },
+  "RestoringToOutput": {
+    "ja": "Outputに戻しています…",
+    "en": "Restoring to Output…",
+    "zh-Hans": "正在还原到 Output…"
+  },
+  "ResumeRetirementCleanup": {
+    "ja": "廃棄後処理を再開",
+    "en": "Resume retirement cleanup",
+    "zh-Hans": "继续淘汰后的清理"
+  },
+  "RetireCheckpoint": {
+    "ja": "Checkpointを廃棄",
+    "en": "Retire checkpoint",
+    "zh-Hans": "淘汰 Checkpoint"
+  },
+  "RetireCheckpoint2": {
+    "ja": "Checkpointを廃棄…",
+    "en": "Retire checkpoint…",
+    "zh-Hans": "淘汰 Checkpoint…"
+  },
+  "RetirementRecordsAdded": {
+    "ja": "{0}廃棄履歴に追加 {1} 件",
+    "en": "{0}Retirement records added: {1}",
+    "zh-Hans": "{0}已添加 {1} 条淘汰记录"
+  },
+  "RevertedTheInterruptedCheckpointRetirement": {
+    "ja": "途中の廃棄を取り消しました。{0}",
+    "en": "Reverted the interrupted checkpoint retirement. {0}",
+    "zh-Hans": "已撤销中断的 Checkpoint 淘汰操作。{0}"
+  },
+  "ReviewTheCheckpointRetirementResult": {
+    "ja": "廃棄結果を確認してください。{0}{1}{2}",
+    "en": "Review the checkpoint retirement result. {0}{1}{2}",
+    "zh-Hans": "请检查 Checkpoint 淘汰结果。{0}{1}{2}"
+  },
+  "ReviewingTheImport": {
+    "ja": "インポート内容を確認中…",
+    "en": "Reviewing the import…",
+    "zh-Hans": "正在检查导入内容…"
+  },
+  "RunArchive": {
+    "ja": "Archive実行",
+    "en": "Run archive",
+    "zh-Hans": "执行归档"
+  },
+  "Save": {
+    "ja": "保存",
+    "en": "Save",
+    "zh-Hans": "保存"
+  },
+  "SaveTheseReferenceRootSettings": {
+    "ja": "{0}この参照ルート設定を保存しますか？{1}{2}{3}",
+    "en": "{0}Save these reference root settings?{1}{2}{3}",
+    "zh-Hans": "{0}要保存这些引用根目录设置吗？{1}{2}{3}"
+  },
+  "Saved": {
+    "ja": "保存しました。{0}{1}",
+    "en": "Saved. {0}{1}",
+    "zh-Hans": "已保存。{0}{1}"
+  },
+  "SavedDataExistsInBothTheOldLocation": {
+    "ja": "旧配置とdataフォルダーの両方に保存情報があります。内容を確認してから起動してください。",
+    "en": "Saved data exists in both the old location and the data folder. Review both locations before starting.",
+    "zh-Hans": "旧位置和 data 文件夹中都有已保存的数据。请检查两个位置后再启动。"
+  },
+  "SavedLabel": {
+    "ja": "保存ラベル: {0}{1}",
+    "en": "Saved label: {0}{1}",
+    "zh-Hans": "保存标签：{0}{1}"
+  },
+  "Scanning": {
+    "ja": "走査中…",
+    "en": "Scanning…",
+    "zh-Hans": "正在扫描…"
+  },
+  "SelectACheckpointFromTheListOnThe": {
+    "ja": "左の一覧からCheckpointを選択してください。",
+    "en": "Select a checkpoint from the list on the left.",
+    "zh-Hans": "请从左侧列表选择 Checkpoint。"
+  },
+  "SelectACheckpointSearchPath": {
+    "ja": "Checkpointの参照先を指定してください。",
+    "en": "Select a checkpoint search path.",
+    "zh-Hans": "请选择 Checkpoint 搜索路径。"
+  },
+  "SelectADataFolderToSeeTheCheck": {
+    "ja": "データフォルダーを選択すると確認結果が表示されます。",
+    "en": "Select a data folder to see the check results.",
+    "zh-Hans": "选择数据文件夹后将显示检查结果。"
+  },
+  "SelectAHandpickerSuiteCompatibleRatingsJSONFormatVersion": {
+    "ja": "HandpickerSuite互換の評価JSON（format_version 1）を指定してください。",
+    "en": "Select a HandpickerSuite-compatible ratings JSON (format_version 1).",
+    "zh-Hans": "请选择与 HandpickerSuite 兼容的评分 JSON（format_version 1）。"
+  },
+  "SelectALocalFixedDriveThatSupportsThe": {
+    "ja": "ごみ箱を利用できるローカルの固定ドライブを指定してください。",
+    "en": "Select a local fixed drive that supports the Recycle Bin.",
+    "zh-Hans": "请选择支持回收站的本地固定驱动器。"
+  },
+  "SelectARatingsJSONInGeneralAndSave": {
+    "ja": "基本設定で評価JSONを指定して保存してください。",
+    "en": "Select a ratings JSON in General and save the project settings.",
+    "zh-Hans": "请在常规设置中选择评分 JSON 并保存项目设置。"
+  },
+  "SelectAReferenceRootToEdit": {
+    "ja": "編集する参照ルートを選択してください。",
+    "en": "Select a reference root to edit.",
+    "zh-Hans": "请选择要编辑的引用根目录。"
+  },
+  "SelectARegularFile": {
+    "ja": "通常のファイルを指定してください。{0}",
+    "en": "Select a regular file. {0}",
+    "zh-Hans": "请选择普通文件。{0}"
+  },
+  "SelectARegularFileWithinTheDestinationFolder": {
+    "ja": "保存先の範囲内にある通常ファイルを指定してください。{0}",
+    "en": "Select a regular file within the destination folder. {0}",
+    "zh-Hans": "请选择目标文件夹内的普通文件。{0}"
+  },
+  "SelectARegularFolder": {
+    "ja": "通常のフォルダーを指定してください。{0}",
+    "en": "Select a regular folder. {0}",
+    "zh-Hans": "请选择普通文件夹。{0}"
+  },
+  "SelectAVersionRatingsDatabase": {
+    "ja": "version 1の評価DBを指定してください。",
+    "en": "Select a version 1 ratings database.",
+    "zh-Hans": "请选择版本 1 的评分数据库。"
+  },
+  "SelectAnEnabledConnectedReferenceRoot": {
+    "ja": "接続中で有効な参照ルートを選んでください。",
+    "en": "Select an enabled, connected reference root.",
+    "zh-Hans": "请选择已启用且已连接的引用根目录。"
+  },
+  "SelectComfyUIWindowsPortableOrTheComfyUIApplication": {
+    "ja": "ComfyUI_windows_portable またはComfyUI本体のフォルダーを選択してください。",
+    "en": "Select ComfyUI_windows_portable or the ComfyUI application folder.",
+    "zh-Hans": "请选择 ComfyUI_windows_portable 或 ComfyUI 程序文件夹。"
+  },
+  "SelectFolder": {
+    "ja": "フォルダーを選択",
+    "en": "Select folder",
+    "zh-Hans": "选择文件夹"
+  },
+  "SelectTheComfyUIOrComfyUIWindowsPortableFolder": {
+    "ja": "ComfyUI本体、またはComfyUI_windows_portableのフォルダーを指定してください。",
+    "en": "Select the ComfyUI or ComfyUI_windows_portable folder.",
+    "zh-Hans": "请选择 ComfyUI 或 ComfyUI_windows_portable 文件夹。"
+  },
+  "SelectTheHandpickerSuiteDataFolderToUse": {
+    "ja": "使用するHandpickerSuiteのデータフォルダーを選択してください。",
+    "en": "Select the HandpickerSuite data folder to use.",
+    "zh-Hans": "请选择要使用的 HandpickerSuite 数据文件夹。"
+  },
+  "SelectTheHandpickerSuiteRatingsJSON": {
+    "ja": "HandpickerSuiteの評価JSONを選択",
+    "en": "Select the HandpickerSuite ratings JSON",
+    "zh-Hans": "选择 HandpickerSuite 评分 JSON"
+  },
+  "SetAsThumbnail": {
+    "ja": "代表サムネイルに設定",
+    "en": "Set as thumbnail",
+    "zh-Hans": "设为代表缩略图"
+  },
+  "Settings": {
+    "ja": "設定",
+    "en": "Settings",
+    "zh-Hans": "设置"
+  },
+  "SettingsCannotBeSavedDuringStartupVerification": {
+    "ja": "起動確認中は設定を保存できません。",
+    "en": "Settings cannot be saved during startup verification.",
+    "zh-Hans": "在启动验证期间无法保存设置。"
+  },
+  "SettingsChangedInAnotherWindowOrAppRestart": {
+    "ja": "別のウィンドウまたはアプリで設定が変わりました。再起動して読み直してください。",
+    "en": "Settings changed in another window or app. Restart to reload them.",
+    "zh-Hans": "设置已在其他窗口或应用中更改。请重新启动以重新加载设置。"
+  },
+  "SomeItemsCouldNotBeRead": {
+    "ja": "一部取得できません",
+    "en": "Some items could not be read",
+    "zh-Hans": "部分项目无法读取"
+  },
+  "SpecifyAsASingleLineOrMultilineString": {
+    "ja": "「{0}」は文字列または複数行の文字列で指定してください。",
+    "en": "Specify “{0}” as a single-line or multiline string.",
+    "zh-Hans": "请将“{0}”指定为单行或多行字符串。"
+  },
+  "StartACompatibleVersionOfHandpickerSuiteBeforeChanging": {
+    "ja": "HandpickerSuiteの連携対応版を起動してから評価を変更してください。",
+    "en": "Start a compatible version of HandpickerSuite before changing ratings.",
+    "zh-Hans": "请先启动兼容版本的 HandpickerSuite，再更改评分。"
+  },
+  "StartHandpickerStudioExeFromTheTopLevelOf": {
+    "ja": "展開先直下の HandpickerStudio.exe から起動してください。",
+    "en": "Start HandpickerStudio.exe from the top level of the extracted folder.",
+    "zh-Hans": "请运行解压目录顶层的 HandpickerStudio.exe。"
+  },
+  "StartingTheCurrentVersion": {
+    "ja": "現在の版 {0} を起動します。\n{1}",
+    "en": "Starting the current version {0}.\n{1}",
+    "zh-Hans": "正在启动当前版本 {0}。\n{1}"
+  },
+  "StopGeneratingImagesForThisCheckpointBeforeProceeding": {
+    "ja": "{0}{1}対象画像の生成を停止してから実行してください。退避対象のルート:{2}{3}",
+    "en": "{0}{1}Stop generating images for this checkpoint before proceeding. Reference roots to archive:{2}{3}",
+    "zh-Hans": "{0}{1}请先停止为此 Checkpoint 生成图像。将归档以下引用根目录：{2}{3}"
+  },
+  "TheArchiveDestinationIsInvalid": {
+    "ja": "Archiveの保存先が正しくありません。",
+    "en": "The Archive destination is invalid.",
+    "zh-Hans": "Archive 的保存位置无效。"
+  },
+  "TheCheckpointRetirementHistoryContainsAnInvalidFilename": {
+    "ja": "Checkpointの廃棄履歴に不正なファイル名またはバイト数があります。",
+    "en": "The checkpoint retirement history contains an invalid filename or file size.",
+    "zh-Hans": "Checkpoint 淘汰记录中包含无效的文件名或文件大小。"
+  },
+  "TheCheckpointRetirementRecordChanged": {
+    "ja": "Checkpointの廃棄記録が変更されました。",
+    "en": "The checkpoint retirement record changed.",
+    "zh-Hans": "Checkpoint 淘汰记录发生了变化。"
+  },
+  "TheCheckpointSearchPathsHaveChangedSinceRetirement": {
+    "ja": "廃棄時のCheckpoint参照先と現在の設定が異なります。",
+    "en": "The checkpoint search paths have changed since retirement.",
+    "zh-Hans": "当前的 Checkpoint 搜索路径与执行淘汰操作时不同。"
+  },
+  "TheConnectionTimedOut": {
+    "ja": "通信がタイムアウトしました。",
+    "en": "The connection timed out.",
+    "zh-Hans": "连接超时。"
+  },
+  "TheCopiedImageSizeDiffersFromTheOriginal": {
+    "ja": "コピーした画像のサイズが元画像と一致しません。",
+    "en": "The copied image size differs from the original.",
+    "zh-Hans": "复制后的图像大小与原图像不同。"
+  },
+  "TheDeletionReservationDataIsCorrupt": {
+    "ja": "削除予約情報が破損しています。",
+    "en": "The deletion reservation data is corrupt.",
+    "zh-Hans": "删除预留数据已损坏。"
+  },
+  "TheDestinationCheckpointIsMatchedUsingEachImage": {
+    "ja": "画像のファイル名から、移動先のCheckpointを判定します。",
+    "en": "The destination checkpoint is matched using each image filename.",
+    "zh-Hans": "系统会根据各图像的文件名匹配目标 Checkpoint。"
+  },
+  "TheDestinationIsUnavailable": {
+    "ja": "移動先を利用できません。{0}",
+    "en": "The destination is unavailable. {0}",
+    "zh-Hans": "目标位置不可用。{0}"
+  },
+  "TheDownloadEndedBeforeItCompleted": {
+    "ja": "ダウンロードが途中で終了しました。",
+    "en": "The download ended before it completed.",
+    "zh-Hans": "下载提前结束。"
+  },
+  "TheDownloadExceededTheRedirectLimit": {
+    "ja": "配布ファイルのリダイレクト回数が上限を超えました。",
+    "en": "The download exceeded the redirect limit.",
+    "zh-Hans": "下载重定向次数超过上限。"
+  },
+  "TheDownloadExceedsTheSizeLimit": {
+    "ja": "ダウンロードサイズが上限を超えています。",
+    "en": "The download exceeds the size limit.",
+    "zh-Hans": "下载大小超过上限。"
+  },
+  "TheDownloadFileSizeIsInvalid": {
+    "ja": "配布ファイルのサイズが不正です。",
+    "en": "The download file size is invalid.",
+    "zh-Hans": "下载文件大小无效。"
+  },
+  "TheDownloadRedirectedToADifferentGitHubRelease": {
+    "ja": "別のGitHubリリースへのリダイレクトを拒否しました。",
+    "en": "The download redirected to a different GitHub release.",
+    "zh-Hans": "下载重定向到了另一个 GitHub Release。"
+  },
+  "TheDownloadRedirectedToAnUnapprovedLocation": {
+    "ja": "配布ファイルのリダイレクト先が許可されていません。",
+    "en": "The download redirected to an unapproved location.",
+    "zh-Hans": "下载重定向到了不允许的位置。"
+  },
+  "TheEarlierConflictingCheckpointsWereNotRecordedContinue": {
+    "ja": "{0}当時の重複相手は記録されていません。所属を確認できる場合に続けてください。",
+    "en": "{0}The earlier conflicting checkpoints were not recorded. Continue only if you can verify where these images belong.",
+    "zh-Hans": "{0}旧版未记录当时发生冲突的 Checkpoint。请确认图像归属后再继续。"
+  },
+  "TheExtractedUpdateZIPDoesNotMatchIts": {
+    "ja": "更新ZIPの展開結果が宣言されたサイズと一致しません。",
+    "en": "The extracted update ZIP does not match its declared size.",
+    "zh-Hans": "更新 ZIP 解压后的大小与声明值不一致。"
+  },
+  "TheExtractedUpdateZIPExceedsItsDeclaredSize": {
+    "ja": "更新ZIPの展開結果が宣言されたサイズを超えています。",
+    "en": "The extracted update ZIP exceeds its declared size.",
+    "zh-Hans": "更新 ZIP 解压后的大小超过声明值。"
+  },
+  "TheExtractedUpdateZIPExceedsTheSizeLimit": {
+    "ja": "更新ZIPの展開サイズが上限を超えています。",
+    "en": "The extracted update ZIP exceeds the size limit.",
+    "zh-Hans": "更新 ZIP 解压后的大小超过上限。"
+  },
+  "TheFileChangedAfterConfirmation": {
+    "ja": "確認後にファイルが変わりました。{0}",
+    "en": "The file changed after confirmation. {0}",
+    "zh-Hans": "文件在确认后发生了变化。{0}"
+  },
+  "TheFileContainsAnUnsupportedRatingValue": {
+    "ja": "未対応の評価値があります。",
+    "en": "The file contains an unsupported rating value.",
+    "zh-Hans": "文件中含有不支持的评分值。"
+  },
+  "TheFilenameMatchChangedAfterConfirmation": {
+    "ja": "確認後にファイル名の一致先が変わりました。",
+    "en": "The filename match changed after confirmation.",
+    "zh-Hans": "文件名的匹配结果在确认后发生了变化。"
+  },
+  "TheGitHubReleaseZIPDoesNotMatchThe": {
+    "ja": "GitHub Releasesと署名済みマニフェストのZIP情報が一致しません。",
+    "en": "The GitHub release ZIP does not match the signed manifest.",
+    "zh-Hans": "GitHub Release 中的 ZIP 与已签名的清单不一致。"
+  },
+  "TheImageCacheIsInUseByAnother": {
+    "ja": "画像キャッシュは別の処理で使用中です。",
+    "en": "The image cache is in use by another process.",
+    "zh-Hans": "图像缓存正在被其他进程使用。"
+  },
+  "TheImageIsAlreadyAtTheDestination": {
+    "ja": "画像はすでに移動先にあります。",
+    "en": "The image is already at the destination.",
+    "zh-Hans": "图像已在目标位置。"
+  },
+  "TheImageReferenceLocationChanged": {
+    "ja": "画像の参照先が変わりました。",
+    "en": "The image reference location changed.",
+    "zh-Hans": "图像的引用位置发生了变化。"
+  },
+  "TheImageReferenceRootIsDisabled": {
+    "ja": "画像の参照ルートが無効です。",
+    "en": "The image reference root is disabled.",
+    "zh-Hans": "图像的引用根目录已禁用。"
+  },
+  "TheJSONContainsDuplicateKeys": {
+    "ja": "JSONに重複キーがあります。",
+    "en": "The JSON contains duplicate keys.",
+    "zh-Hans": "JSON 中包含重复的键。"
+  },
+  "TheJSONIsInvalid": {
+    "ja": "JSONが正しくありません。{0}",
+    "en": "The JSON is invalid. {0}",
+    "zh-Hans": "JSON 无效。{0}"
+  },
+  "TheLocationDoesNotMatchTheSuiteCheckpoint": {
+    "ja": "SuiteのCheckpoint参照先と一致しません。",
+    "en": "The location does not match the Suite checkpoint search paths.",
+    "zh-Hans": "位置与 Suite 的 Checkpoint 搜索路径不匹配。"
+  },
+  "TheMoveToTheRecycleBinHasNot": {
+    "ja": "ごみ箱への移動結果が確定していません。",
+    "en": "The move to the Recycle Bin has not been confirmed.",
+    "zh-Hans": "尚未确认是否已移到回收站。"
+  },
+  "TheOutputLocationChangedAfterScanning": {
+    "ja": "走査後にOutputの参照先が変わりました。",
+    "en": "The Output location changed after scanning.",
+    "zh-Hans": "Output 的位置在扫描后发生了变化。"
+  },
+  "TheOutputOrArchiveLocationChanged": {
+    "ja": "OutputまたはArchiveの参照先が変わりました。{0}",
+    "en": "The Output or Archive location changed. {0}",
+    "zh-Hans": "Output 或 Archive 的位置发生了变化。{0}"
+  },
+  "ThePackageHashDoesNotMatch": {
+    "ja": "配布物のハッシュが一致しません。{0}",
+    "en": "The package hash does not match. {0}",
+    "zh-Hans": "软件包的哈希值不一致。{0}"
+  },
+  "ThePreviousUpdateHasNotFinishedCleaningUp": {
+    "ja": "前回の更新の後処理が完了していません。",
+    "en": "The previous update has not finished cleaning up.",
+    "zh-Hans": "上次更新的清理工作尚未完成。"
+  },
+  "ThePreviousUpdateIsStillCleaningUpRestart": {
+    "ja": "前回の更新の後処理を待っています。HandpickerStudioを起動し直してください。",
+    "en": "The previous update is still cleaning up. Restart HandpickerStudio.",
+    "zh-Hans": "上次更新仍在清理。请重新启动 HandpickerStudio。"
+  },
+  "TheProcessThatRetiredThisCheckpointIsStill": {
+    "ja": "廃棄を実行したプロセスが稼働中です。",
+    "en": "The process that retired this checkpoint is still running.",
+    "zh-Hans": "执行 Checkpoint 淘汰操作的进程仍在运行。"
+  },
+  "TheRatingKeyDiffersFromTheFilenameIn": {
+    "ja": "評価キーの大文字小文字が実ファイルと異なります。",
+    "en": "The rating key differs from the filename in letter case.",
+    "zh-Hans": "评分键与实际文件名的大小写不同。"
+  },
+  "TheRatingOrCheckpointChangedWhileArchivingImages": {
+    "ja": "画像の退避中に評価またはCheckpointが変わりました。",
+    "en": "The rating or checkpoint changed while archiving images.",
+    "zh-Hans": "归档图像期间，评分或 Checkpoint 发生了变化。"
+  },
+  "TheRatingRecordFormatIsInvalid": {
+    "ja": "評価レコードの形式が正しくありません。",
+    "en": "The rating record format is invalid.",
+    "zh-Hans": "评分记录格式无效。"
+  },
+  "TheRatingWasSavedAfterRetirementUseResume": {
+    "ja": "廃棄後の評価は保存しました。削除予約の取消は「廃棄後処理を再開」から再試行できます。{0}{1}",
+    "en": "The rating was saved after retirement. Use “Resume retirement cleanup” to retry canceling the deletion reservation. {0}{1}",
+    "zh-Hans": "淘汰后的评分已保存。可通过“继续淘汰后的清理”重试取消删除预留记录。{0}{1}"
+  },
+  "TheRatingsJSONContainsDuplicateKeys": {
+    "ja": "評価JSONに重複したキーがあります。",
+    "en": "The ratings JSON contains duplicate keys.",
+    "zh-Hans": "评分 JSON 中有重复的键。"
+  },
+  "TheRatingsJSONContainsDuplicateOrInvalidRatings": {
+    "ja": "評価JSONに重複または無効な評価があります。",
+    "en": "The ratings JSON contains duplicate or invalid ratings.",
+    "zh-Hans": "评分 JSON 中包含重复或无效的评分。"
+  },
+  "TheRatingsJSONFormatIsNotSupported": {
+    "ja": "評価JSONの形式に対応していません。",
+    "en": "The ratings JSON format is not supported.",
+    "zh-Hans": "不支持此评分 JSON 格式。"
+  },
+  "TheRatingsJSONWasSavedTheFavoriteCompatibility": {
+    "ja": "評価JSONは保存しました。favorite互換データの再生成が必要です。{0}",
+    "en": "The ratings JSON was saved. The favorite compatibility data needs to be rebuilt. {0}",
+    "zh-Hans": "评分 JSON 已保存。需要重新生成 favorite 兼容数据。{0}"
+  },
+  "TheRatingsWereSavedButTheDeletionReservation": {
+    "ja": "評価は保存しました。削除予約の取消を完了できませんでした。",
+    "en": "The ratings were saved, but the deletion reservation could not be canceled.",
+    "zh-Hans": "评分已保存，但无法取消删除预留记录。"
+  },
+  "TheRecordedPathsDoNotMatchTheCurrent": {
+    "ja": "移動記録のパスと現在の参照ルートが一致しません。{0}",
+    "en": "The recorded paths do not match the current reference root. {0}",
+    "zh-Hans": "移动记录中的路径与当前引用根目录不匹配。{0}"
+  },
+  "TheReferenceRootIDsContainADuplicate": {
+    "ja": "参照ルートの識別子が重複しています。",
+    "en": "The reference root IDs contain a duplicate.",
+    "zh-Hans": "引用根目录的 ID 有重复。"
+  },
+  "TheReferenceRootIsDisabledOrUnregistered": {
+    "ja": "参照ルートが無効か、登録されていません。{0}",
+    "en": "The reference root is disabled or unregistered. {0}",
+    "zh-Hans": "引用根目录已禁用或未注册。{0}"
+  },
+  "TheSettingsFileFormatIsNotSupported": {
+    "ja": "設定ファイルの形式に対応していません。",
+    "en": "The settings file format is not supported.",
+    "zh-Hans": "不支持此设置文件格式。"
+  },
+  "TheSuiteCheckpointSearchPathIsNotA": {
+    "ja": "SuiteのCheckpoint参照先がフォルダーではありません。{0}",
+    "en": "The Suite checkpoint search path is not a folder. {0}",
+    "zh-Hans": "Suite 的 Checkpoint 搜索路径不是文件夹。{0}"
+  },
+  "TheSuiteRatingKeyPointsToMultipleCheckpoints": {
+    "ja": "Suiteの評価キーが複数または別のCheckpointを指しています。",
+    "en": "The Suite rating key points to multiple checkpoints or a different one.",
+    "zh-Hans": "Suite 评分键指向多个 Checkpoint 或其他 Checkpoint。"
+  },
+  "TheUpdateFolderOverlapsADataLocation": {
+    "ja": "更新対象のフォルダーとデータの参照先が重複しています。{0}",
+    "en": "The update folder overlaps a data location. {0}",
+    "zh-Hans": "更新文件夹与数据引用位置重叠。{0}"
+  },
+  "TheUpdateManifestDoesNotMatchThisApplication": {
+    "ja": "更新マニフェストと配布対象が一致しません。",
+    "en": "The update manifest does not match this application or version.",
+    "zh-Hans": "更新清单与此应用程序或版本不匹配。"
+  },
+  "TheUpdateStateFileIsTooLarge": {
+    "ja": "更新管理ファイルが大きすぎます。{0}",
+    "en": "The update state file is too large. {0}",
+    "zh-Hans": "更新状态文件过大。{0}"
+  },
+  "TheUpdateVersionAlreadyExists": {
+    "ja": "更新先の版が既にあります。{0}",
+    "en": "The update version already exists. {0}",
+    "zh-Hans": "更新版本已存在。{0}"
+  },
+  "TheUpdateVersionIsNotNewerThanThe": {
+    "ja": "更新先が現在の版より新しくありません。",
+    "en": "The update version is not newer than the current version.",
+    "zh-Hans": "更新版本不比当前版本新。"
+  },
+  "TheUpdateWorkingFolderIsOutsideTheAllowed": {
+    "ja": "更新作業ディレクトリの範囲が正しくありません。",
+    "en": "The update working folder is outside the allowed location.",
+    "zh-Hans": "更新工作文件夹不在允许的位置内。"
+  },
+  "TheUpdateWorkingFolderNameIsInvalid": {
+    "ja": "更新作業ディレクトリの名前が正しくありません。",
+    "en": "The update working folder name is invalid.",
+    "zh-Hans": "更新工作文件夹名称无效。"
+  },
+  "TheUpdateZIPContainsAnInvalidPath": {
+    "ja": "更新ZIPに使用できないパスがあります。{0}",
+    "en": "The update ZIP contains an invalid path. {0}",
+    "zh-Hans": "更新 ZIP 中包含无效路径。{0}"
+  },
+  "TheUpdateZIPContainsAnUnexpectedFile": {
+    "ja": "更新ZIPに想定外のファイルがあります。{0}",
+    "en": "The update ZIP contains an unexpected file. {0}",
+    "zh-Hans": "更新 ZIP 中包含意外的文件。{0}"
+  },
+  "TheUpdateZIPContainsConflictingPaths": {
+    "ja": "更新ZIP内でパスが衝突しています。{0}",
+    "en": "The update ZIP contains conflicting paths. {0}",
+    "zh-Hans": "更新 ZIP 中存在路径冲突。{0}"
+  },
+  "TheUpdateZIPContainsTooManyEntries": {
+    "ja": "更新ZIPの項目数が上限を超えています。",
+    "en": "The update ZIP contains too many entries.",
+    "zh-Hans": "更新 ZIP 中的条目过多。"
+  },
+  "TheUpdateZIPContainsUserData": {
+    "ja": "更新ZIPにユーザーデータが含まれています。{0}",
+    "en": "The update ZIP contains user data. {0}",
+    "zh-Hans": "更新 ZIP 中包含用户数据。{0}"
+  },
+  "TheUpdateZIPIsMissingARequiredFile": {
+    "ja": "更新ZIPに必要なファイルがありません。",
+    "en": "The update ZIP is missing a required file.",
+    "zh-Hans": "更新 ZIP 缺少必需的文件。"
+  },
+  "TheUpdateZIPSizeOrSHADoesNot": {
+    "ja": "更新ZIPのサイズまたはSHA-256が一致しません。",
+    "en": "The update ZIP size or SHA-256 does not match.",
+    "zh-Hans": "更新 ZIP 的大小或 SHA-256 值不一致。"
+  },
+  "TheVersionFolderNameIsInvalid": {
+    "ja": "版のディレクトリ名が正しくありません。",
+    "en": "The version folder name is invalid.",
+    "zh-Hans": "版本文件夹名称无效。"
+  },
+  "Theme": {
+    "ja": "_配色",
+    "en": "_Theme",
+    "zh-Hans": "主题(_T)"
+  },
+  "Theme2": {
+    "ja": "配色",
+    "en": "Theme",
+    "zh-Hans": "主题"
+  },
+  "ThisBuildHasNoUpdateVerificationKey": {
+    "ja": "このビルドには更新用の公開鍵がありません。",
+    "en": "This build has no update verification key.",
+    "zh-Hans": "此版本没有用于验证更新的公钥。"
+  },
+  "ThisCheckpointSRetirementIsIncompleteReviewThe": {
+    "ja": "このCheckpointの廃棄結果が確定していません。廃棄記録を確認してください。",
+    "en": "This checkpoint’s retirement is incomplete. Review the retirement record.",
+    "zh-Hans": "此 Checkpoint 的淘汰操作尚未完成。请查看淘汰记录。"
+  },
+  "ThisFolderIsNotAccessible": {
+    "ja": "参照できるフォルダーではありません。{0}",
+    "en": "This folder is not accessible. {0}",
+    "zh-Hans": "此文件夹无法访问。{0}"
+  },
+  "ThisFolderWasNotCreatedByTheUpdater": {
+    "ja": "更新処理が作成したフォルダーではありません。{0}",
+    "en": "This folder was not created by the updater. {0}",
+    "zh-Hans": "此文件夹不是由更新程序创建的。{0}"
+  },
+  "ThisPathIsNotAFolder": {
+    "ja": "フォルダーではありません。{0}",
+    "en": "This path is not a folder. {0}",
+    "zh-Hans": "此路径不是文件夹。{0}"
+  },
+  "ThisRatingCannotBeAssigned": {
+    "ja": "指定できない評価です。",
+    "en": "This rating cannot be assigned.",
+    "zh-Hans": "无法设置此评分。"
+  },
+  "Thumbnail": {
+    "ja": "代表サムネイル",
+    "en": "Thumbnail",
+    "zh-Hans": "代表缩略图"
+  },
+  "Thumbnails": {
+    "ja": "サムネイル",
+    "en": "Thumbnails",
+    "zh-Hans": "缩略图"
+  },
+  "Tiles": {
+    "ja": "タイル",
+    "en": "Tiles",
+    "zh-Hans": "磁贴"
+  },
+  "TurningThisOffRemovesTheImageCache": {
+    "ja": "オフにすると、作成済みの画像キャッシュを削除します。",
+    "en": "Turning this off removes the image cache.",
+    "zh-Hans": "关闭后将删除已创建的图像缓存。"
+  },
+  "Unassigned": {
+    "ja": "所属未確定 ({0})",
+    "en": "Unassigned ({0})",
+    "zh-Hans": "未归属 ({0})"
+  },
+  "Unassigned2": {
+    "ja": "所属未確定",
+    "en": "Unassigned",
+    "zh-Hans": "未归属"
+  },
+  "UndoArchive": {
+    "ja": "アーカイブ化解除",
+    "en": "Undo archive",
+    "zh-Hans": "撤销归档"
+  },
+  "Unverified": {
+    "ja": "確認できません",
+    "en": "Unverified",
+    "zh-Hans": "无法确认"
+  },
+  "UpdateHandpickerStudioTo": {
+    "ja": "HandpickerStudio {0} を {1} に更新しますか？\n\n{2}",
+    "en": "Update HandpickerStudio {0} to {1}?\n\n{2}",
+    "zh-Hans": "要将 HandpickerStudio 从 {0} 更新到 {1} 吗？\n\n{2}"
+  },
+  "UpdateRecoveryNeedsAttention": {
+    "ja": "更新の復旧に確認が必要です",
+    "en": "Update recovery needs attention",
+    "zh-Hans": "更新恢复需要确认"
+  },
+  "UpdateTestBuild": {
+    "ja": "（更新試験用 {0}）",
+    "en": " (update test build {0})",
+    "zh-Hans": "（更新测试版 {0}）"
+  },
+  "UseAMappingWithNamedSectionsForThe": {
+    "ja": "設定はセクション名で始まるマッピングにしてください。",
+    "en": "Use a mapping with named sections for the configuration.",
+    "zh-Hans": "请使用以节名称为键的映射来配置。"
+  },
+  "UsesTheSavedProjectSettingsImportedRatingsAre": {
+    "ja": "保存済みのプロジェクト設定を使います。インポートした評価は共有評価DBに反映されます。",
+    "en": "Uses the saved project settings. Imported ratings are applied to the shared ratings database.",
+    "zh-Hans": "使用已保存的项目设置。导入的评分将写入共享评分数据库。"
+  },
+  "VerifyWhichCheckpointOwnsTheSelectedImage": {
+    "ja": "選んだ画像の所属を確認してください。",
+    "en": "Verify which checkpoint owns the selected image.",
+    "zh-Hans": "请确认所选图像所属的 Checkpoint。"
+  },
+  "WaitingForTheOperationToFinish": {
+    "ja": "操作の完了を待機中…",
+    "en": "Waiting for the operation to finish…",
+    "zh-Hans": "正在等待操作完成…"
+  },
+  "Warnings": {
+    "ja": "確認事項",
+    "en": "Warnings",
+    "zh-Hans": "待确认事项"
+  },
+  "WindowsCouldNotConfirmTheMoveToThe": {
+    "ja": "Windowsでごみ箱への移動を確認できませんでした。",
+    "en": "Windows could not confirm the move to the Recycle Bin.",
+    "zh-Hans": "Windows 无法确认是否已移到回收站。"
+  },
+  "WrongType": {
+    "ja": "種類が異なります",
+    "en": "Wrong type",
+    "zh-Hans": "类型不符"
+  },
+  "YouHaveTheLatestVersion": {
+    "ja": "現在の版 {0} は最新版です。",
+    "en": "You have the latest version ({0}).",
+    "zh-Hans": "当前版本（{0}）已是最新版本。"
+  }
+}

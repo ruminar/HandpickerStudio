@@ -17,7 +17,7 @@ public partial class ProjectEditorWindow
             viewModel.SelectedProject?.Id != project.Id)
             return;
 
-        await RunProjectOperationAsync(ArchiveReport, restore ? "Outputに戻しています…" : "Archive化しています…", async () =>
+        await RunProjectOperationAsync(ArchiveReport, restore ? UiText.Get("RestoringToOutput") : UiText.Get("ArchivingImages"), async () =>
         {
             bool confirmed;
             try { confirmed = MainWindow.ConfirmArchive(this, viewModel, project, restore); }
@@ -27,7 +27,7 @@ public partial class ProjectEditorWindow
                     AutoArchiveCheckBox.IsChecked = viewModel.GetArchivePreference(project.Id).Automatic;
             }
             if (!confirmed)
-                return "キャンセルしました。";
+                return UiText.Get("Canceled");
 
             var cleanup = viewModel.GalleryCache is { } cache ? new PreviewCache.RemovalBatch(cache) : null;
             var action = MainWindow.CreateArchiveOperation(this, viewModel, project, selection: null, restore, cleanup);
@@ -48,7 +48,7 @@ public partial class ProjectEditorWindow
         if (projectOperationRunning || originalProject is not { } project || ArchiveRootPicker.SelectedItem is not ImageRoot root)
             return;
         string archive = ArchiveDirectory.GetPath(project.Id, root);
-        await RunProjectOperationAsync(ArchiveReport, "Archiveを確認しています…", async () =>
+        await RunProjectOperationAsync(ArchiveReport, UiText.Get("CheckingArchive"), async () =>
         {
             try
             {
@@ -57,11 +57,11 @@ public partial class ProjectEditorWindow
                     ArchiveDirectory.RequireManagedDirectory(Path.GetDirectoryName(archive)!);
                     ArchiveDirectory.RequireManagedDirectory(archive);
                     if (!Directory.Exists(archive))
-                        throw new DirectoryNotFoundException($"Archiveに接続できません。{archive}");
+                        throw new DirectoryNotFoundException(UiText.Format("CouldNotAccessArchive", archive));
                 });
                 using var explorer = Process.Start(new ProcessStartInfo(archive) { UseShellExecute = true });
             }
-            catch (Win32Exception error) { throw new IOException($"Archiveを開けません。{error.Message}", error); }
+            catch (Win32Exception error) { throw new IOException(UiText.Format("CouldNotOpenArchive", error.Message), error); }
             return archive;
         });
     }

@@ -10,7 +10,7 @@ internal static class RecycleBin
         string resolved = ArchiveDirectory.ResolveExistingPath(path);
         if (!resolved.StartsWith(@"\\?\", StringComparison.Ordinal) || resolved.Length < 7 || resolved[5] != ':' ||
             new DriveInfo(resolved[4..7]).DriveType != DriveType.Fixed)
-            throw new IOException("ごみ箱を利用できるローカルの固定ドライブを指定してください。");
+            throw new IOException(UiText.Get("SelectALocalFixedDriveThatSupportsThe"));
 
         const uint recycleOnDelete = 0x00080000;
         const uint noErrorUi = 0x0400;
@@ -32,7 +32,7 @@ internal static class RecycleBin
             if (sink.Failure is not null)
                 throw sink.Failure;
             if (aborted || !sink.Recycled)
-                throw new IOException("Windowsでごみ箱への移動を確認できませんでした。");
+                throw new IOException(UiText.Get("WindowsCouldNotConfirmTheMoveToThe"));
         }
         finally
         {

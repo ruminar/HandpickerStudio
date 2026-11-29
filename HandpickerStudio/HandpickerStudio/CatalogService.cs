@@ -15,7 +15,7 @@ internal sealed record Checkpoint(Project Project, string RelativePath, string F
     public void RequireUniquePath()
     {
         if (SharedRelativePath)
-            throw new IOException($"同じ相対パスのCheckpointが複数の参照先にあります。{RelativePath}");
+            throw new IOException(UiText.Format("MultipleLocationsContainACheckpointWithTheSame", RelativePath));
     }
 }
 
@@ -23,7 +23,7 @@ internal sealed record CheckpointGroup(string Name, Checkpoint[] Items, Rating R
 
 internal sealed record RootStatus(ImageRoot Root, string Status)
 {
-    public string Action => Root.Enabled ? "無効にする" : "有効にする";
+    public string Action => Root.Enabled ? UiText.Get("Disable") : UiText.Get("Enable");
 }
 
 internal sealed record ImageEntry(string FullPath, string RelativePath, string Location, string? CheckpointPath, string? Problem,
@@ -46,7 +46,7 @@ internal static partial class CatalogService
     [
         (Rating.God, "👑 god!"), (Rating.Favorite, "💛 favorite"), (Rating.Nice, "👍 nice"),
         (Rating.Keep, "✔ keep"), (Rating.Delete, "🗑 delete"), (Rating.None, "— none"),
-        (Rating.Unavailable, "評価情報を取得できません")
+        (Rating.Unavailable, UiText.Get("RatingsUnavailable"))
     ];
 
     private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -76,7 +76,7 @@ internal static partial class CatalogService
             checkpoints.AddRange(ReadCheckpoints(project, error =>
             {
                 incomplete.Add(project.Id);
-                warnings.Add($"{project.Name}のCheckpoint一覧: {error}");
+                warnings.Add(UiText.Format("CheckpointList", project.Name, error));
             }, token));
 
         var outputFolders = ReadOutputFolders(projects, token);
@@ -131,7 +131,7 @@ internal static partial class CatalogService
                 }
             }
             if (conflicting.Count > 0)
-                reports.Add($"保存ラベル: {group.Key}{Environment.NewLine}" + string.Join(Environment.NewLine,
+                reports.Add(UiText.Format("SavedLabel", group.Key, Environment.NewLine) + string.Join(Environment.NewLine,
                     conflicting.OrderBy(item => item.Project.Name).ThenBy(item => item.RelativePath)
                         .Select(item => $"{item.Project.Name} | {item.SafeName} | {item.FullPath}")));
         }
@@ -225,7 +225,7 @@ internal static partial class CatalogService
     {
         if (path.Length == 0)
         {
-            warnings.Add("評価JSONが未指定です。プロジェクト設定から指定できます。");
+            warnings.Add(UiText.Get("NoRatingsJSONIsConfiguredSelectOneIn"));
             return null;
         }
 
@@ -237,7 +237,7 @@ internal static partial class CatalogService
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
-            warnings.Add($"評価JSONを読み込めません。{exception.Message}");
+            warnings.Add(UiText.Format("CouldNotReadTheRatingsJSON", exception.Message));
             return null;
         }
     }
@@ -247,19 +247,19 @@ internal static partial class CatalogService
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("version", out var version) ||
             version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int number) || number != 1 ||
             !root.TryGetProperty("statuses", out var statuses) || statuses.ValueKind != JsonValueKind.Object)
-            throw new InvalidDataException("version 1の評価DBを指定してください。");
+            throw new InvalidDataException(UiText.Get("SelectAVersionRatingsDatabase"));
 
         var ratings = new Dictionary<string, Rating>(StringComparer.Ordinal);
         foreach (var property in statuses.EnumerateObject())
         {
             if (property.Value.ValueKind != JsonValueKind.Object || !property.Value.TryGetProperty("status", out var status) ||
                 status.ValueKind != JsonValueKind.String)
-                throw new InvalidDataException("評価レコードの形式が正しくありません。");
+                throw new InvalidDataException(UiText.Get("TheRatingRecordFormatIsInvalid"));
 
             if (!SuiteEvaluation.ParseRating(status.GetString(), out Rating rating))
-                throw new InvalidDataException("未対応の評価値があります。");
+                throw new InvalidDataException(UiText.Get("TheFileContainsAnUnsupportedRatingValue"));
             if (!ratings.TryAdd(property.Name, rating))
-                throw new InvalidDataException("評価JSONに重複したキーがあります。");
+                throw new InvalidDataException(UiText.Get("TheRatingsJSONContainsDuplicateKeys"));
         }
 
         return ratings;
@@ -280,12 +280,12 @@ internal static partial class CatalogService
             token.ThrowIfCancellationRequested();
             if (!root.Enabled)
             {
-                roots.Add(new(root, "無効・接続未確認"));
+                roots.Add(new(root, UiText.Get("DisabledConnectionUnchecked")));
                 continue;
             }
             if (referenceRoots.Conflicts.Any(conflict => conflict.Affects(root.Id)))
             {
-                roots.Add(new(root, "参照先の実体が重複しています"));
+                roots.Add(new(root, UiText.Get("ReferenceLocationsOverlap")));
                 continue;
             }
 
@@ -299,7 +299,7 @@ internal static partial class CatalogService
                 ReadArchive(active.Id, root, catalog.Checkpoints, images, warnings, outputAvailable, token);
             if (!outputAvailable || (!includeArchive && archiveError is not null))
             {
-                roots.Add(new(root, !outputAvailable ? "Outputを確認できません" : "Archiveを確認できません"));
+                roots.Add(new(root, !outputAvailable ? UiText.Get("CouldNotVerifyOutput") : UiText.Get("CouldNotVerifyArchive")));
                 continue;
             }
 
@@ -307,7 +307,7 @@ internal static partial class CatalogService
             var held = holds.Where(item => WorkspacePaths.Overlap(holdPaths[item.OutputPath], outputPath))
                 .ToLookup(item => item.Label, StringComparer.OrdinalIgnoreCase);
             var unconfirmed = catalog.UnconfirmedOutputs.Where(path => WorkspacePaths.Overlap(path, outputPath)).ToArray();
-            foreach (string path in EnumerateFiles(root.OutputPath, error => warnings.Add($"{root.Name}のOutput: {error}"), token))
+            foreach (string path in EnumerateFiles(root.OutputPath, error => warnings.Add(UiText.Format("OutputFor", root.Name, error)), token))
             {
                 if (!IsImage(path))
                     continue;
@@ -330,11 +330,11 @@ internal static partial class CatalogService
                 string? reason = (owner, isHeld, onlyLegacy, matches.Length, isComplete) switch
                 {
                     (not null, _, _, _, _) => null,
-                    (_, true, true, _, _) => "旧版のラベル重複記録により保留",
-                    (_, true, _, _, _) => "ラベルの重複により保留",
-                    (_, _, _, > 1, _) => "複数のCheckpointが一致",
-                    (_, _, _, _, false) => "照合対象の一覧が未確認",
-                    _ => "一致するCheckpointなし"
+                    (_, true, true, _, _) => UiText.Get("HeldBecauseOfALegacyLabelConflict"),
+                    (_, true, _, _, _) => UiText.Get("HeldBecauseOfALabelConflict"),
+                    (_, _, _, > 1, _) => UiText.Get("MatchesMultipleCheckpoints"),
+                    (_, _, _, _, false) => UiText.Get("ACheckpointListCouldNotBeVerified"),
+                    _ => UiText.Get("NoMatchingCheckpoint")
                 };
                 if (reason is not null && matches.Length > 0)
                     reason += " · " + string.Join("、", matches.Select(item => $"{item.Project.Name}/{item.RelativePath}"));
@@ -342,7 +342,7 @@ internal static partial class CatalogService
                 images.Add(new(path, relativePath, $"{root.Name} / Output", owner, reason, root, false,
                     matches.Where(item => item.Project.Id == active.Id).Select(item => item.RelativePath).ToArray(), legacyHolds));
             }
-            roots.Add(new(root, previousWarnings == warnings.Count ? "接続中" : "一部取得できません"));
+            roots.Add(new(root, previousWarnings == warnings.Count ? UiText.Get("Connected") : UiText.Get("SomeItemsCouldNotBeRead")));
         }
 
         return new(images.OrderBy(item => item.RelativePath, StringComparer.OrdinalIgnoreCase)
@@ -362,7 +362,7 @@ internal static partial class CatalogService
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            warnings.Add($"{root.Name}のarchive: {exception.Message}");
+            warnings.Add(UiText.Format("ArchiveFor", root.Name, exception.Message));
             return;
         }
 
@@ -383,12 +383,12 @@ internal static partial class CatalogService
             }
         }
 
-        if (!DirectoryAvailable(root.ArchivePath, error => warnings.Add($"{root.Name}のarchive: {error}"), allowMissing: !prepare) ||
-            !DirectoryAvailable(archive, error => warnings.Add($"{root.Name}のarchive: {error}"), allowMissing: true, rejectLink: true))
+        if (!DirectoryAvailable(root.ArchivePath, error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), allowMissing: !prepare) ||
+            !DirectoryAvailable(archive, error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), allowMissing: true, rejectLink: true))
             return;
 
         var owners = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        foreach (string path in EnumerateFiles(archive, error => warnings.Add($"{root.Name}のarchive: {error}"), token))
+        foreach (string path in EnumerateFiles(archive, error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), token))
         {
             if (!IsImage(path))
                 continue;
@@ -409,7 +409,7 @@ internal static partial class CatalogService
             }
 
             images.Add(new(path, relativePath, $"{root.Name} / archive", owner,
-                owner is null ? "archiveの所属を確認できません" : null, root, true, owner is null ? [] : [owner]));
+                owner is null ? UiText.Get("CouldNotDetermineWhichCheckpointOwnsTheArchived") : null, root, true, owner is null ? [] : [owner]));
         }
     }
 
@@ -489,7 +489,7 @@ internal static partial class CatalogService
         {
             var attributes = File.GetAttributes(path);
             if (!attributes.HasFlag(FileAttributes.Directory) || (rejectLink && attributes.HasFlag(FileAttributes.ReparsePoint)))
-                throw new IOException($"参照できるフォルダーではありません。{path}");
+                throw new IOException(UiText.Format("ThisFolderIsNotAccessible", path));
             return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

@@ -46,7 +46,7 @@ internal static partial class ArchiveHistory
             catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { }
             catch (Exception error) when (IsFileError(error))
             {
-                result.Report($"空フォルダーを削除できません。{directory}{Environment.NewLine}{error.Message}");
+                result.Report(UiText.Format("CouldNotRemoveTheEmptyFolder", directory, Environment.NewLine, error.Message));
             }
         }
     }
@@ -72,13 +72,13 @@ internal static partial class ArchiveHistory
         // Keep the owner document available if another writer adds a file to the folder during cleanup.
         string backup = Path.Combine(root, $".checkpoint-{Guid.NewGuid():N}.tmp");
         if (!ownerFile.TryRename(backup))
-            throw new IOException($"Archiveの管理ファイルを退避できません。{ownerPath}");
+            throw new IOException(UiText.Format("CouldNotMoveTheArchiveMetadataFileAside", ownerPath));
         bool removed = false;
         try
         {
             removed = DeleteEmptyDirectory(directory);
             if (removed)
-                ownerFile.Delete($"Archiveの管理ファイルを削除できません。{backup}{Environment.NewLine}");
+                ownerFile.Delete(UiText.Format("CouldNotDeleteTheArchiveMetadataFile", backup, Environment.NewLine));
             return removed;
         }
         finally
@@ -92,7 +92,7 @@ internal static partial class ArchiveHistory
                 }
                 catch (IOException error)
                 {
-                    throw new IOException($"Archiveの管理ファイルを元に戻せません。退避先 {backup}", error);
+                    throw new IOException(UiText.Format("CouldNotRestoreTheArchiveMetadataFileTemporary", backup), error);
                 }
             }
         }

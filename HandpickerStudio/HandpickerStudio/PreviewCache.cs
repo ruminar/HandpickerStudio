@@ -88,7 +88,7 @@ public sealed partial class PreviewCache
             }
             catch (Exception error) when (IsCacheError(error)) { problems.Add(error.Message); }
 
-            return problems.Count == 0 ? null : "画像キャッシュの清掃を完了できませんでした。" + Environment.NewLine +
+            return problems.Count == 0 ? null : UiText.Get("CouldNotFinishCleaningTheImageCache") + Environment.NewLine +
                 string.Join(Environment.NewLine, problems.Distinct());
         }
 
@@ -334,7 +334,7 @@ public sealed partial class PreviewCache
             return null;
         }
 
-        throw new IOException($"画像キャッシュの管理フォルダーを確認できません。{owned}");
+        throw new IOException(UiText.Format("CouldNotVerifyTheManagedImageCacheFolder", owned));
     }
 
     private static bool IsRegular(string path, bool directory, bool allowLink = false)
@@ -343,7 +343,7 @@ public sealed partial class PreviewCache
         try { attributes = File.GetAttributes(path); }
         catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { return false; }
         if ((!allowLink && attributes.HasFlag(FileAttributes.ReparsePoint)) || attributes.HasFlag(FileAttributes.Directory) != directory)
-            throw new IOException($"画像キャッシュのパスを確認できません。{path}");
+            throw new IOException(UiText.Format("CouldNotVerifyTheImageCachePath", path));
         return true;
     }
 
@@ -354,7 +354,7 @@ public sealed partial class PreviewCache
         try
         {
             if (!mutex.WaitOne(TimeSpan.FromSeconds(2)))
-                throw new IOException("画像キャッシュは別の処理で使用中です。");
+                throw new IOException(UiText.Get("TheImageCacheIsInUseByAnother"));
         }
         catch (AbandonedMutexException) { /* Ownership transfers to this process. */ }
     }

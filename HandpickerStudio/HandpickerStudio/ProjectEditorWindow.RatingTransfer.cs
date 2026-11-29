@@ -5,7 +5,7 @@ namespace HandpickerStudio;
 
 public partial class ProjectEditorWindow
 {
-    private const string RatingFileFilter = "Checkpoint評価 (*.json)|*.json";
+    private static string RatingFileFilter => UiText.Get("CheckpointRatingsJsonJson");
 
     private async void ExportRatings(object sender, RoutedEventArgs e)
     {
@@ -14,7 +14,7 @@ public partial class ProjectEditorWindow
 
         var dialog = new SaveFileDialog
         {
-            Title = "評価をエクスポート",
+            Title = UiText.Get("ExportRatings"),
             Filter = RatingFileFilter,
             FileName = RatingTransfer.SuggestedName(project, DateTime.Now),
             OverwritePrompt = false
@@ -24,7 +24,7 @@ public partial class ProjectEditorWindow
 
         string path = dialog.FileName;
         bool includeDeleted = IncludeDeletedHistory.IsChecked == true;
-        await RunProjectOperationAsync(RatingTransferReport, "エクスポート中…",
+        await RunProjectOperationAsync(RatingTransferReport, UiText.Get("Exporting"),
             () => Task.Run(() => RatingTransfer.Export(project, path, includeDeleted)));
     }
 
@@ -33,20 +33,20 @@ public partial class ProjectEditorWindow
         if (projectOperationRunning || !SaveButton.IsEnabled || originalProject is not { EvaluationPath.Length: > 0 } project)
             return;
 
-        var dialog = new OpenFileDialog { Title = "評価をインポート", Filter = RatingFileFilter };
+        var dialog = new OpenFileDialog { Title = UiText.Get("ImportRatings"), Filter = RatingFileFilter };
         if (dialog.ShowDialog(this) != true)
             return;
 
         string path = dialog.FileName;
-        await RunProjectOperationAsync(RatingTransferReport, "インポート内容を確認中…", async () =>
+        await RunProjectOperationAsync(RatingTransferReport, UiText.Get("ReviewingTheImport"), async () =>
         {
             var plan = await Task.Run(() => RatingTransfer.Preview(project, path));
             if (plan.Overwrites > 0 && MessageBox.Show(this,
-                $"「{project.Name}」の共有評価DBで既存評価を {plan.Overwrites} 件上書きします。評価の追加は {plan.Changes.Length - plan.Overwrites} 件です。続けますか？",
+                UiText.Format("OverwriteExistingRatingsAndAddRatingsToThe", project.Name, plan.Overwrites, plan.Changes.Length - plan.Overwrites),
                 dialog.Title, MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) != MessageBoxResult.OK)
-                return "インポートをキャンセルしました。";
+                return UiText.Get("ImportCanceled");
 
-            RatingTransferReport.Text = "インポート中…";
+            RatingTransferReport.Text = UiText.Get("Importing");
             string result = await Task.Run(() => RatingTransfer.Import(project, plan));
             await viewModel.ReloadAsync(keepGallery: true);
             return result;

@@ -53,7 +53,7 @@ internal static partial class ArchiveHistory
                 string output = image.Root.OutputPath;
                 string resolvedOutput = CatalogService.ResolveExistingDirectory(output);
                 if (!resolvedOutput.Equals(catalog.OutputFolders[output].Location, StringComparison.OrdinalIgnoreCase))
-                    throw new IOException("走査後にOutputの参照先が変わりました。");
+                    throw new IOException(UiText.Get("TheOutputLocationChangedAfterScanning"));
                 using var file = VerifiedFile.Open(image.FullPath, output, forMove: true);
                 var lastWrite = DateOnly.FromDateTime(DateTime.FromFileTime(file.Stamp.LastWrite));
                 if (file.Stamp.LastWrite == 0 || lastWrite >= DateOnly.FromDateTime(DateTime.Today))
@@ -61,7 +61,7 @@ internal static partial class ArchiveHistory
 
                 string destination = ImageOperations.PrepareArchiveDestination(image, checkpoint, image.Root);
                 if (Exists(destination))
-                    throw new IOException($"Archiveに同名のファイルがあります。{destination}");
+                    throw new IOException(UiText.Format("AFileWithTheSameNameExistsIn", destination));
 
                 string receiptPath = Path.Combine(history, $"{Guid.NewGuid():N}.json");
                 var receipt = new Receipt(image.Root.Id, owner, image.FullPath, destination, resolvedOutput, file.Stamp);
@@ -116,11 +116,11 @@ internal static partial class ArchiveHistory
                 Receipt receipt;
                 using (var input = VerifiedFile.Open(receiptPath, history))
                 using (var stream = input.OpenStream())
-                    receipt = JsonSerializer.Deserialize<Receipt>(stream, JsonOptions) ?? throw new IOException("移動記録を読み込めません。");
+                    receipt = JsonSerializer.Deserialize<Receipt>(stream, JsonOptions) ?? throw new IOException(UiText.Get("CouldNotReadTheMoveRecord"));
                 if (selection is not null && !selection.Contains(receipt.CheckpointPath))
                     continue;
                 if (!roots.TryGetValue(receipt.RootId, out var root))
-                    throw new IOException($"参照ルートが無効か、登録されていません。{receipt.OutputPath}");
+                    throw new IOException(UiText.Format("TheReferenceRootIsDisabledOrUnregistered", receipt.OutputPath));
                 string? blocked = referenceRoots.Conflicts.FirstOrDefault(conflict => conflict.Affects(root.Id))?.Message ??
                     referenceRoots.OutputErrors.GetValueOrDefault(root.Id) ?? referenceRoots.ArchiveErrors.GetValueOrDefault(root.Id);
                 if (blocked is not null)
@@ -135,13 +135,13 @@ internal static partial class ArchiveHistory
                 RequireFileBelow(receipt.OutputPath, output);
                 RequireFileBelow(receipt.ArchivePath, archive);
                 if (!Directory.Exists(output) || !Directory.Exists(archive))
-                    throw new IOException($"OutputまたはArchiveに接続できません。{receipt.OutputPath}");
+                    throw new IOException(UiText.Format("CouldNotAccessOutputOrArchive", receipt.OutputPath));
                 ArchiveDirectory.RequireManagedDirectory(Path.GetDirectoryName(archive)!);
                 ArchiveDirectory.RequireManagedDirectory(archive);
                 string archiveLocation = CatalogService.ResolveExistingDirectory(archive);
                 if (!CatalogService.ResolveExistingDirectory(output).Equals(receipt.OutputLocation, StringComparison.OrdinalIgnoreCase) ||
                     WorkspacePaths.Overlap(receipt.OutputLocation, archiveLocation))
-                    throw new IOException($"OutputまたはArchiveの参照先が変わりました。{receipt.OutputPath}");
+                    throw new IOException(UiText.Format("TheOutputOrArchiveLocationChanged", receipt.OutputPath));
 
                 if (!Exists(receipt.ArchivePath))
                 {
@@ -150,7 +150,7 @@ internal static partial class ArchiveHistory
                     continue;
                 }
                 if (Exists(receipt.OutputPath))
-                    throw new IOException($"元のOutputに同名のファイルがあります。{receipt.OutputPath}");
+                    throw new IOException(UiText.Format("AFileWithTheSameNameExistsIn2", receipt.OutputPath));
 
                 using (var file = VerifiedFile.Open(receipt.ArchivePath, archive, receipt.ArchiveStamp, forMove: true))
                 {
@@ -174,7 +174,7 @@ internal static partial class ArchiveHistory
     {
         if (string.IsNullOrEmpty(path) || !Path.IsPathFullyQualified(path) || Path.GetFullPath(path) != path ||
             path.Equals(root, StringComparison.OrdinalIgnoreCase) || !WorkspacePaths.Within(path, root))
-            throw new IOException($"移動記録のパスと現在の参照ルートが一致しません。{path}");
+            throw new IOException(UiText.Format("TheRecordedPathsDoNotMatchTheCurrent", path));
     }
 
     private static bool Exists(string path)
@@ -251,17 +251,17 @@ internal static partial class ArchiveHistory
 
         public string Format(bool restore)
         {
-            var lines = new List<string> { restore ? $"Outputに戻した画像 {Moved} 枚" : $"Archive化した画像 {Moved} 枚" };
+            var lines = new List<string> { restore ? UiText.Format("ImagesRestoredToOutput", Moved) : UiText.Format("ImagesArchived", Moved) };
             if (Missing > 0)
-                lines.Add($"Archiveに見つからなかった画像 {Missing} 枚");
+                lines.Add(UiText.Format("ImagesMissingFromArchive", Missing));
             if (PrunedDirectories > 0)
-                lines.Add($"削除した空フォルダー {PrunedDirectories} 件");
+                lines.Add(UiText.Format("EmptyFoldersRemoved", PrunedDirectories));
             if (warnings > 0)
             {
-                lines.Add($"確認事項 {warnings} 件");
+                lines.Add(UiText.Format("ItemsToReview", warnings));
                 lines.AddRange(details);
                 if (warnings > details.Count)
-                    lines.Add($"ほか {warnings - details.Count} 件");
+                    lines.Add(UiText.Format("More", warnings - details.Count));
             }
             return string.Join(Environment.NewLine, lines);
         }

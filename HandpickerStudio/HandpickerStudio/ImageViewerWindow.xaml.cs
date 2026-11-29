@@ -130,7 +130,7 @@ public partial class ImageViewerWindow : Window
             if (images.Count > 0)
                 ShowAt(Math.Min(removing, images.Count - 1));
             if (warning is not null)
-                MessageBox.Show(this, warning, "画像キャッシュ");
+                MessageBox.Show(this, warning, UiText.Get("ImageCache"));
         });
         if (images.Count == 0)
             Close();
@@ -144,7 +144,7 @@ public partial class ImageViewerWindow : Window
         await RunAsync(async () =>
         {
             string path = await Task.Run(() => ImageOperations.SetThumbnail(ImageOperations.Capture(project, image), checkpoint));
-            MessageBox.Show(this, $"保存しました。{Environment.NewLine}{path}", "代表サムネイル");
+            MessageBox.Show(this, UiText.Format("Saved", Environment.NewLine, path), UiText.Get("Thumbnail"));
         });
     }
 
@@ -156,7 +156,7 @@ public partial class ImageViewerWindow : Window
         try { await operation(); }
         catch (Exception error) when (MainWindow.IsOperationError(error))
         {
-            MessageBox.Show(this, error.Message, "画像の操作");
+            MessageBox.Show(this, error.Message, UiText.Get("ImageOperation"));
         }
         finally
         {

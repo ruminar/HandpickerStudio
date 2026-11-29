@@ -81,12 +81,18 @@ public partial class MainWindow : Window
 
     private async void EditAppearance(object sender, RoutedEventArgs e)
     {
+        string previousLanguage = viewModel.DisplayLanguage;
         var editor = new AppearanceSettingsWindow(viewModel.Appearance, viewModel.CreateImageCache,
-            viewModel.CheckUpdatesOnStartup) { Owner = this };
+            viewModel.CheckUpdatesOnStartup, previousLanguage) { Owner = this };
         if (editor.ShowDialog() == true)
         {
             displaySettingsRunning = true;
-            try { await viewModel.ChangeDisplaySettingsAsync(editor.Appearance, editor.CreateImageCache, editor.CheckUpdatesOnStartup); }
+            try
+            {
+                await viewModel.ChangeDisplaySettingsAsync(editor.Appearance, editor.CreateImageCache, editor.CheckUpdatesOnStartup, editor.DisplayLanguage);
+                if (viewModel.DisplayLanguage != previousLanguage)
+                    MessageBox.Show(this, UiText.Get("RestartToChangeLanguage"), UiText.Get("AppSettings"));
+            }
             finally { displaySettingsRunning = false; }
         }
     }
@@ -103,7 +109,7 @@ public partial class MainWindow : Window
     private async void RemoveProject(object sender, RoutedEventArgs e)
     {
         if (viewModel.SelectedProject is { } project && MessageBox.Show(this,
-            $"「{project.Name}」の登録を解除しますか？画像とCheckpointは元の場所に残ります。", "登録解除",
+            UiText.Format("RemoveFromTheProjectListItsImagesAnd", project.Name), UiText.Get("RemoveProject"),
             MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
             await viewModel.RemoveProjectAsync(project);
     }
@@ -190,9 +196,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ShowWarnings(object sender, RoutedEventArgs e) => ShowReport("確認事項", viewModel.Warnings);
+    private void ShowWarnings(object sender, RoutedEventArgs e) => ShowReport(UiText.Get("Warnings"), viewModel.Warnings);
 
-    private void ShowCollisions(object sender, RoutedEventArgs e) => ShowReport("Checkpoint名の重複", viewModel.CollisionReport);
+    private void ShowCollisions(object sender, RoutedEventArgs e) => ShowReport(UiText.Get("CheckpointNameConflicts"), viewModel.CollisionReport);
 
     private void ShowReport(string title, string text) => ShowReport(this, title, text);
 
@@ -206,11 +212,11 @@ public partial class MainWindow : Window
         var panel = new DockPanel { Margin = new Thickness(14) };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 10, 0, 0) };
-        var copy = new Button { Content = "コピー", Margin = new Thickness(0, 0, 8, 0) };
+        var copy = new Button { Content = UiText.Get("Copy"), Margin = new Thickness(0, 0, 8, 0) };
         copy.Click += (_, _) =>
         {
             try { Clipboard.SetText(text); }
-            catch (ExternalException) { MessageBox.Show(report, "クリップボードを利用できません。", title); }
+            catch (ExternalException) { MessageBox.Show(report, UiText.Get("CouldNotAccessTheClipboard"), title); }
         };
         actions.Children.Add(copy);
         if (action is not null)
@@ -219,7 +225,7 @@ public partial class MainWindow : Window
             confirm.Click += (_, _) => report.DialogResult = true;
             actions.Children.Add(confirm);
         }
-        var close = new Button { Content = action is null ? "閉じる" : "キャンセル", IsCancel = true, IsDefault = action is not null };
+        var close = new Button { Content = action is null ? UiText.Get("Close") : UiText.Get("Cancel"), IsCancel = true, IsDefault = action is not null };
         actions.Children.Add(close);
         DockPanel.SetDock(actions, Dock.Bottom);
         panel.Children.Add(actions);

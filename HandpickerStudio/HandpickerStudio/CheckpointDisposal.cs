@@ -11,7 +11,7 @@ internal static class CheckpointDisposal
         suite.RequireIdle(checkpoint.RelativePath);
         suite.ValidateDisposalHistory();
         if (suite.GetRating(checkpoint.RelativePath) != Rating.Delete)
-            throw new IOException("delete評価のCheckpointだけを廃棄できます。");
+            throw new IOException(UiText.Get("OnlyCheckpointsRatedDeleteCanBeRetired"));
         return suite.VerifyCheckpoint(checkpoint);
     }
 
@@ -23,7 +23,7 @@ internal static class CheckpointDisposal
         if (!catalog.IsComplete || catalog.Labels[checkpoint.SafeName].Any(item => item.Project.Id != project.Id &&
             ArchiveDirectory.ResolveExistingPath(item.FullPath).Equals(ArchiveDirectory.ResolveExistingPath(checkpoint.FullPath),
                 StringComparison.OrdinalIgnoreCase)))
-            throw new IOException("このCheckpointの参照範囲を一意に確認できません。");
+            throw new IOException(UiText.Get("CouldNotUniquelyDetermineTheSourceLocationOf"));
 
         var held = catalog.ObservedHolds.Concat(holds).DistinctBy(CatalogService.HoldKey).ToArray();
         ImageScan scan = ScanForDisposal();
@@ -39,7 +39,7 @@ internal static class CheckpointDisposal
 
         // A fresh scan covers new outputs from other processes and directories that changed during the moves.
         if (ScanForDisposal().Images.Any(IsOutputImage))
-            throw new IOException("退避中に対象の画像が追加されました。生成を停止したうえで、もう一度確認してください。");
+            throw new IOException(UiText.Get("NewMatchingImagesAppearedWhileArchivingStopGeneration"));
 
         var operation = Guid.NewGuid();
         string directory = StageDirectory(checkpoint.RootPath, operation);
@@ -49,16 +49,16 @@ internal static class CheckpointDisposal
             process.Id, process.StartTime.ToUniversalTime().Ticks, RememberForTransfer: true);
 
         if (project.Roots.Any(root => WorkspacePaths.Overlap(root.OutputPath, directory) || WorkspacePaths.Overlap(root.ArchivePath, directory)))
-            throw new IOException("画像の参照範囲外に廃棄用の作業場所を確保してください。");
+            throw new IOException(UiText.Get("ChooseAWorkingFolderOutsideTheImageReference"));
 
         using (var suite = new SuiteEvaluation(project))
         {
             suite.RequireIdle(checkpoint.RelativePath);
             suite.ValidateDisposalHistory();
             if (suite.GetRating(checkpoint.RelativePath) != Rating.Delete || suite.VerifyCheckpoint(checkpoint) != expected)
-                throw new IOException("画像の退避中に評価またはCheckpointが変わりました。");
+                throw new IOException(UiText.Get("TheRatingOrCheckpointChangedWhileArchivingImages"));
             if (!suite.IsOutsideCheckpointRoots(directory))
-                throw new IOException("Checkpointの参照範囲外に廃棄用の作業場所を確保してください。");
+                throw new IOException(UiText.Get("ChooseAWorkingFolderOutsideTheCheckpointSearch"));
 
             ArchiveDirectory.RequireManagedDirectory(Path.GetDirectoryName(directory)!);
             Directory.CreateDirectory(directory);
@@ -67,7 +67,7 @@ internal static class CheckpointDisposal
             try
             {
                 if (!file.TryRename(record.StagedPath))
-                    throw new IOException("同じドライブにCheckpointを一時移動できません。");
+                    throw new IOException(UiText.Get("CouldNotStageTheCheckpointOnTheSame"));
             }
             catch
             {
@@ -91,14 +91,14 @@ internal static class CheckpointDisposal
             {
                 using var file = VerifiedFile.Open(record.StagedPath, directory, expected, forMove: true);
                 if (!file.TryRename(record.OriginalPath))
-                    throw new IOException("Checkpointを元の場所に戻せません。");
+                    throw new IOException(UiText.Get("CouldNotRestoreTheCheckpointToItsOriginal"));
                 using var suite = new SuiteEvaluation(project);
                 suite.RemoveRecord(record);
                 RemoveEmptyStage(directory);
             }
             catch (Exception recovery)
             {
-                throw new IOException($"ごみ箱への移動結果を確定できません。作業場所: {record.StagedPath}{Environment.NewLine}{recovery.Message}", error);
+                throw new IOException(UiText.Format("CouldNotConfirmTheRecycleBinOperationWorking", record.StagedPath, Environment.NewLine, recovery.Message), error);
             }
             throw;
         }
@@ -116,7 +116,7 @@ internal static class CheckpointDisposal
             var current = CatalogService.ReadImages(project, catalog, held, CancellationToken.None);
             if (current.Warnings.Length != 0 || current.Images.Any(image => !image.FromArchive && image.Problem is not null &&
                 image.PossibleOwners.Contains(checkpoint.RelativePath)))
-                throw new IOException("有効な参照ルートまたは対象画像の退避を確認できません。確認事項と所属未確定の画像を確認してください。");
+                throw new IOException(UiText.Get("CouldNotVerifyAnActiveReferenceRootOr"));
             return current;
         }
     }
@@ -135,11 +135,11 @@ internal static class CheckpointDisposal
                 try
                 {
                     RestoreInterrupted(project, record);
-                    notices.Add($"途中の廃棄を取り消しました。{record.OriginalPath}");
+                    notices.Add(UiText.Format("RevertedTheInterruptedCheckpointRetirement", record.OriginalPath));
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException)
                 {
-                    notices.Add($"廃棄結果を確認してください。{record.StagedPath}{Environment.NewLine}{error.Message}");
+                    notices.Add(UiText.Format("ReviewTheCheckpointRetirementResult", record.StagedPath, Environment.NewLine, error.Message));
                 }
                 continue;
             }
@@ -153,12 +153,12 @@ internal static class CheckpointDisposal
     private static void RestoreInterrupted(Project project, DisposalRecord record)
     {
         if (!record.Machine.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase))
-            throw new IOException("廃棄を実行したPCで復旧してください。");
+            throw new IOException(UiText.Get("RecoverOnThePCThatRetiredThisCheckpoint"));
         try
         {
             using var process = Process.GetProcessById(record.ProcessId);
             if (process.StartTime.ToUniversalTime().Ticks == record.ProcessStarted)
-                throw new IOException("廃棄を実行したプロセスが稼働中です。");
+                throw new IOException(UiText.Get("TheProcessThatRetiredThisCheckpointIsStill"));
         }
         catch (ArgumentException) { }
 
@@ -166,10 +166,10 @@ internal static class CheckpointDisposal
         var folder = project.ModelFolders.FirstOrDefault(folder => WorkspacePaths.Within(original, folder.Path) &&
             Path.GetFullPath(Path.Combine(folder.Path, record.Key)).Equals(original, StringComparison.OrdinalIgnoreCase));
         if (folder is null)
-            throw new IOException("廃棄時のCheckpoint参照先と現在の設定が異なります。");
+            throw new IOException(UiText.Get("TheCheckpointSearchPathsHaveChangedSinceRetirement"));
         string stageRoot = StageDirectory(folder.Path, record.Id);
         if (!Path.Combine(stageRoot, Path.GetFileName(original)).Equals(record.StagedPath, StringComparison.OrdinalIgnoreCase))
-            throw new IOException("廃棄時のCheckpoint参照先と現在の設定が異なります。");
+            throw new IOException(UiText.Get("TheCheckpointSearchPathsHaveChangedSinceRetirement"));
 
         using var suite = new SuiteEvaluation(project);
         suite.VerifyRecord(record);
@@ -177,7 +177,7 @@ internal static class CheckpointDisposal
         {
             using var file = VerifiedFile.Open(record.StagedPath, stageRoot, record.Stamp, forMove: true);
             if (!file.TryRename(original))
-                throw new IOException("Checkpointを元の場所に戻せません。");
+                throw new IOException(UiText.Get("CouldNotRestoreTheCheckpointToItsOriginal"));
         }
         else
         {
@@ -189,7 +189,7 @@ internal static class CheckpointDisposal
 
     private static string StageDirectory(string root, Guid operation)
     {
-        string parent = Path.GetDirectoryName(root) ?? throw new IOException("同じドライブに作業場所を確保できません。");
+        string parent = Path.GetDirectoryName(root) ?? throw new IOException(UiText.Get("CouldNotCreateAWorkingFolderOnThe"));
         return Path.Combine(parent, ".HandpickerStudio-Recycle", operation.ToString("N"));
     }
 
