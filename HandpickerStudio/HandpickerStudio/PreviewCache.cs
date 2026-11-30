@@ -37,7 +37,12 @@ public sealed partial class PreviewCache
 
         var bitmap = ImagePreview.Decode(original, limit);
         if (!stopped && !token.IsCancellationRequested)
-            TryStore(original, version, key, bitmap, token);
+            TryStore(original, version, key, ".png", output =>
+            {
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                encoder.Save(output);
+            }, token);
         return bitmap;
     }
 
@@ -62,11 +67,11 @@ public sealed partial class PreviewCache
             removed.Add(original);
         }
 
-        internal void AfterMoving(string path, string destination, string destinationRoot, Func<FileStamp> move)
+        internal void AfterMoving(string path, FileStamp sourceStamp, string destination, string destinationRoot, Func<FileStamp> move)
         {
             var original = Capture(path);
             var stamp = move();
-            removed.Add(original with { Destination = new(destination, destinationRoot, stamp) });
+            removed.Add(original with { Destination = new(destination, destinationRoot, stamp, sourceStamp) });
         }
 
         internal void MoveArchiveFolder(string source, string destination)
@@ -105,10 +110,7 @@ public sealed partial class PreviewCache
         Enter(mutex);
         try
         {
-            if (OwnerDirectory(root, owner, create: false) is not { } owned)
-                return;
-            string directory = Path.Combine(owned, project.ToString("N"));
-            if (!IsRegular(directory, directory: true))
+            if (ProjectDirectory(create: false) is not { } directory)
                 return;
 
             var obsoleteKeys = new Dictionary<string, ObsoletePreview>(StringComparer.Ordinal);
@@ -125,7 +127,8 @@ public sealed partial class PreviewCache
                         listKey = VersionKey(source.Path, version, ListDecodeLimit);
                         tileKey = VersionKey(source.Path, version, TileDecodeLimit);
                     }
-                    var preview = new ObsoletePreview(source.Destination, listKey, tileKey);
+                    string? commentKey = source.Version is { } commentVersion ? CommentKey(source.Path, commentVersion) : null;
+                    var preview = new ObsoletePreview(source.Destination, listKey, tileKey, commentKey);
                     obsoleteKeys[PathKey(source.Path)] = preview;
                     if (listKey is not null)
                         obsoleteKeys[listKey] = preview;
@@ -143,13 +146,20 @@ public sealed partial class PreviewCache
                 string name = Path.GetFileName(file);
                 if (!GeneratedName().IsMatch(name) || !obsoleteKeys.TryGetValue(name[..64], out var preview))
                     continue;
-                if (preview.Destination is { } destination && ReadDecodeLimit(name, preview) is { } limit)
+                bool isCurrentComment = preview.CommentKey is { } key && name == key + CommentExtension;
+                int? limit = ReadDecodeLimit(name, preview);
+                if (preview.Destination is { } destination && (isCurrentComment || limit is not null))
                 {
                     try
                     {
                         mayTransfer ??= !stopped && settings.CanWritePreviewCache(owner);
-                        if (mayTransfer.Value && TransferPreview(file, directory, destination, limit))
-                            continue;
+                        if (mayTransfer.Value)
+                        {
+                            if (isCurrentComment)
+                                TransferComment(file, directory, destination);
+                            else if (limit is { } decodeLimit && TransferPreview(file, directory, destination, decodeLimit))
+                                continue;
+                        }
                     }
                     catch (Exception error) when (IsCacheError(error)) { problems.Add($"{file} {error.Message}"); }
                 }
@@ -198,17 +208,15 @@ public sealed partial class PreviewCache
     {
         try
         {
-            if (OwnerDirectory(root, owner, create: false) is not { } directory)
+            if (ProjectDirectory(create: false) is not { } directory)
                 return null;
-            string projectDirectory = Path.Combine(directory, project.ToString("N"));
-            string file = Path.Combine(projectDirectory, key + ".png");
-            return IsRegular(projectDirectory, directory: true) && IsRegular(file, directory: false)
-                ? ImagePreview.Decode(file, 0) : null;
+            string file = Path.Combine(directory, key + ".png");
+            return IsRegular(file, directory: false) ? ImagePreview.Decode(file, 0) : null;
         }
         catch (Exception error) when (IsCacheError(error)) { return null; }
     }
 
-    private void TryStore(string original, ImageVersion version, string key, BitmapSource bitmap, CancellationToken token)
+    private void TryStore(string original, ImageVersion version, string key, string extension, Action<Stream> write, CancellationToken token)
     {
         try
         {
@@ -220,36 +228,45 @@ public sealed partial class PreviewCache
                     ImageVersion.Read(original) != version)
                     return;
 
-                string owned = OwnerDirectory(root, owner, create: true)!;
-                string directory = Path.Combine(owned, project.ToString("N"));
-                if (!IsRegular(directory, directory: true))
-                    Directory.CreateDirectory(directory);
-
-                string file = Path.Combine(directory, key + ".png");
-                _ = IsRegular(file, directory: false);
-                string temporary = Path.Combine(directory, $"{key}-{Guid.NewGuid():N}.tmp");
-                bool created = false;
-                try
-                {
-                    using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                    {
-                        created = true;
-                        var encoder = new PngBitmapEncoder();
-                        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                        encoder.Save(output);
-                    }
-                    if (!stopped && !token.IsCancellationRequested)
-                        File.Move(temporary, file, overwrite: true);
-                }
-                finally
-                {
-                    if (created)
-                        File.Delete(temporary);
-                }
+                if (ProjectDirectory(create: true) is { } directory)
+                    WriteCacheFile(directory, key, extension, write, () => !stopped && !token.IsCancellationRequested);
             }
             finally { mutex.ReleaseMutex(); }
         }
-        catch (Exception error) when (IsCacheError(error)) { /* The original preview is still usable. */ }
+        catch (Exception error) when (IsCacheError(error)) { /* The original image is still usable. */ }
+    }
+
+    private string? ProjectDirectory(bool create)
+    {
+        if (OwnerDirectory(root, owner, create) is not { } owned)
+            return null;
+        string directory = Path.Combine(owned, project.ToString("N"));
+        if (IsRegular(directory, directory: true))
+            return directory;
+        return create ? Directory.CreateDirectory(directory).FullName : null;
+    }
+
+    private static void WriteCacheFile(string directory, string key, string extension, Action<Stream> write, Func<bool> shouldCommit)
+    {
+        string file = Path.Combine(directory, key + extension);
+        _ = IsRegular(file, directory: false);
+        string temporary = Path.Combine(directory, $"{key}-{Guid.NewGuid():N}.tmp");
+        bool created = false;
+        try
+        {
+            using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                created = true;
+                write(output);
+            }
+            if (shouldCommit())
+                File.Move(temporary, file, overwrite: true);
+        }
+        finally
+        {
+            if (created)
+                File.Delete(temporary);
+        }
     }
 
     internal static void Clear(string root, Guid owner, SettingsStore settings)
@@ -362,19 +379,17 @@ public sealed partial class PreviewCache
     internal static bool IsCacheError(Exception error) => error is IOException or UnauthorizedAccessException or
         JsonException or NotSupportedException or ArgumentException or InvalidOperationException or FileFormatException or COMException;
 
-    [GeneratedRegex(@"\A(?:[0-9A-F]{64}-)?[0-9A-F]{64}(?:\.png|-[0-9a-f]{32}\.tmp)\z", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\A(?:(?:[0-9A-F]{64}-)?[0-9A-F]{64}(?:\.png|-[0-9a-f]{32}\.tmp)|[0-9A-F]{64}-[0-9A-F]{64}\.comment\.txt)\z", RegexOptions.CultureInvariant)]
     private static partial Regex GeneratedName();
 
     private readonly record struct RemovedSource(string Path, ImageVersion? Version, MovedImage? Destination = null);
-    private readonly record struct MovedImage(string Path, string Root, FileStamp Stamp);
-    private readonly record struct ObsoletePreview(MovedImage? Destination, string? ListKey, string? TileKey);
+    private readonly record struct MovedImage(string Path, string Root, FileStamp Stamp, FileStamp SourceStamp);
+    private readonly record struct ObsoletePreview(MovedImage? Destination, string? ListKey, string? TileKey, string? CommentKey);
+}
 
-    private readonly record struct ImageVersion(long Length, long Created, long Modified)
-    {
-        public static ImageVersion Read(string path)
-        {
-            var file = new FileInfo(path);
-            return new(file.Length, file.CreationTimeUtc.Ticks, file.LastWriteTimeUtc.Ticks);
-        }
-    }
+internal readonly record struct ImageVersion(long Length, long Created, long Modified)
+{
+    public static ImageVersion Read(string path) => Read(new FileInfo(path));
+    public static ImageVersion Read(FileInfo file) => new(file.Length, file.CreationTimeUtc.Ticks, file.LastWriteTimeUtc.Ticks);
+    public bool Matches(FileStamp stamp) => Length == stamp.Length && Modified == DateTime.FromFileTimeUtc(stamp.LastWrite).Ticks;
 }

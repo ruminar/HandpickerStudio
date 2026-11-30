@@ -27,7 +27,7 @@ internal sealed record RootStatus(ImageRoot Root, string Status)
 }
 
 internal sealed record ImageEntry(string FullPath, string RelativePath, string Location, string? CheckpointPath, string? Problem,
-    ImageRoot Root, bool FromArchive, string[] PossibleOwners, HeldLabel[]? LegacyHolds = null)
+    ImageRoot Root, bool FromArchive, string[] PossibleOwners, HeldLabel[]? LegacyHolds = null, ImageVersion? ContentVersion = null)
 {
     public string Name => Path.GetFileName(FullPath);
 }
@@ -307,8 +307,9 @@ internal static partial class CatalogService
             var held = holds.Where(item => WorkspacePaths.Overlap(holdPaths[item.OutputPath], outputPath))
                 .ToLookup(item => item.Label, StringComparer.OrdinalIgnoreCase);
             var unconfirmed = catalog.UnconfirmedOutputs.Where(path => WorkspacePaths.Overlap(path, outputPath)).ToArray();
-            foreach (string path in EnumerateFiles(root.OutputPath, error => warnings.Add(UiText.Format("OutputFor", root.Name, error)), token))
+            foreach (var file in EnumerateFileInfo(root.OutputPath, error => warnings.Add(UiText.Format("OutputFor", root.Name, error)), token))
             {
+                string path = file.FullName;
                 if (!IsImage(path))
                     continue;
 
@@ -340,7 +341,7 @@ internal static partial class CatalogService
                     reason += " · " + string.Join("、", matches.Select(item => $"{item.Project.Name}/{item.RelativePath}"));
                 var legacyHolds = onlyLegacy && isComplete && matches is [var current] && current.Project.Id == active.Id ? imageHolds : null;
                 images.Add(new(path, relativePath, $"{root.Name} / Output", owner, reason, root, false,
-                    matches.Where(item => item.Project.Id == active.Id).Select(item => item.RelativePath).ToArray(), legacyHolds));
+                    matches.Where(item => item.Project.Id == active.Id).Select(item => item.RelativePath).ToArray(), legacyHolds, CommentVersion(file)));
             }
             roots.Add(new(root, previousWarnings == warnings.Count ? UiText.Get("Connected") : UiText.Get("SomeItemsCouldNotBeRead")));
         }
@@ -388,8 +389,9 @@ internal static partial class CatalogService
             return;
 
         var owners = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        foreach (string path in EnumerateFiles(archive, error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), token))
+        foreach (var file in EnumerateFileInfo(archive, error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), token))
         {
+            string path = file.FullName;
             if (!IsImage(path))
                 continue;
 
@@ -409,8 +411,17 @@ internal static partial class CatalogService
             }
 
             images.Add(new(path, relativePath, $"{root.Name} / archive", owner,
-                owner is null ? UiText.Get("CouldNotDetermineWhichCheckpointOwnsTheArchived") : null, root, true, owner is null ? [] : [owner]));
+                owner is null ? UiText.Get("CouldNotDetermineWhichCheckpointOwnsTheArchived") : null, root, true, owner is null ? [] : [owner],
+                ContentVersion: CommentVersion(file)));
         }
+    }
+
+    private static ImageVersion? CommentVersion(FileInfo file)
+    {
+        if (!JpegComments.IsJpeg(file.Name))
+            return null;
+        try { return ImageVersion.Read(file); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
     }
 
     internal static ILookup<string, Checkpoint> IndexLabels(IEnumerable<Checkpoint> checkpoints) =>
@@ -503,7 +514,10 @@ internal static partial class CatalogService
     internal static IEnumerable<string> EnumerateCheckpoints(string path, Action<string> warn, CancellationToken token) =>
         EnumerateFiles(path, warn, token).Where(file => Path.GetExtension(file).Equals(".safetensors", StringComparison.OrdinalIgnoreCase));
 
-    internal static IEnumerable<string> EnumerateFiles(string path, Action<string> warn, CancellationToken token)
+    internal static IEnumerable<string> EnumerateFiles(string path, Action<string> warn, CancellationToken token) =>
+        EnumerateFileInfo(path, warn, token).Select(file => file.FullName);
+
+    private static IEnumerable<FileInfo> EnumerateFileInfo(string path, Action<string> warn, CancellationToken token)
     {
         var folders = new Stack<string>();
         folders.Push(path);
@@ -527,8 +541,8 @@ internal static partial class CatalogService
                 token.ThrowIfCancellationRequested();
                 if (entry is DirectoryInfo)
                     folders.Push(entry.FullName);
-                else
-                    yield return entry.FullName;
+                else if (entry is FileInfo file)
+                    yield return file;
             }
         }
     }

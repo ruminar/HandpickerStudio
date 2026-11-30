@@ -109,7 +109,8 @@ internal sealed partial class MainViewModel
         NotifyCommentSearchState();
         try
         {
-            var result = await Task.Run(() => SearchComments(project, candidates, terms, search.Token), search.Token);
+            var cache = GalleryCache;
+            var result = await Task.Run(() => SearchComments(project, candidates, terms, cache, search.Token), search.Token);
             if (ReferenceEquals(commentSearch, search) && !search.IsCancellationRequested)
             {
                 SetGalleryImages(result.Images, preserveSelection);
@@ -130,7 +131,7 @@ internal sealed partial class MainViewModel
     }
 
     private static (ImageEntry[] Images, int Unreadable) SearchComments(Project project, ImageEntry[] candidates,
-        string[] terms, CancellationToken token)
+        string[] terms, PreviewCache? cache, CancellationToken token)
     {
         var matches = new List<ImageEntry>();
         int unreadable = 0;
@@ -139,7 +140,7 @@ internal sealed partial class MainViewModel
             token.ThrowIfCancellationRequested();
             try
             {
-                if (JpegComments.Matches(JpegComments.ReadImage(project, image, token), terms))
+                if (JpegComments.Matches(JpegComments.ReadImage(project, image, token, cache), terms))
                     matches.Add(image);
             }
             catch (Exception error) when (JpegComments.IsReadError(error)) { unreadable++; }

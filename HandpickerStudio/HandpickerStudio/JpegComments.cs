@@ -14,13 +14,24 @@ internal static class JpegComments
     public static bool Matches(string? comment, string[] terms) => comment is not null &&
         terms.All(term => comment.Contains(term, StringComparison.OrdinalIgnoreCase));
 
-    public static string? ReadImage(Project project, ImageEntry image, CancellationToken token)
+    public static string? ReadImage(Project project, ImageEntry image, CancellationToken token, PreviewCache? cache = null)
     {
         if (!IsJpeg(image.FullPath))
             return null;
         token.ThrowIfCancellationRequested();
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        ImageVersion? cacheVersion = cache is not null && image.ContentVersion is { } version &&
+            version.Modified < DateTime.Today.ToUniversalTime().Ticks &&
+            (image.FromArchive || ArchiveHistory.LastBucket(image.RelativePath) is not { } day || day < today)
+            ? version : null;
+        if (cacheVersion is { } scanned && cache!.TryReadComment(image.FullPath, scanned, stamp: null, out var cachedComment))
+            return cachedComment;
+
         using var file = VerifiedFile.Open(image.FullPath, ImageOperations.GetImageRoot(project, image));
-        return Read(file, token);
+        string? comment = Read(file, token);
+        if (cacheVersion is { } current && current.Matches(file.Stamp))
+            cache!.StoreComment(image.FullPath, current, file.Stamp, comment, token);
+        return comment;
     }
 
     public static string? Read(VerifiedFile file, CancellationToken token)

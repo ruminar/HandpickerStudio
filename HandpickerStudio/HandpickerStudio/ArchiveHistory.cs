@@ -104,7 +104,7 @@ internal static partial class ArchiveHistory
         PruneEmptyDirectories(sources, catalog.OutputFolders.Values, result);
     }
 
-    private static DateOnly? LastBucket(string relativePath)
+    internal static DateOnly? LastBucket(string relativePath)
     {
         DateOnly? latest = null;
         foreach (string part in Path.GetDirectoryName(relativePath)!.Split('/', '\\'))
@@ -209,7 +209,7 @@ internal static partial class ArchiveHistory
             return;
         }
 
-        cleanup.AfterMoving(source, destination, destinationRoot, () =>
+        cleanup.AfterMoving(source, file.Stamp, destination, destinationRoot, () =>
         {
             FileStamp stamp = file.Stamp;
             ImageOperations.MoveFile(file, source, destination, confirmCopy, copied =>

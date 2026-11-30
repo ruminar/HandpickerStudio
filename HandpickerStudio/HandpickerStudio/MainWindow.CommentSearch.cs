@@ -162,7 +162,8 @@ public partial class MainWindow
         commentPreview = read;
         try
         {
-            string? text = await Task.Run(() => JpegComments.ReadImage(project, image, read.Token), read.Token);
+            var cache = viewModel.GalleryCache;
+            string? text = await Task.Run(() => JpegComments.ReadImage(project, image, read.Token, cache), read.Token);
             if (ReferenceEquals(commentPreview, read) && !read.IsCancellationRequested)
                 SelectedCommentText.Text = text ?? UiText.Get("NoJpegComment");
         }
@@ -235,6 +236,7 @@ public partial class MainWindow
         var projects = viewModel.Projects;
         var holds = viewModel.HeldLabels;
         var terms = viewModel.CommentTerms;
+        var cache = viewModel.GalleryCache;
         using var preparation = CancellationTokenSource.CreateLinkedTokenSource(windowLifetime.Token);
         commentArchivePreparation = preparation;
         CommentArchiveProgress.Visibility = Visibility.Visible;
@@ -244,7 +246,7 @@ public partial class MainWindow
         try
         {
             plan = await Task.Run(() => ArchiveHistory.PlanByComment(projects, project, holds,
-                projectWide ? null : displayed, terms, preparation.Token), preparation.Token);
+                projectWide ? null : displayed, terms, preparation.Token, cache), preparation.Token);
             preparation.Token.ThrowIfCancellationRequested();
         }
         catch (OperationCanceledException) when (preparation.IsCancellationRequested) { return; }

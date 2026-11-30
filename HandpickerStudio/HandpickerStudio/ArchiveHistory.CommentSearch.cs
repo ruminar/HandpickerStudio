@@ -12,7 +12,7 @@ internal sealed record CommentArchivePlan(Guid ProjectId, ArchiveCandidate[] Can
 internal static partial class ArchiveHistory
 {
     internal static CommentArchivePlan PlanByComment(Project[] projects, Project project, HeldLabel[] holds,
-        string? checkpointPath, string[] terms, CancellationToken token)
+        string? checkpointPath, string[] terms, CancellationToken token, PreviewCache? cache = null)
     {
         if (terms.Length == 0)
             return new(project.Id, [], []);
@@ -34,7 +34,12 @@ internal static partial class ArchiveHistory
                 string output = ImageOperations.GetImageRoot(project, image);
                 using var file = VerifiedFile.Open(image.FullPath, output);
                 var stamp = file.Stamp;
-                if (HasArchiveWriteTime(stamp, today) && JpegComments.Matches(JpegComments.Read(file, token), terms))
+                if (!HasArchiveWriteTime(stamp, today))
+                    continue;
+                if (cache is null || image.ContentVersion is not { } version || !version.Matches(stamp) ||
+                    !cache.TryReadComment(image.FullPath, version, stamp, out string? comment))
+                    comment = JpegComments.Read(file, token);
+                if (JpegComments.Matches(comment, terms))
                     candidates.Add(new(image, stamp, checkpoint.FullPath, catalog.OutputFolders[output]));
             }
             catch (Exception error) when (JpegComments.IsReadError(error)) { unreadable++; }
