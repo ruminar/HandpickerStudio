@@ -1,32 +1,23 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 
 namespace HandpickerStudio;
 
 public partial class MainWindow
 {
     private const int MaximumCommentConditions = 5;
-    private readonly ObservableCollection<CommentCondition> draftCommentConditions = [];
+    private readonly ObservableCollection<CommentSearchCondition> commentConditions = [];
     private GridLength commentPaneWidth = new(1, GridUnitType.Star);
     private CancellationTokenSource? commentPreview;
     private CancellationTokenSource? commentArchivePreparation;
     private HashSet<string> filterSelection = new(StringComparer.OrdinalIgnoreCase);
 
-    private sealed class CommentCondition(Action changed)
-    {
-        private string text = "";
-        public string Text
-        {
-            get => text;
-            set { text = value; changed(); }
-        }
-    }
-
     private void InitializeCommentSearch()
     {
-        CommentConditions.ItemsSource = draftCommentConditions;
-        draftCommentConditions.Add(new(DraftCommentConditionsChanged));
+        CommentConditions.ItemsSource = commentConditions;
+        commentConditions.Add(new(CommentConditionEdited));
         viewModel.BeforeFilteredGalleryChange += () => filterSelection = Gallery.SelectedItems.OfType<ImageEntry>()
             .Select(image => image.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
         viewModel.AfterFilteredGalleryChange += () =>
@@ -39,11 +30,12 @@ public partial class MainWindow
 
     private void ToggleCommentPane(object sender, RoutedEventArgs e) => SetCommentPaneVisible(CommentPaneToggle.IsChecked == true);
 
-    private void OpenCommentFilter(object sender, RoutedEventArgs e)
+    private void ToggleCommentFilter(object sender, RoutedEventArgs e) => SetCommentFilterPaused(viewModel.HasCommentFilter);
+
+    private void SetCommentFilterPaused(bool paused)
     {
-        if (CommentPaneToggle.IsChecked != true)
-            SetCommentPaneVisible(true);
-        CommentConditions.BringIntoView();
+        commentArchivePreparation?.Cancel();
+        viewModel.SetCommentFilterPaused(paused);
     }
 
     private void ArrangeGalleryHeader(object sender, SizeChangedEventArgs e)
@@ -68,43 +60,99 @@ public partial class MainWindow
 
     private void AddCommentCondition(object sender, RoutedEventArgs e)
     {
-        if (draftCommentConditions.Count < MaximumCommentConditions)
+        if (commentConditions.Count < MaximumCommentConditions)
         {
-            draftCommentConditions.Add(new(DraftCommentConditionsChanged));
-            DraftCommentConditionsChanged();
+            commentConditions.Add(new(CommentConditionEdited));
+            AddCommentConditionButton.IsEnabled = commentConditions.Count < MaximumCommentConditions;
         }
+    }
+
+    private void ArrangeCommentCondition(object sender, SizeChangedEventArgs e)
+    {
+        if (e.WidthChanged && sender is DockPanel row)
+            DockPanel.SetDock(row.Children[0], e.NewSize.Width < 265 ? Dock.Bottom : Dock.Right);
     }
 
     private void RemoveCommentCondition(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: CommentCondition item } && draftCommentConditions.Remove(item))
-            DraftCommentConditionsChanged();
+        if (sender is not FrameworkElement { DataContext: CommentSearchCondition condition })
+            return;
+        if (commentConditions.Count == 1)
+            condition.Clear();
+        else
+            commentConditions.Remove(condition);
+        AddCommentConditionButton.IsEnabled = true;
+        ApplyCommentConditions();
     }
 
-    private void DraftCommentConditionsChanged()
+    private void CommentConditionEdited()
     {
         commentArchivePreparation?.Cancel();
-        AddCommentConditionButton.IsEnabled = draftCommentConditions.Count < MaximumCommentConditions;
         RefreshCommentArchiveButtons();
     }
 
-    private string[] DraftCommentTerms() => JpegComments.Terms(draftCommentConditions.Select(item => item.Text));
-
-    private void SearchImageComments(object sender, RoutedEventArgs e)
+    private void ToggleCommentCondition(object sender, RoutedEventArgs e)
     {
-        commentArchivePreparation?.Cancel();
-        viewModel.ApplyCommentFilter(DraftCommentTerms());
+        if (sender is FrameworkElement { DataContext: CommentSearchCondition condition })
+        {
+            condition.Toggle();
+            ApplyCommentConditions();
+        }
+    }
+
+    private void CommitCommentCondition(object sender, KeyEventArgs e)
+    {
+        // IME conversion uses Key.ImeProcessed even when its underlying key is Enter.
+        if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None ||
+            sender is not TextBox { DataContext: CommentSearchCondition condition } box)
+            return;
+
+        e.Handled = true;
+        if (e.IsRepeat)
+            return;
+
+        box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        condition.Commit();
+        ApplyCommentConditions();
+    }
+
+    private void PasteCommentCondition(object sender, DataObjectPastingEventArgs e)
+    {
+        if (e.DataObject.GetData(DataFormats.UnicodeText) is not string text)
+            return;
+
+        string singleLine = text.ReplaceLineEndings(" ");
+        if (singleLine == text)
+            return;
+
+        e.DataObject = new DataObject(DataFormats.UnicodeText, singleLine);
+        e.FormatToApply = DataFormats.UnicodeText;
+    }
+
+    private void ClearCommentCondition(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: CommentSearchCondition condition })
+        {
+            condition.Clear();
+            ApplyCommentConditions();
+        }
     }
 
     private void ClearCommentSearch(object sender, RoutedEventArgs e)
     {
-        draftCommentConditions.Clear();
-        draftCommentConditions.Add(new(DraftCommentConditionsChanged));
-        DraftCommentConditionsChanged();
-        viewModel.ApplyCommentFilter([]);
+        foreach (var condition in commentConditions)
+            condition.Clear();
+        ApplyCommentConditions();
     }
 
-    private void CancelCommentSearch(object sender, RoutedEventArgs e) => viewModel.ApplyCommentFilter([]);
+    private void ApplyCommentConditions()
+    {
+        commentArchivePreparation?.Cancel();
+        viewModel.ApplyCommentFilter(commentConditions.Select(condition => condition.AppliedTerm).OfType<string>().ToArray());
+        RefreshCommentArchiveButtons();
+    }
+
+    private void CancelCommentSearch(object sender, RoutedEventArgs e) => SetCommentFilterPaused(true);
 
     private void GalleryCommentSelectionChanged(object sender, SelectionChangedEventArgs e) => _ = ShowSelectedCommentAsync();
 
@@ -168,7 +216,7 @@ public partial class MainWindow
     private bool CanPrepareCommentArchive(Project project) => IsLoaded && CommentPaneToggle.IsChecked == true &&
         !operationRunning && commentArchivePreparation is null && !viewModel.IsLoading && !viewModel.IsSearchingComments &&
         viewModel.CanSave && viewModel.ShowOutput && viewModel.HasCommentFilter && !viewModel.GetArchivePreference(project.Id).Automatic &&
-        viewModel.CommentTerms.SequenceEqual(DraftCommentTerms(), StringComparer.Ordinal);
+        !commentConditions.Any(condition => condition.HasPendingEdit);
 
     private void RefreshCommentArchiveButtons()
     {

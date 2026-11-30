@@ -11,9 +11,6 @@ internal static class JpegComments
 
     public static bool IsJpeg(string path) => Path.GetExtension(path).ToLowerInvariant() is ".jpg" or ".jpeg";
 
-    public static string[] Terms(IEnumerable<string> input) => input.Select(value => value.Trim())
-        .Where(value => value.Length > 0).ToArray();
-
     public static bool Matches(string? comment, string[] terms) => comment is not null &&
         terms.All(term => comment.Contains(term, StringComparison.OrdinalIgnoreCase));
 

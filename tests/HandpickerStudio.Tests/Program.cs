@@ -16,7 +16,11 @@ try
 }
 catch (InvalidDataException) { Console.WriteLine("PASS incomplete JPEG is rejected"); }
 
-string[] terms = JpegComments.Terms([" tiamillis ", " ", "white DRESS", "end_of_comment"]);
+var conditions = new[] { " tiamillis ", " ", "white DRESS", "end_of_comment" }
+    .Select(text => new CommentSearchCondition(() => { }) { Text = text }).ToArray();
+foreach (var condition in conditions)
+    condition.Commit();
+string[] terms = conditions.Select(condition => condition.AppliedTerm).OfType<string>().ToArray();
 Check(terms.Length == 3 && JpegComments.Matches(Read(longJpeg), terms) &&
     !JpegComments.Matches(Read(Jpeg("Tiamillis, white dress")), terms), "AND matches every nonblank term");
 
@@ -34,6 +38,30 @@ try
     string output = temporary.CreateSubdirectory("Output").FullName;
     string archive = Path.Combine(temporary.FullName, "Archive");
     string history = Path.Combine(temporary.FullName, "History");
+    var searchRow = conditions[0];
+    searchRow.Text = "blue\r\ndress";
+    Check(searchRow.Text == "blue dress" && searchRow.AppliedTerm == "tiamillis" && searchRow.HasPendingEdit,
+        "single-line edits leave the last confirmed term in force until applied");
+    searchRow.Commit();
+    Check(searchRow.AppliedTerm == "blue dress" && !searchRow.HasPendingEdit, "committing replaces the applied term");
+    searchRow.Toggle();
+    Check(!searchRow.IsApplied && searchRow.Text == "blue dress", "turning off a row keeps its text");
+    searchRow.Clear();
+    Check(!searchRow.CanToggle && searchRow.Text.Length == 0, "clearing empties and disables the row");
+
+    var viewModel = new MainViewModel(new SettingsStore(Path.Combine(temporary.FullName, "settings.json")));
+    viewModel.ApplyCommentFilter(terms);
+    viewModel.SetCommentFilterPaused(true);
+    Check(viewModel.HasConfiguredCommentFilter && !viewModel.HasCommentFilter && viewModel.CommentTerms.Length == 0,
+        "pausing retains configured terms and leaves no effective filter for Archive");
+    viewModel.SetCommentFilterPaused(false);
+    Check(viewModel.CommentTerms.SequenceEqual(terms), "resuming restores just the configured terms");
+    viewModel.SetCommentFilterPaused(true);
+    viewModel.ApplyCommentFilter([]);
+    Check(!viewModel.HasConfiguredCommentFilter, "clearing hides the paused filter indicator");
+    viewModel.ApplyCommentFilter(terms);
+    Check(viewModel.HasCommentFilter, "the first condition after clearing starts filtering again");
+
     File.WriteAllText(Path.Combine(models, "Cat.safetensors"), "fixture");
     File.WriteAllText(Path.Combine(models, "Dog.safetensors"), "fixture");
     var root = new ImageRoot(Guid.NewGuid(), "Images", output, archive, true);

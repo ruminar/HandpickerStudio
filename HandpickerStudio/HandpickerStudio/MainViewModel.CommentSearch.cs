@@ -5,7 +5,8 @@ internal enum GalleryImageScope { All, Output, Archive }
 internal sealed partial class MainViewModel
 {
     private ImageEntry[] galleryCandidates = [];
-    private string[] commentTerms = [];
+    private string[] configuredCommentTerms = [];
+    private bool commentFilterPaused;
     private CancellationTokenSource? commentSearch;
     private GalleryImageScope galleryScope;
 
@@ -27,7 +28,9 @@ internal sealed partial class MainViewModel
 
     internal bool ShowOutput => galleryScope != GalleryImageScope.Archive;
     public bool ShowArchiveMarks => galleryScope == GalleryImageScope.All;
-    public bool HasCommentFilter => commentTerms.Length > 0;
+    public bool HasConfiguredCommentFilter => configuredCommentTerms.Length > 0;
+    public bool HasCommentFilter => HasConfiguredCommentFilter && !commentFilterPaused;
+    public string CommentFilterAction => UiText.Get(HasCommentFilter ? "PauseJpegFilter" : "ResumeJpegFilter");
     public bool IsSearchingComments => commentSearch is not null;
     public bool CanInteractWithGallery => !IsSearchingComments;
     public string CommentSearchWarning { get; private set; } = "";
@@ -35,26 +38,51 @@ internal sealed partial class MainViewModel
     {
         get
         {
-            if (IsSearchingComments)
-                return UiText.Get("JpegCommentSearching");
-            if (!HasCommentFilter)
+            if (!HasConfiguredCommentFilter)
                 return null;
 
-            string status = UiText.Get("JpegFilterActive");
-            return CommentSearchWarning.Length == 0 ? status : $"{status} · {CommentSearchWarning}";
+            string status = UiText.Get(HasCommentFilter ? "JpegFilterActive" : "JpegFilterPaused");
+            string tooltip = status + Environment.NewLine + CommentFilterAction;
+            return CommentSearchWarning.Length == 0 ? tooltip : tooltip + Environment.NewLine + CommentSearchWarning;
         }
     }
 
-    internal string[] CommentTerms => commentTerms;
+    internal string[] CommentTerms => commentFilterPaused ? [] : configuredCommentTerms;
 
     public event Action? BeforeFilteredGalleryChange;
     public event Action? AfterFilteredGalleryChange;
 
     internal void ApplyCommentFilter(string[] terms)
     {
-        commentTerms = terms;
+        if (terms.SequenceEqual(configuredCommentTerms, StringComparer.Ordinal))
+            return;
+
+        var previousTerms = CommentTerms;
+        configuredCommentTerms = terms;
+        if (terms.Length == 0)
+            commentFilterPaused = false;
+        CommentFilterChanged(previousTerms);
+    }
+
+    internal void SetCommentFilterPaused(bool paused)
+    {
+        if (!HasConfiguredCommentFilter || commentFilterPaused == paused)
+            return;
+
+        var previousTerms = CommentTerms;
+        commentFilterPaused = paused;
+        CommentFilterChanged(previousTerms);
+    }
+
+    private void CommentFilterChanged(string[] previousTerms)
+    {
+        Changed(nameof(HasConfiguredCommentFilter));
         Changed(nameof(HasCommentFilter));
-        _ = ProjectGalleryAsync(preserveSelection: true);
+        Changed(nameof(CommentFilterAction));
+        if (!ReferenceEquals(previousTerms, CommentTerms))
+            _ = ProjectGalleryAsync(preserveSelection: true);
+        else
+            Changed(nameof(CommentSearchStatus));
     }
 
     private bool ImageLocationVisible(ImageEntry image) => image.FromArchive ? galleryScope != GalleryImageScope.Output : ShowOutput;
@@ -66,7 +94,7 @@ internal sealed partial class MainViewModel
         CommentSearchWarning = "";
         Changed(nameof(CommentSearchWarning));
         var candidates = galleryCandidates.Where(ImageLocationVisible).ToArray();
-        var terms = commentTerms;
+        var terms = CommentTerms;
         if (selectedProject is not { } project || candidates.Length == 0 || terms.Length == 0)
         {
             NotifyCommentSearchState();

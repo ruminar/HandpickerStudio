@@ -208,13 +208,26 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="GalleryHeading" Text="{Binding GalleryTitle}" FontSize="22" FontWeight="SemiBold"
                                            TextTrimming="CharacterEllipsis" ToolTip="{Binding GalleryTitle}" />
-                                <Button x:Name="CommentFilterIndicator" Grid.Column="1" Padding="5" MinWidth="0" Margin="6,0,0,0"
-                                        Click="OpenCommentFilter" ToolTip="{Binding CommentSearchStatus}" AutomationProperties.Name="{loc:Text JpegFilterActive}"
-                                        Visibility="{Binding HasCommentFilter, Converter={StaticResource BooleanVisibility}}">
+                                <ToggleButton x:Name="CommentFilterIndicator" Grid.Column="1" Padding="5" MinWidth="0" Margin="6,0,0,0"
+                                              Click="ToggleCommentFilter" ToolTip="{Binding CommentSearchStatus}"
+                                              AutomationProperties.Name="{Binding CommentFilterAction}"
+                                              IsChecked="{Binding HasCommentFilter, Mode=OneWay}"
+                                              Visibility="{Binding HasConfiguredCommentFilter, Converter={StaticResource BooleanVisibility}}">
                                     <Path Width="14" Height="14" Stretch="Uniform" StrokeThickness="1.5" StrokeLineJoin="Round"
-                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                          Data="M 1,2 H 15 L 10,8 V 14 L 6,12 V 8 Z" />
-                                </Button>
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
+                                          Data="M 1,2 H 15 L 10,8 V 14 L 6,12 V 8 Z">
+                                        <Path.Style>
+                                            <Style TargetType="Path">
+                                                <Setter Property="Opacity" Value="0.55" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasCommentFilter}" Value="True">
+                                                        <Setter Property="Opacity" Value="1" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Path.Style>
+                                    </Path>
+                                </ToggleButton>
                             </Grid>
                             <TextBlock Text="{Binding GalleryContext}" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
@@ -347,21 +360,35 @@
                                 <ItemsControl x:Name="CommentConditions">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <DockPanel Margin="0,0,0,5">
-                                                <Button DockPanel.Dock="Right" Content="−" Margin="5,0,0,0"
-                                                        AutomationProperties.Name="{loc:Text RemoveJpegCondition}" ToolTip="{loc:Text RemoveJpegCondition}"
-                                                        Click="RemoveCommentCondition" />
-                                                <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Padding="5,3"
-                                                         AutomationProperties.Name="{loc:Text JpegSearchCondition}" AcceptsReturn="True"
-                                                         MaxHeight="52" VerticalScrollBarVisibility="Auto" />
-                                            </DockPanel>
+                                            <StackPanel Margin="0,0,0,5">
+                                                <DockPanel SizeChanged="ArrangeCommentCondition">
+                                                    <WrapPanel DockPanel.Dock="Right" Margin="0,2,0,0">
+                                                        <ToggleButton Content="{loc:Text Apply}" MinWidth="0" Padding="6,3" Margin="4,0,0,0"
+                                                                      IsChecked="{Binding IsApplied, Mode=OneWay}" IsEnabled="{Binding CanToggle}"
+                                                                      Click="ToggleCommentCondition" />
+                                                        <Button Content="{loc:Text ClearJpegCondition}" MinWidth="0" Padding="6,3" Margin="4,0,0,0"
+                                                                Click="ClearCommentCondition" />
+                                                        <Button Content="−" MinWidth="0" Padding="6,3" Margin="4,0,0,0"
+                                                                AutomationProperties.Name="{loc:Text RemoveJpegCondition}" ToolTip="{loc:Text RemoveJpegCondition}"
+                                                                Click="RemoveCommentCondition" />
+                                                    </WrapPanel>
+                                                    <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Padding="5,3"
+                                                             AutomationProperties.Name="{loc:Text JpegSearchCondition}" AcceptsReturn="False"
+                                                             PreviewKeyDown="CommitCommentCondition" DataObject.Pasting="PasteCommentCondition" />
+                                                </DockPanel>
+                                                <TextBlock Text="{loc:Text JpegConditionPending}" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource WarningBrush}"
+                                                           Visibility="{Binding HasPendingEdit, Converter={StaticResource BooleanVisibility}}" />
+                                            </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                                 <WrapPanel Margin="0,0,0,8">
-                                    <Button x:Name="AddCommentConditionButton" Content="{loc:Text AddJpegCondition}" Click="AddCommentCondition" Margin="0,0,4,4" />
-                                    <Button Content="{loc:Text SearchJpegComments}" Click="SearchImageComments" Margin="0,0,4,4" />
-                                    <Button Content="{loc:Text ClearJpegSearch}" Click="ClearCommentSearch" Margin="0,0,0,4" />
+                                    <ToggleButton Content="{loc:Text JpegFilterSwitch}" Click="ToggleCommentFilter" Margin="0,0,4,4"
+                                                  IsChecked="{Binding HasCommentFilter, Mode=OneWay}" IsEnabled="{Binding HasConfiguredCommentFilter}" />
+                                    <Button Content="{loc:Text ClearJpegSearch}" Click="ClearCommentSearch" Margin="0,0,4,4" />
+                                    <Button x:Name="AddCommentConditionButton" Content="＋" Click="AddCommentCondition" Margin="0,0,0,4"
+                                            AutomationProperties.Name="{loc:Text AddJpegCondition}" ToolTip="{loc:Text AddJpegCondition}" />
                                 </WrapPanel>
                                 <TextBlock Text="{Binding CommentSearchWarning}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,0,0,8">
                                     <TextBlock.Style>
