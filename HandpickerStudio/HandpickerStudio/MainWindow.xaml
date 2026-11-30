@@ -6,6 +6,32 @@
         Style="{StaticResource StudioWindowStyle}" Title="HandpickerStudio" Width="1130" Height="760" MinWidth="790" MinHeight="510"
         SourceInitialized="RestorePlacement" Loaded="OnLoaded" StateChanged="RememberWindowState" Closing="OnClosing" Closed="OnClosed">
     <Window.Resources>
+        <Style x:Key="PaneWidthSplitterStyle" TargetType="GridSplitter">
+            <Setter Property="Width" Value="8" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="ResizeDirection" Value="Columns" />
+            <Setter Property="ResizeBehavior" Value="PreviousAndNext" />
+            <Setter Property="Cursor" Value="SizeWE" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="GridSplitter">
+                        <Border Background="Transparent">
+                            <Border x:Name="Grip" Width="2" Height="28" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    CornerRadius="1" Background="{DynamicResource BorderBrush}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Grip" Property="Background" Value="{DynamicResource SecondaryTextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Grip" Property="Background" Value="{DynamicResource SecondaryTextBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <DataTemplate x:Key="ImageListTemplate">
             <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="2,4,2,7">
                 <Grid>
@@ -159,7 +185,8 @@
                 </TabItem>
             </TabControl>
 
-            <GridSplitter Grid.Column="1" Width="7" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="Transparent" />
+            <GridSplitter x:Name="CheckpointPaneSplitter" Grid.Column="1" Style="{StaticResource PaneWidthSplitterStyle}"
+                          ToolTip="{loc:Text ResizeCheckpointPane}" AutomationProperties.Name="{loc:Text ResizeCheckpointPane}" />
             <Grid Grid.Column="2">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="2*" MinWidth="142" />
@@ -325,26 +352,8 @@
                     </Grid>
                 </DockPanel>
                 </Border>
-                <GridSplitter x:Name="CommentPaneSplitter" Grid.Column="1" Width="8" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                              ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" Cursor="SizeWE" Visibility="Collapsed"
-                              ToolTip="{loc:Text ResizeJpegCommentPane}" AutomationProperties.Name="{loc:Text ResizeJpegCommentPane}">
-                    <GridSplitter.Template>
-                        <ControlTemplate TargetType="GridSplitter">
-                            <Border Background="Transparent">
-                                <Border x:Name="Grip" Width="2" Height="28" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                        CornerRadius="1" Background="{DynamicResource BorderBrush}" />
-                            </Border>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Grip" Property="Background" Value="{DynamicResource SecondaryTextBrush}" />
-                                </Trigger>
-                                <Trigger Property="IsKeyboardFocused" Value="True">
-                                    <Setter TargetName="Grip" Property="Background" Value="{DynamicResource SecondaryTextBrush}" />
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </GridSplitter.Template>
-                </GridSplitter>
+                <GridSplitter x:Name="CommentPaneSplitter" Grid.Column="1" Style="{StaticResource PaneWidthSplitterStyle}" Visibility="Collapsed"
+                              ToolTip="{loc:Text ResizeJpegCommentPane}" AutomationProperties.Name="{loc:Text ResizeJpegCommentPane}" />
                 <Border x:Name="CommentPane" Grid.Column="2" Padding="12" Visibility="Collapsed"
                         Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
                     <ScrollViewer x:Name="CommentPaneScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -366,8 +375,6 @@
                                                         <ToggleButton Content="{loc:Text Apply}" MinWidth="0" Padding="6,3" Margin="4,0,0,0"
                                                                       IsChecked="{Binding IsApplied, Mode=OneWay}" IsEnabled="{Binding CanToggle}"
                                                                       Click="ToggleCommentCondition" />
-                                                        <Button Content="{loc:Text ClearJpegCondition}" MinWidth="0" Padding="6,3" Margin="4,0,0,0"
-                                                                Click="ClearCommentCondition" />
                                                         <Button Content="−" MinWidth="0" Padding="6,3" Margin="4,0,0,0"
                                                                 AutomationProperties.Name="{loc:Text RemoveJpegCondition}" ToolTip="{loc:Text RemoveJpegCondition}"
                                                                 Click="RemoveCommentCondition" />

@@ -9,6 +9,11 @@
     "en": "Drag to resize the JPEG comments pane",
     "zh-Hans": "拖动以调整 JPEG 注释窗格的宽度"
   },
+  "ResizeCheckpointPane": {
+    "ja": "ドラッグしてCheckpoint一覧の幅を調整",
+    "en": "Drag to resize the Checkpoint pane",
+    "zh-Hans": "拖动以调整 Checkpoint 列表的宽度"
+  },
   "AllGalleryImages": {
     "ja": "すべての画像",
     "en": "All images",
@@ -43,11 +48,6 @@
     "ja": "条件を削除",
     "en": "Remove condition",
     "zh-Hans": "移除条件"
-  },
-  "ClearJpegCondition": {
-    "ja": "クリア",
-    "en": "Clear",
-    "zh-Hans": "清除"
   },
   "ClearJpegSearch": {
     "ja": "すべてクリア",

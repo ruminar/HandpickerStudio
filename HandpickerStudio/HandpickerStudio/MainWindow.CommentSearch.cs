@@ -129,15 +129,6 @@ public partial class MainWindow
         e.FormatToApply = DataFormats.UnicodeText;
     }
 
-    private void ClearCommentCondition(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: CommentSearchCondition condition })
-        {
-            condition.Clear();
-            ApplyCommentConditions();
-        }
-    }
-
     private void ClearCommentSearch(object sender, RoutedEventArgs e)
     {
         foreach (var condition in commentConditions)
