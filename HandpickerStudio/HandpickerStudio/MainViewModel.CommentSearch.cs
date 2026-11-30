@@ -8,26 +8,55 @@ internal sealed partial class MainViewModel
     private bool showOutput = true;
     private bool showArchive = true;
 
-    public bool ShowOutput => showOutput;
-    public bool ShowArchive => showArchive;
+    public bool ShowOutput
+    {
+        get => showOutput;
+        set => SetImageLocations(value, showArchive);
+    }
+
+    public bool ShowArchive
+    {
+        get => showArchive;
+        set => SetImageLocations(showOutput, value);
+    }
+
     public bool ShowArchiveMarks => showOutput && showArchive;
     public bool HasCommentFilter => commentTerms.Length > 0;
     public bool IsSearchingComments => commentSearch is not null;
     public bool CanInteractWithGallery => !IsSearchingComments;
     public string CommentSearchWarning { get; private set; } = "";
+    public string? CommentSearchStatus
+    {
+        get
+        {
+            if (IsSearchingComments)
+                return UiText.Get("JpegCommentSearching");
+            if (!HasCommentFilter)
+                return null;
+
+            string status = UiText.Get("JpegFilterActive");
+            return CommentSearchWarning.Length == 0 ? status : $"{status} · {CommentSearchWarning}";
+        }
+    }
+
     internal string[] CommentTerms => commentTerms;
 
     public event Action? BeforeFilteredGalleryChange;
     public event Action? AfterFilteredGalleryChange;
 
-    internal void SetImageLocations(bool output, bool archive)
+    private void SetImageLocations(bool output, bool archive)
     {
-        if ((!output && !archive) || (showOutput == output && showArchive == archive))
+        bool outputChanged = showOutput != output;
+        bool archiveChanged = showArchive != archive;
+        if ((!output && !archive) || (!outputChanged && !archiveChanged))
             return;
+
         showOutput = output;
         showArchive = archive;
-        Changed(nameof(ShowOutput));
-        Changed(nameof(ShowArchive));
+        if (outputChanged)
+            Changed(nameof(ShowOutput));
+        if (archiveChanged)
+            Changed(nameof(ShowArchive));
         Changed(nameof(ShowArchiveMarks));
         SetGalleryImages(Images.Where(ImageLocationVisible).ToArray(), preserveSelection: true);
         _ = ProjectGalleryAsync(preserveSelection: true);
@@ -119,6 +148,7 @@ internal sealed partial class MainViewModel
     {
         Changed(nameof(IsSearchingComments));
         Changed(nameof(CanInteractWithGallery));
+        Changed(nameof(CommentSearchStatus));
         Changed(nameof(EmptyGalleryMessage));
         Changed(nameof(StatusText));
     }

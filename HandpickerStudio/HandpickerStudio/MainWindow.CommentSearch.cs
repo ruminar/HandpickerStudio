@@ -48,18 +48,6 @@ public partial class MainWindow
         _ = ShowSelectedCommentAsync();
     }
 
-    private void ToggleOutputImages(object sender, RoutedEventArgs e)
-    {
-        commentArchivePreparation?.Cancel();
-        viewModel.SetImageLocations(((CheckBox)sender).IsChecked == true, viewModel.ShowArchive);
-    }
-
-    private void ToggleArchiveImages(object sender, RoutedEventArgs e)
-    {
-        commentArchivePreparation?.Cancel();
-        viewModel.SetImageLocations(viewModel.ShowOutput, ((CheckBox)sender).IsChecked == true);
-    }
-
     private void AddCommentCondition(object sender, RoutedEventArgs e)
     {
         if (draftCommentConditions.Count < MaximumCommentConditions)
@@ -144,6 +132,8 @@ public partial class MainWindow
                 _ = ShowSelectedCommentAsync();
                 break;
             case nameof(MainViewModel.IsLoading) when viewModel.IsLoading:
+            case nameof(MainViewModel.ShowOutput):
+            case nameof(MainViewModel.ShowArchive):
                 commentArchivePreparation?.Cancel();
                 break;
             case nameof(MainViewModel.IsLoading):
@@ -151,7 +141,6 @@ public partial class MainWindow
             case nameof(MainViewModel.Images):
             case nameof(MainViewModel.IsSearchingComments):
             case nameof(MainViewModel.HasCommentFilter):
-            case nameof(MainViewModel.ShowOutput):
                 break;
             default:
                 return;
