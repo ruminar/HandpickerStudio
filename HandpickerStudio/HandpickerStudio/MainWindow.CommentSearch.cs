@@ -237,6 +237,14 @@ public partial class MainWindow
         var holds = viewModel.HeldLabels;
         var terms = viewModel.CommentTerms;
         var cache = viewModel.GalleryCache;
+        if (projectWide)
+        {
+            string scope = UiText.Format("CommentArchiveProjectConfirmation", project.Name) + Environment.NewLine +
+                UiText.Get("CommentArchiveIncludesOtherCheckpoints");
+            if (!ShowReport(this, title, scope, UiText.Get("RunArchive")) || !StillApplicable())
+                return;
+        }
+
         using var preparation = CancellationTokenSource.CreateLinkedTokenSource(windowLifetime.Token);
         commentArchivePreparation = preparation;
         CommentArchiveProgress.Visibility = Visibility.Visible;
@@ -272,13 +280,13 @@ public partial class MainWindow
             return;
         }
 
-        string message = UiText.Format("CommentArchiveConfirmation", project.Name, plan.CheckpointCount, plan.Candidates.Length);
-        if (projectWide)
-            message += Environment.NewLine + UiText.Get("CommentArchiveIncludesOtherCheckpoints");
-        else
-            message += Environment.NewLine + displayed;
-        if (!ShowReport(this, title, WithWarnings(message), UiText.Get("RunArchive")) || !StillApplicable())
-            return;
+        if (!projectWide)
+        {
+            string message = UiText.Format("CommentArchiveConfirmation", project.Name, plan.CheckpointCount, plan.Candidates.Length) +
+                Environment.NewLine + displayed;
+            if (!ShowReport(this, title, WithWarnings(message), UiText.Get("RunArchive")) || !StillApplicable())
+                return;
+        }
 
         var cleanup = BeginCacheCleanup();
         await RunOperation(title, CreateArchiveOperation(this, viewModel, project, selection: null, restore: false,

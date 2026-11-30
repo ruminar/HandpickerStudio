@@ -149,6 +149,11 @@
     "en": "This includes checkpoints outside the current view.",
     "zh-Hans": "范围包括当前未显示的 Checkpoint。"
   },
+  "CommentArchiveProjectConfirmation": {
+    "ja": "「{0}」全体で、検索条件に一致する対象画像をArchive化します。",
+    "en": "Archive eligible images matching your search across the entire “{0}” project?",
+    "zh-Hans": "要归档整个“{0}”项目中符合搜索条件且可归档的图像吗？"
+  },
   "CommentArchiveSkippedAndFailed": {
     "ja": "スキップ {0} 枚 / 失敗 {1} 枚",
     "en": "Skipped: {0} / Failed: {1}",

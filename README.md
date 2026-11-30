@@ -44,7 +44,7 @@ Archive化と解除では、作成済みのサムネイル・コメントキャ�
 - プロジェクト設定の **サムネイル** タブにある **サムネイル一括登録** で、保存済みの設定に基づいて未設定分をまとめて登録できます。Archiveを優先し、相対パス順で最初に読み込める画像を使います。登録済みのサムネイルはそのまま残ります。
 - プロジェクト設定の **アーカイブ設定** で **Archive実行** を選ぶと、Output画像をCheckpoint別に移動します。対象は、Output内の相対パスに `YYYYMMDD` 形式の日付フォルダーがあり、その日付と画像の最終更新日がどちらも前日以前で、所属するCheckpointが一意に決まる画像です。たとえば `20261125/image_model_0001.jpg` は、11月26日以降に実行し、最終更新日も前日以前なら対象になります。
 - **Archiveを開く** からエクスプローラーで成果物を取り出せます。**Archiveを戻す** では、Archive化で移動した画像のうちArchiveに残っているものを元のOutputへ戻します。Checkpointを複数選択し、右クリックの **アーカイブ化**・**アーカイブ化解除** から対象を絞ることもできます。起動時の自動実行は既定でオフで、解除を実行するとオフになります。
-- 自動Archiveがオフのプロジェクトでは、JPEGコメントの検索結果から **一致画像をArchive化** を使えます。表示中のCheckpointとプロジェクト全体を選べます。移動する画像とCheckpointの数を確認してから実行します。対象は通常のArchive化の条件を満たすOutput画像です。
+- 自動Archiveがオフのプロジェクトでは、JPEGコメントの検索結果から **一致画像をArchive化** を使えます。表示中のCheckpointを選ぶと、対象を集計して件数を確認できます。プロジェクト全体を選ぶと、現在表示していないCheckpointも含む旨を確認し、**Archive実行** を押してから対象を検索します。対象は通常のArchive化の条件を満たすOutput画像です。
 - Archiveを元に戻すための移動記録はポータブル版の `data/archive-history` に保存します。展開先を移す場合は、同じ `data` にある `settings.json` と合わせて引き継いでください。
 - Archive化や解除で空になった移動元フォルダーは自動で削除します。参照ルートと、他のファイルが残るフォルダーは保持します。
 - 評価の変更、評価の取り込み、Checkpoint廃棄を使う場合は、ComfyUI Managerで **Checkpoint Handpicker Suite**（`checkpoint-handpicker-suite`）の **0.3.4** を導入し、ComfyUIを再起動してください。Studioのプロジェクト設定で検出された評価JSONを選びます。Suite側で変更した評価をStudioに反映するには、メイン画面の **更新** を押します。 [Comfy RegistryのHandpickerSuite](https://registry.comfy.org/nodes/checkpoint-handpicker-suite)
