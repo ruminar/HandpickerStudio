@@ -67,12 +67,12 @@ public partial class MainWindow
     }
 
     internal static Func<string?> CreateArchiveOperation(Window owner, MainViewModel viewModel, Project project,
-        HashSet<string>? selection, bool restore, PreviewCache.RemovalBatch? cleanup, bool quiet = false)
+        HashSet<string>? selection, bool restore, PreviewCache.RemovalBatch? cleanup, bool quiet = false, CommentArchivePlan? plan = null)
     {
         var projects = viewModel.Projects;
         var holds = viewModel.HeldLabels;
         var confirmCopy = ConfirmCopyOnce(owner);
         string history = WorkspacePaths.ArchiveHistoryPath;
-        return () => ArchiveHistory.Run(history, projects, project, holds, selection, restore, confirmCopy, cleanup, quiet);
+        return () => ArchiveHistory.Run(history, projects, project, holds, selection, restore, confirmCopy, cleanup, quiet, plan);
     }
 }

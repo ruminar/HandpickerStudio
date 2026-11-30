@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = viewModel;
+        InitializeCommentSearch();
         viewModel.PropertyChanged += ViewModelChanged;
     }
 
@@ -179,7 +180,7 @@ public partial class MainWindow : Window
 
     private void OpenSelectedImage(object sender, RoutedEventArgs e)
     {
-        if (Gallery.SelectedItem is ImageEntry image)
+        if (viewModel.CanInteractWithGallery && Gallery.SelectedItem is ImageEntry image)
             ShowImage(image);
     }
 

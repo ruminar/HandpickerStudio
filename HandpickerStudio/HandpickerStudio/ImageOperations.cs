@@ -16,13 +16,19 @@ internal static class ImageOperations
 
     public static ImageTarget Capture(Project project, ImageEntry image)
     {
+        string rootPath = GetImageRoot(project, image);
+        using var file = VerifiedFile.Open(image.FullPath, rootPath);
+        return new(image, rootPath, file.Stamp);
+    }
+
+    internal static string GetImageRoot(Project project, ImageEntry image)
+    {
         var root = project.Roots.SingleOrDefault(item => item.Id == image.Root.Id && item.Enabled) ??
             throw new IOException(UiText.Get("TheImageReferenceRootIsDisabled"));
         string rootPath = image.FromArchive ? ArchiveDirectory.GetPath(project.Id, root) : root.OutputPath;
         if (!Path.GetFullPath(Path.Combine(rootPath, image.RelativePath)).Equals(image.FullPath, StringComparison.OrdinalIgnoreCase))
             throw new IOException(UiText.Get("TheImageReferenceLocationChanged"));
-        using var file = VerifiedFile.Open(image.FullPath, rootPath);
-        return new(image, rootPath, file.Stamp);
+        return rootPath;
     }
 
     public static void Recycle(ImageTarget target)

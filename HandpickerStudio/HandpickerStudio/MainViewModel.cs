@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace HandpickerStudio;
 
-internal sealed class MainViewModel : INotifyPropertyChanged
+internal sealed partial class MainViewModel : INotifyPropertyChanged
 {
     private readonly SettingsStore store;
     private WorkspaceSettings settings = WorkspaceSettings.Empty;
@@ -55,12 +55,13 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     public string UnresolvedLabel => UiText.Format("Unassigned", UnresolvedCount);
     public string GalleryTitle => showingUnresolved ? UiText.Get("Unassigned2") : selectedCheckpoint?.Name ?? UiText.Get("Images");
     public string GalleryContext => selectedCheckpoint?.RelativePath ?? "";
-    public string StatusText => IsLoading ? UiText.Get("Scanning") : UiText.Format("Images2", Images.Length);
+    public string StatusText => IsLoading ? UiText.Get("Scanning") : IsSearchingComments ? UiText.Get("JpegCommentSearching") : UiText.Format("Images2", Images.Length);
     public string Warnings => string.Join(Environment.NewLine,
         new[] { settingsNotice, cacheNotice }.Concat(scanWarnings).Where(value => value.Length != 0));
     public bool HasWarnings => Warnings.Length > 0;
     public bool IsGalleryEmpty => Images.Length == 0;
     public string EmptyGalleryMessage => SelectedProject is null ? UiText.Get("AddAProjectToGetStarted") : IsLoading ? UiText.Get("Scanning") :
+        IsSearchingComments ? UiText.Get("JpegCommentSearching") :
         selectedCheckpoint is null && !showingUnresolved ? UiText.Get("SelectACheckpointFromTheListOnThe") : UiText.Get("NoImagesToDisplay");
 
     public Project? SelectedProject
@@ -174,14 +175,14 @@ internal sealed class MainViewModel : INotifyPropertyChanged
 
         selectedCheckpoint = checkpoint;
         showingUnresolved = false;
-        UpdateGallery();
+        _ = UpdateGalleryAsync();
     }
 
     public void ShowUnresolved()
     {
         selectedCheckpoint = null;
         showingUnresolved = true;
-        UpdateGallery();
+        _ = UpdateGalleryAsync();
     }
 
     internal async Task ReleaseLegacyHoldsAsync(HeldLabel[] holds)
@@ -199,7 +200,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     {
         selectedCheckpoint = null;
         showingUnresolved = false;
-        UpdateGallery();
+        _ = UpdateGalleryAsync();
     }
 
     public void ChangeGalleryView(GalleryLayout layout)
@@ -287,7 +288,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         IsLoading = project is not null;
         NotifyScan();
         if (!keepGallery)
-            UpdateGallery();
+            _ = UpdateGalleryAsync();
 
         try
         {
@@ -308,7 +309,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
 
             NotifyScan();
             if (!keepGallery)
-                UpdateGallery();
+                _ = UpdateGalleryAsync();
 
             var scan = await Task.Run(() => CatalogService.ReadImages(project, catalog, heldLabels, token), token);
             token.ThrowIfCancellationRequested();
@@ -318,7 +319,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             scanWarnings = catalog.Warnings.Concat(scan.Warnings).ToArray();
             NotifyScan();
             beforeGalleryUpdate?.Invoke();
-            UpdateGallery();
+            await UpdateGalleryAsync();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
@@ -346,6 +347,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     public void Cancel()
     {
         currentLoad?.Cancel();
+        commentSearch?.Cancel();
         GalleryCache?.Stop();
     }
 
@@ -428,17 +430,14 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         finally { updatingProjects = false; }
     }
 
-    private void UpdateGallery()
+    private Task UpdateGalleryAsync()
     {
-        Images = showingUnresolved ? allImages.Where(item => item.Problem is not null).ToArray() :
+        galleryCandidates = showingUnresolved ? allImages.Where(item => item.Problem is not null).ToArray() :
             selectedCheckpoint is { } checkpoint ? allImages.Where(item => item.CheckpointPath == checkpoint.RelativePath).ToArray() : [];
-        Changed(nameof(Images));
         Changed(nameof(SelectedCheckpoint));
         Changed(nameof(GalleryTitle));
         Changed(nameof(GalleryContext));
-        Changed(nameof(IsGalleryEmpty));
-        Changed(nameof(EmptyGalleryMessage));
-        Changed(nameof(StatusText));
+        return ProjectGalleryAsync(preserveSelection: false);
     }
 
     private void NotifyWarnings()

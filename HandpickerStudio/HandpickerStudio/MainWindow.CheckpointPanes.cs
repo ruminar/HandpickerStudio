@@ -31,6 +31,7 @@ public partial class MainWindow
                 SynchronizeCheckpointSelection();
                 break;
         }
+        CommentSearchViewModelChanged(e.PropertyName);
     }
 
     private void RefreshCheckpointPanes()

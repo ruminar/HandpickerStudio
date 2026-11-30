@@ -23,6 +23,8 @@ Windows 11 x64 と **.NET 10 Windows Desktop Runtime（x64）** が必要です�
 
 Checkpointの評価別ペインは、見出しをクリックすると開閉できます。ペインごとにスクロールでき、展開したペイン間の境界をドラッグすると高さを調整できます。
 
+画像一覧の **JPEGコメント** を開くと、1枚選んだJPEGのコメントを表示・コピーできます。検索欄に条件を複数入力した場合は、すべてを含む画像だけを表示します。所属未確定の一覧も検索できます。**Output** と **Archive** の表示は個別に切り替えられ、両方を表示しているときはArchiveの画像に左上の✓が付きます。
+
 **アプリの設定** の配色は **ライト**、**ダーク**、**システムに合わせる** から選べます。**画像キャッシュを作る** の初期値はオフです。オンにすると一覧用の縮小画像を保存します。オフに戻すと、このアプリの設定で作成した画像キャッシュを削除します。
 
 **表示言語** はシステムに合わせる、日本語、English、简体中文から選べます。変更は次回起動時に反映されます。
@@ -40,6 +42,7 @@ Archive化と解除では、作成済みの画像キャッシュを移動先に�
 - プロジェクト設定の **サムネイル** タブにある **サムネイル一括登録** で、保存済みの設定に基づいて未設定分をまとめて登録できます。Archiveを優先し、相対パス順で最初に読み込める画像を使います。登録済みのサムネイルはそのまま残ります。
 - プロジェクト設定の **アーカイブ設定** で **Archive実行** を選ぶと、Output画像をCheckpoint別に移動します。対象は、Output内の相対パスに `YYYYMMDD` 形式の日付フォルダーがあり、その日付と画像の最終更新日がどちらも前日以前で、所属するCheckpointが一意に決まる画像です。たとえば `20261125/image_model_0001.jpg` は、11月26日以降に実行し、最終更新日も前日以前なら対象になります。
 - **Archiveを開く** からエクスプローラーで成果物を取り出せます。**Archiveを戻す** では、Archive化で移動した画像のうちArchiveに残っているものを元のOutputへ戻します。Checkpointを複数選択し、右クリックの **アーカイブ化**・**アーカイブ化解除** から対象を絞ることもできます。起動時の自動実行は既定でオフで、解除を実行するとオフになります。
+- 自動Archiveがオフのプロジェクトでは、JPEGコメントの検索結果から **一致画像をArchive化** を使えます。表示中のCheckpointとプロジェクト全体を選べます。移動する画像とCheckpointの数を確認してから実行します。対象は通常のArchive化の条件を満たすOutput画像です。
 - Archiveを元に戻すための移動記録はポータブル版の `data/archive-history` に保存します。展開先を移す場合は、同じ `data` にある `settings.json` と合わせて引き継いでください。
 - Archive化や解除で空になった移動元フォルダーは自動で削除します。参照ルートと、他のファイルが残るフォルダーは保持します。
 - 評価の変更、評価の取り込み、Checkpoint廃棄を使う場合は、ComfyUI Managerで **Checkpoint Handpicker Suite**（`checkpoint-handpicker-suite`）の **0.3.4** を導入し、ComfyUIを再起動してください。Studioのプロジェクト設定で検出された評価JSONを選びます。Suite側で変更した評価をStudioに反映するには、メイン画面の **更新** を押します。 [Comfy RegistryのHandpickerSuite](https://registry.comfy.org/nodes/checkpoint-handpicker-suite)
@@ -80,7 +83,7 @@ HandpickerStudio organizes ComfyUI images by checkpoint. Install the **.NET 10 W
 
 1. In **App settings → Display language**, choose **English** and restart the app.
 2. Select **Add** to register your ComfyUI folder. Under **Reference roots**, add the image Output folder and check where Archive images will be stored.
-3. Select a checkpoint to browse its images. Double-click an image to open the viewer. Use **Unassigned** for images that could not be matched.
+3. Select a checkpoint to browse its images. Double-click an image to open the viewer. Use **Unassigned** for images that could not be matched. Open **JPEG comments** to read the selected JPEG’s comment or search for images matching all entered conditions.
 
 For rating edits, imports, and checkpoint retirement, install **Checkpoint Handpicker Suite 0.3.4** from ComfyUI Manager and restart ComfyUI. In the Studio project settings, select the detected ratings JSON. [Comfy Registry](https://registry.comfy.org/nodes/checkpoint-handpicker-suite)
 
@@ -90,6 +93,6 @@ HandpickerStudio 可以按 Checkpoint 浏览和整理 ComfyUI 图像。在 Windo
 
 1. 在 **应用设置 → 显示语言** 中选择 **简体中文**，然后重新启动应用。
 2. 点击 **添加** 来注册 ComfyUI 文件夹。在 **引用根目录** 中添加图像的 Output 文件夹，并检查归档图像的保存位置。
-3. 选择 Checkpoint 来浏览图像。双击图像可打开查看器。无法匹配的图像可在 **未归属** 中查看。
+3. 选择 Checkpoint 来浏览图像。双击图像可打开查看器。无法匹配的图像可在 **未归属** 中查看。打开 **JPEG 注释** 即可阅读所选 JPEG 的注释，或搜索符合所有输入条件的图像。
 
 如需修改或导入评分、淘汰 Checkpoint，请从 ComfyUI Manager 安装 **Checkpoint Handpicker Suite 0.3.4** 并重新启动 ComfyUI。然后在 Studio 的项目设置中选择检测到的评分 JSON。 [Comfy Registry](https://registry.comfy.org/nodes/checkpoint-handpicker-suite)

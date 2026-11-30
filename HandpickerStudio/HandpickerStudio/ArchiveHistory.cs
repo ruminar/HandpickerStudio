@@ -13,8 +13,11 @@ internal static partial class ArchiveHistory
 
     internal static string? Run(string historyBase, Project[] projects, Project project, HeldLabel[] holds,
         HashSet<string>? selection, bool restore, Func<string, string, bool> confirmCopy, PreviewCache.RemovalBatch? cleanup,
-        bool quiet = false)
+        bool quiet = false, CommentArchivePlan? plan = null)
     {
+        if (plan is not null && (restore || plan.ProjectId != project.Id || plan.Candidates.Length == 0))
+            throw new ArgumentException(UiText.Get("CommentArchivePlanInvalid"));
+
         ArchiveDirectory.RequireManagedDirectory(historyBase);
         Directory.CreateDirectory(historyBase);
         using var writeLock = new FileStream(Path.Combine(historyBase, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
@@ -26,39 +29,47 @@ internal static partial class ArchiveHistory
         if (restore)
             Restore(history, projects, project, selection, confirmCopy, cleanup, result);
         else
-            Archive(history, projects, project, holds, selection, confirmCopy, cleanup, result);
-        return quiet && !result.HasWarnings ? null : result.Format(restore);
+            Archive(history, projects, project, holds, selection, confirmCopy, cleanup, result, plan);
+        return quiet && !result.HasWarnings ? null : result.Format(restore, plan is not null);
     }
 
     private static void Archive(string history, Project[] projects, Project project, HeldLabel[] holds,
-        HashSet<string>? selection, Func<string, string, bool> confirmCopy, PreviewCache.RemovalBatch? cleanup, Result result)
+        HashSet<string>? selection, Func<string, string, bool> confirmCopy, PreviewCache.RemovalBatch? cleanup, Result result,
+        CommentArchivePlan? plan)
     {
-        var catalog = CatalogService.ReadCatalog(projects, project, CancellationToken.None, includeRatings: false);
-        var scan = CatalogService.ReadImages(project, catalog, [.. holds, .. catalog.ObservedHolds], CancellationToken.None,
-            includeArchive: false);
-        foreach (string warning in catalog.Warnings.Concat(scan.Warnings).Distinct())
+        var (catalog, scan) = ScanForArchive(projects, project, holds, CancellationToken.None);
+        foreach (string warning in (plan?.Warnings ?? []).Concat(catalog.Warnings).Concat(scan.Warnings).Distinct())
             result.Report(warning);
 
-        var checkpoints = catalog.Checkpoints.Where(item => !item.SharedRelativePath && (selection?.Contains(item.RelativePath) ?? true))
-            .ToDictionary(item => item.RelativePath, StringComparer.Ordinal);
+        var checkpoints = EligibleCheckpoints(catalog, selection);
+        var pending = plan?.Candidates.ToDictionary(item => item.Image.FullPath, StringComparer.OrdinalIgnoreCase);
         var sources = new HashSet<CleanupSource>();
         foreach (var image in scan.Images)
         {
+            ArchiveCandidate? approved = null;
+            if (pending is not null && !pending.TryGetValue(image.FullPath, out approved))
+                continue;
             if (image.CheckpointPath is not { } owner || !checkpoints.TryGetValue(owner, out var checkpoint) ||
-                LastBucket(image.RelativePath) is not { } day || day >= DateOnly.FromDateTime(DateTime.Today))
+                !HasArchiveDate(image, DateOnly.FromDateTime(DateTime.Today)))
+                continue;
+
+            string output = image.Root.OutputPath;
+            if (approved is not null && (image.Root != approved.Image.Root || owner != approved.Image.CheckpointPath ||
+                !checkpoint.FullPath.Equals(approved.CheckpointFile, StringComparison.OrdinalIgnoreCase) ||
+                catalog.OutputFolders[output] != approved.Output))
                 continue;
 
             try
             {
-                string output = image.Root.OutputPath;
                 string resolvedOutput = CatalogService.ResolveExistingDirectory(output);
                 if (!resolvedOutput.Equals(catalog.OutputFolders[output].Location, StringComparison.OrdinalIgnoreCase))
                     throw new IOException(UiText.Get("TheOutputLocationChangedAfterScanning"));
                 using var file = VerifiedFile.Open(image.FullPath, output, forMove: true);
-                var lastWrite = DateOnly.FromDateTime(DateTime.FromFileTime(file.Stamp.LastWrite));
-                if (file.Stamp.LastWrite == 0 || lastWrite >= DateOnly.FromDateTime(DateTime.Today))
+                if (!HasArchiveWriteTime(file.Stamp, DateOnly.FromDateTime(DateTime.Today)) ||
+                    (approved is not null && file.Stamp != approved.Stamp))
                     continue;
 
+                pending?.Remove(image.FullPath);
                 string destination = ImageOperations.PrepareArchiveDestination(image, checkpoint, image.Root);
                 if (Exists(destination))
                     throw new IOException(UiText.Format("AFileWithTheSameNameExistsIn", destination));
@@ -81,9 +92,15 @@ internal static partial class ArchiveHistory
             }
             catch (Exception error) when (IsFileError(error))
             {
+                if (pending is not null)
+                {
+                    pending.Remove(image.FullPath);
+                    result.Failed++;
+                }
                 result.Report($"{image.FullPath}{Environment.NewLine}{error.Message}");
             }
         }
+        result.Skipped += pending?.Count ?? 0;
         PruneEmptyDirectories(sources, catalog.OutputFolders.Values, result);
     }
 
@@ -239,6 +256,8 @@ internal static partial class ArchiveHistory
         private int warnings;
         public int Moved { get; set; }
         public int Missing { get; set; }
+        public int Skipped { get; set; }
+        public int Failed { get; set; }
         public int PrunedDirectories { get; set; }
         public bool HasWarnings => warnings != 0;
 
@@ -249,9 +268,11 @@ internal static partial class ArchiveHistory
                 details.Add(detail);
         }
 
-        public string Format(bool restore)
+        public string Format(bool restore, bool selective)
         {
             var lines = new List<string> { restore ? UiText.Format("ImagesRestoredToOutput", Moved) : UiText.Format("ImagesArchived", Moved) };
+            if (selective)
+                lines.Add(UiText.Format("CommentArchiveSkippedAndFailed", Skipped, Failed));
             if (Missing > 0)
                 lines.Add(UiText.Format("ImagesMissingFromArchive", Missing));
             if (PrunedDirectories > 0)

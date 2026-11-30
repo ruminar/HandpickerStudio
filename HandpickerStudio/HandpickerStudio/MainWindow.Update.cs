@@ -98,7 +98,7 @@ public partial class MainWindow
     }
 
     private bool CanExitForUpdate() => IsLoaded && IsEnabled && !startupRunning && !displaySettingsRunning &&
-        !operationRunning && !viewModel.IsLoading && viewModel.CanSave &&
+        !operationRunning && commentArchivePreparation is null && !viewModel.IsLoading && viewModel.CanSave &&
         !OwnedWindows.OfType<Window>().Any(window => window.IsVisible) &&
         IsWindowEnabled(new WindowInteropHelper(this).Handle);
 
