@@ -423,7 +423,18 @@
                             <StackPanel Grid.Row="2" Margin="0,8,0,0">
                                 <Button x:Name="ArchiveCommentMatchesCheckpoint" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                         Click="ArchiveCommentMatchesForCheckpoint" IsEnabled="False" Margin="0,0,0,5">
-                                    <TextBlock Text="{loc:Text ArchiveCommentMatchesCheckpoint}" TextWrapping="Wrap" TextAlignment="Center" />
+                                    <TextBlock TextWrapping="Wrap" TextAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                <Setter Property="Text" Value="{loc:Text ArchiveCommentMatchesCheckpoint}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsShowingUnassigned}" Value="True">
+                                                        <Setter Property="Text" Value="{loc:Text ArchiveCommentMatchesUnassigned}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </Button>
                                 <Button x:Name="ArchiveCommentMatchesProject" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                         Click="ArchiveCommentMatchesForProject" IsEnabled="False">

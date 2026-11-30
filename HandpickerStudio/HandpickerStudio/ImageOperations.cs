@@ -88,12 +88,33 @@ internal static class ImageOperations
         if (image.FromArchive && slash >= 0)
             relativePath = relativePath[(slash + 1)..];
 
-        string destination = Path.GetFullPath(Path.Combine(checkpointFolder, relativePath));
-        if (!WorkspacePaths.Within(destination, checkpointFolder) || destination.Equals(checkpointFolder, StringComparison.OrdinalIgnoreCase))
+        return PrepareArchiveFilePath(image.FullPath, checkpointFolder, relativePath);
+    }
+
+    internal static string PrepareUnassignedArchiveDestination(Project project, ImageEntry image)
+    {
+        var root = image.Root;
+        if (!root.Enabled || !project.Roots.Contains(root) || !Directory.Exists(root.OutputPath))
+            throw new IOException(UiText.Get("SelectAnEnabledConnectedReferenceRoot"));
+
+        string archive = ArchiveDirectory.GetPath(project.Id, root);
+        ArchiveDirectory.EnsureExists(root, archive, CancellationToken.None);
+        string folder = Path.Combine(archive, ArchiveDirectory.UnassignedFolderName);
+        ArchiveDirectory.RequireManagedDirectory(folder);
+        if (Path.Exists(Path.Combine(folder, ArchiveDirectory.CheckpointOwnerFileName)))
+            throw new IOException(UiText.Format("CouldNotUseTheManagedArchiveFolder", folder));
+        Directory.CreateDirectory(folder);
+        return PrepareArchiveFilePath(image.FullPath, folder, image.RelativePath);
+    }
+
+    private static string PrepareArchiveFilePath(string source, string folder, string relativePath)
+    {
+        string destination = Path.GetFullPath(Path.Combine(folder, relativePath));
+        if (!WorkspacePaths.Within(destination, folder) || destination.Equals(folder, StringComparison.OrdinalIgnoreCase))
             throw new IOException(UiText.Get("TheArchiveDestinationIsInvalid"));
-        if (destination.Equals(image.FullPath, StringComparison.OrdinalIgnoreCase))
+        if (destination.Equals(source, StringComparison.OrdinalIgnoreCase))
             throw new IOException(UiText.Get("TheImageIsAlreadyAtTheDestination"));
-        CreateBelow(checkpointFolder, Path.GetDirectoryName(destination)!);
+        CreateBelow(folder, Path.GetDirectoryName(destination)!);
         return destination;
     }
 

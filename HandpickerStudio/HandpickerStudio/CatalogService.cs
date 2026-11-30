@@ -398,6 +398,7 @@ internal static partial class CatalogService
             string relativePath = RelativePath(archive, path);
             int separator = relativePath.IndexOf('/');
             string? owner = null;
+            bool unclassified = false;
             if (separator >= 0)
             {
                 string directory = relativePath[..separator];
@@ -408,10 +409,12 @@ internal static partial class CatalogService
                     owner = ReadOwner(Path.Combine(archive, directory));
                     owners.Add(directory, owner);
                 }
+                unclassified = owner is null && directory.Equals(ArchiveDirectory.UnassignedFolderName, StringComparison.OrdinalIgnoreCase);
             }
 
             images.Add(new(path, relativePath, $"{root.Name} / archive", owner,
-                owner is null ? UiText.Get("CouldNotDetermineWhichCheckpointOwnsTheArchived") : null, root, true, owner is null ? [] : [owner],
+                owner is null ? UiText.Get(unclassified ? "ArchivedAsUnassigned" : "CouldNotDetermineWhichCheckpointOwnsTheArchived") : null,
+                root, true, owner is null ? [] : [owner],
                 ContentVersion: CommentVersion(file)));
         }
     }

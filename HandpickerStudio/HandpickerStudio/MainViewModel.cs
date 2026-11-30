@@ -53,6 +53,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     public bool HasCollisions => CollisionReport.Length > 0;
     public int UnresolvedCount => allImages.Count(image => image.Problem is not null);
     public string UnresolvedLabel => UiText.Format("Unassigned", UnresolvedCount);
+    public bool IsShowingUnassigned => showingUnresolved;
     public string GalleryTitle => showingUnresolved ? UiText.Get("Unassigned2") : selectedCheckpoint?.Name ?? UiText.Get("Images");
     public string GalleryContext => selectedCheckpoint?.RelativePath ?? "";
     public string StatusText => IsLoading ? UiText.Get("Scanning") : IsSearchingComments ? UiText.Get("JpegCommentSearching") : UiText.Format("Images2", Images.Length);
@@ -435,6 +436,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         galleryCandidates = showingUnresolved ? allImages.Where(item => item.Problem is not null).ToArray() :
             selectedCheckpoint is { } checkpoint ? allImages.Where(item => item.CheckpointPath == checkpoint.RelativePath).ToArray() : [];
         Changed(nameof(SelectedCheckpoint));
+        Changed(nameof(IsShowingUnassigned));
         Changed(nameof(GalleryTitle));
         Changed(nameof(GalleryContext));
         return ProjectGalleryAsync(preserveSelection: false);

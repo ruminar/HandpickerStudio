@@ -214,8 +214,10 @@ public partial class MainWindow
     {
         bool ready = viewModel.SelectedProject is { } project && CanPrepareCommentArchive(project);
         ArchiveCommentMatchesProject.IsEnabled = ready;
-        ArchiveCommentMatchesCheckpoint.IsEnabled = ready && viewModel.SelectedCheckpoint is not null &&
-            viewModel.Images.Any(image => ArchiveHistory.HasArchiveDate(image, DateOnly.FromDateTime(DateTime.Today)));
+        DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+        ArchiveCommentMatchesCheckpoint.IsEnabled = ready && (viewModel.IsShowingUnassigned
+            ? viewModel.Images.Any(image => ArchiveHistory.HasUnassignedArchiveDate(image, today))
+            : viewModel.SelectedCheckpoint is not null && viewModel.Images.Any(image => ArchiveHistory.HasArchiveDate(image, today)));
     }
 
     private async void ArchiveCommentMatchesForCheckpoint(object sender, RoutedEventArgs e) => await ArchiveCommentMatchesAsync(projectWide: false);
@@ -229,14 +231,18 @@ public partial class MainWindow
         if (viewModel.SelectedProject is not { } project || !CanPrepareCommentArchive(project))
             return;
         string? displayed = viewModel.SelectedCheckpoint?.RelativePath;
-        if (!projectWide && displayed is null)
+        bool showingUnassigned = viewModel.IsShowingUnassigned;
+        bool unassigned = !projectWide && showingUnassigned;
+        if (!projectWide && !unassigned && displayed is null)
             return;
 
-        string title = UiText.Get(projectWide ? "ArchiveCommentMatchesProject" : "ArchiveCommentMatchesCheckpoint");
+        string title = UiText.Get(projectWide ? "ArchiveCommentMatchesProject" :
+            unassigned ? "ArchiveCommentMatchesUnassigned" : "ArchiveCommentMatchesCheckpoint");
         var projects = viewModel.Projects;
         var holds = viewModel.HeldLabels;
         var terms = viewModel.CommentTerms;
         var cache = viewModel.GalleryCache;
+        var displayedImages = viewModel.Images;
         if (projectWide)
         {
             string scope = UiText.Format("CommentArchiveProjectConfirmation", project.Name) + Environment.NewLine +
@@ -253,8 +259,10 @@ public partial class MainWindow
         CommentArchivePlan plan;
         try
         {
-            plan = await Task.Run(() => ArchiveHistory.PlanByComment(projects, project, holds,
-                projectWide ? null : displayed, terms, preparation.Token, cache), preparation.Token);
+            plan = await Task.Run(() => unassigned
+                ? ArchiveHistory.PlanUnassignedByComment(projects, project, holds, displayedImages, terms, preparation.Token, cache)
+                : ArchiveHistory.PlanByComment(projects, project, holds, projectWide ? null : displayed, terms, preparation.Token, cache),
+                preparation.Token);
             preparation.Token.ThrowIfCancellationRequested();
         }
         catch (OperationCanceledException) when (preparation.IsCancellationRequested) { return; }
@@ -282,8 +290,12 @@ public partial class MainWindow
 
         if (!projectWide)
         {
-            string message = UiText.Format("CommentArchiveConfirmation", project.Name, plan.CheckpointCount, plan.Candidates.Length) +
-                Environment.NewLine + displayed;
+            string message = unassigned
+                ? UiText.Format("CommentArchiveUnassignedConfirmation", project.Name, plan.Candidates.Length) + Environment.NewLine +
+                    string.Join(Environment.NewLine, plan.Candidates.Select(candidate => candidate.Image.Root.OutputPath)
+                        .Distinct(StringComparer.OrdinalIgnoreCase))
+                : UiText.Format("CommentArchiveConfirmation", project.Name, plan.CheckpointCount, plan.Candidates.Length) +
+                    Environment.NewLine + displayed;
             if (!ShowReport(this, title, WithWarnings(message), UiText.Get("RunArchive")) || !StillApplicable())
                 return;
         }
@@ -293,7 +305,8 @@ public partial class MainWindow
             cleanup, plan: plan), keepGallery: true, cleanup: cleanup);
 
         bool StillApplicable() => ReferenceEquals(viewModel.SelectedProject, project) &&
-            displayed == viewModel.SelectedCheckpoint?.RelativePath && ReferenceEquals(viewModel.CommentTerms, terms) &&
+            displayed == viewModel.SelectedCheckpoint?.RelativePath && showingUnassigned == viewModel.IsShowingUnassigned &&
+            ReferenceEquals(viewModel.CommentTerms, terms) &&
             CanPrepareCommentArchive(project);
 
         string WithWarnings(string text) => plan.Warnings.Length == 0 ? text :

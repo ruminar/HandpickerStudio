@@ -124,6 +124,21 @@
     "en": "Archive matches (this checkpoint)",
     "zh-Hans": "归档匹配图像（此 Checkpoint）"
   },
+  "ArchiveCommentMatchesUnassigned": {
+    "ja": "一致画像をArchive化（所属未確定）",
+    "en": "Archive matches (unassigned)",
+    "zh-Hans": "归档匹配图像（未归属）"
+  },
+  "CommentArchiveUnassignedConfirmation": {
+    "ja": "「{0}」の所属未確定画像 {1} 枚を、以下のOutputからArchive化します。",
+    "en": "Archive {1} unassigned images in “{0}” from the following Output locations?",
+    "zh-Hans": "要从以下 Output 位置归档“{0}”中 {1} 张未归属的图像吗？"
+  },
+  "ArchivedAsUnassigned": {
+    "ja": "所属未確定としてArchive済み",
+    "en": "Archived as unassigned",
+    "zh-Hans": "已归档为未归属"
+  },
   "ArchiveCommentMatchesProject": {
     "ja": "一致画像をArchive化（プロジェクト全体）",
     "en": "Archive matches (entire project)",

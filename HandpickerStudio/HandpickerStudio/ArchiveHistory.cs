@@ -8,14 +8,15 @@ internal static partial class ArchiveHistory
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    private sealed record Receipt(Guid RootId, string CheckpointPath, string OutputPath, string ArchivePath,
+    private sealed record Receipt(Guid RootId, string? CheckpointPath, string OutputPath, string ArchivePath,
         string OutputLocation, FileStamp ArchiveStamp);
 
     internal static string? Run(string historyBase, Project[] projects, Project project, HeldLabel[] holds,
         HashSet<string>? selection, bool restore, Func<string, string, bool> confirmCopy, PreviewCache.RemovalBatch? cleanup,
         bool quiet = false, CommentArchivePlan? plan = null)
     {
-        if (plan is not null && (restore || plan.ProjectId != project.Id || plan.Candidates.Length == 0))
+        if (plan is not null && (restore || plan.ProjectId != project.Id || plan.Candidates.Length == 0 ||
+            plan.UnassignedOnly && selection is not null))
             throw new ArgumentException(UiText.Get("CommentArchivePlanInvalid"));
 
         ArchiveDirectory.RequireManagedDirectory(historyBase);
@@ -49,13 +50,17 @@ internal static partial class ArchiveHistory
             ArchiveCandidate? approved = null;
             if (pending is not null && !pending.TryGetValue(image.FullPath, out approved))
                 continue;
-            if (image.CheckpointPath is not { } owner || !checkpoints.TryGetValue(owner, out var checkpoint) ||
-                !HasArchiveDate(image, DateOnly.FromDateTime(DateTime.Today)))
+            DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+            Checkpoint? checkpoint = null;
+            bool eligible = plan?.UnassignedOnly == true
+                ? HasUnassignedArchiveDate(image, today)
+                : image.CheckpointPath is { } owner && checkpoints.TryGetValue(owner, out checkpoint) && HasArchiveDate(image, today);
+            if (!eligible)
                 continue;
 
             string output = image.Root.OutputPath;
-            if (approved is not null && (image.Root != approved.Image.Root || owner != approved.Image.CheckpointPath ||
-                !checkpoint.FullPath.Equals(approved.CheckpointFile, StringComparison.OrdinalIgnoreCase) ||
+            if (approved is not null && (image.Root != approved.Image.Root || image.CheckpointPath != approved.Image.CheckpointPath ||
+                !string.Equals(checkpoint?.FullPath, approved.CheckpointFile, StringComparison.OrdinalIgnoreCase) ||
                 catalog.OutputFolders[output] != approved.Output))
                 continue;
 
@@ -65,17 +70,18 @@ internal static partial class ArchiveHistory
                 if (!resolvedOutput.Equals(catalog.OutputFolders[output].Location, StringComparison.OrdinalIgnoreCase))
                     throw new IOException(UiText.Get("TheOutputLocationChangedAfterScanning"));
                 using var file = VerifiedFile.Open(image.FullPath, output, forMove: true);
-                if (!HasArchiveWriteTime(file.Stamp, DateOnly.FromDateTime(DateTime.Today)) ||
+                if (!HasArchiveWriteTime(file.Stamp, today) ||
                     (approved is not null && file.Stamp != approved.Stamp))
                     continue;
 
                 pending?.Remove(image.FullPath);
-                string destination = ImageOperations.PrepareArchiveDestination(image, checkpoint, image.Root);
+                string destination = checkpoint is null ? ImageOperations.PrepareUnassignedArchiveDestination(project, image) :
+                    ImageOperations.PrepareArchiveDestination(image, checkpoint, image.Root);
                 if (Exists(destination))
                     throw new IOException(UiText.Format("AFileWithTheSameNameExistsIn", destination));
 
                 string receiptPath = Path.Combine(history, $"{Guid.NewGuid():N}.json");
-                var receipt = new Receipt(image.Root.Id, owner, image.FullPath, destination, resolvedOutput, file.Stamp);
+                var receipt = new Receipt(image.Root.Id, image.CheckpointPath, image.FullPath, destination, resolvedOutput, file.Stamp);
                 WriteReceipt(receiptPath, receipt);
                 try
                 {
@@ -134,7 +140,7 @@ internal static partial class ArchiveHistory
                 using (var input = VerifiedFile.Open(receiptPath, history))
                 using (var stream = input.OpenStream())
                     receipt = JsonSerializer.Deserialize<Receipt>(stream, JsonOptions) ?? throw new IOException(UiText.Get("CouldNotReadTheMoveRecord"));
-                if (selection is not null && !selection.Contains(receipt.CheckpointPath))
+                if (selection is not null && (receipt.CheckpointPath is not { } checkpoint || !selection.Contains(checkpoint)))
                     continue;
                 if (!roots.TryGetValue(receipt.RootId, out var root))
                     throw new IOException(UiText.Format("TheReferenceRootIsDisabledOrUnregistered", receipt.OutputPath));
@@ -151,6 +157,10 @@ internal static partial class ArchiveHistory
                 string output = root.OutputPath;
                 RequireFileBelow(receipt.OutputPath, output);
                 RequireFileBelow(receipt.ArchivePath, archive);
+                if (receipt.CheckpointPath is null &&
+                    !receipt.ArchivePath.Equals(Path.Combine(archive, ArchiveDirectory.UnassignedFolderName,
+                        Path.GetRelativePath(output, receipt.OutputPath)), StringComparison.OrdinalIgnoreCase))
+                    throw new IOException(UiText.Get("TheRecordedPathsDoNotMatchTheCurrent"));
                 if (!Directory.Exists(output) || !Directory.Exists(archive))
                     throw new IOException(UiText.Format("CouldNotAccessOutputOrArchive", receipt.OutputPath));
                 ArchiveDirectory.RequireManagedDirectory(Path.GetDirectoryName(archive)!);

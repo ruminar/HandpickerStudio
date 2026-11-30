@@ -152,6 +152,8 @@ try
     Check(Directory.GetFiles(cachePath, "*.comment.txt", SearchOption.AllDirectories).Length == 0,
         "disabling the image cache removes comment sidecars");
 
+    TestUnassignedArchive(temporary.CreateSubdirectory("Unassigned").FullName);
+
     string Save(string name, string date)
     {
         string folder = Directory.CreateDirectory(Path.Combine(output, date)).FullName;
@@ -170,6 +172,85 @@ static string? Read(byte[] jpeg)
 {
     using var stream = new MemoryStream(jpeg);
     return JpegComments.Read(stream, default);
+}
+
+static void TestUnassignedArchive(string workspace)
+{
+    string output = Path.Combine(workspace, "Output");
+    string models = Directory.CreateDirectory(Path.Combine(workspace, "Models")).FullName;
+    string otherModels = Directory.CreateDirectory(Path.Combine(workspace, "OtherModels")).FullName;
+    string history = Path.Combine(workspace, "History");
+    File.WriteAllText(Path.Combine(models, "Known.safetensors"), "checkpoint");
+    File.WriteAllText(Path.Combine(otherModels, "Other.safetensors"), "checkpoint");
+    var root = new ImageRoot(Guid.NewGuid(), "Shared output", output, Path.Combine(workspace, "Archive"), true);
+    var project = new Project(Guid.NewGuid(), "Unassigned fixture", models, "", "", [root]);
+    var otherProject = new Project(Guid.NewGuid(), "Other project", otherModels, "", "",
+        [root with { Id = Guid.NewGuid(), ArchivePath = Path.Combine(workspace, "OtherArchive") }]);
+    Project[] projects = [project, otherProject];
+    string today = DateTime.Today.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+    const string old = "20200101";
+    string retired = Save(Path.Combine(old, "nested", "image_Retired_0001.jpg"));
+    string hidden = Save(Path.Combine(old, "image_Hidden_0001.jpg"));
+    string current = Save(Path.Combine(today, "image_Retired_0002.jpg"));
+    string updated = Save(Path.Combine(old, "image_Retired_0003.jpg"), modified: DateTime.UtcNow);
+    string undated = Save("image_Retired_0004.jpg");
+    string miss = Save(Path.Combine(old, "image_Retired_0005.jpg"), comment: "different");
+    string reclassified = Save(Path.Combine(old, "image_BecomesKnown_0001.jpg"));
+    string replaced = Save(Path.Combine(old, "image_Replaced_0001.jpg"));
+    string collision = Save(Path.Combine(old, "image_Collision_0001.jpg"));
+    string known = Save(Path.Combine(old, "image_Known_0001.jpg"));
+    string elsewhere = Save(Path.Combine(old, "image_Other_0001.jpg"));
+
+    var catalog = CatalogService.ReadCatalog(projects, project, default);
+    var listing = CatalogService.ReadImages(project, catalog, catalog.ObservedHolds, default, includeArchive: false).Images;
+    Check(listing.All(image => image.FullPath != elsewhere), "the shared Output excludes images assigned to another project");
+    var fullPlan = ArchiveHistory.PlanByComment(projects, project, [], null, ["match"], default);
+    Check(fullPlan.Candidates.Select(candidate => candidate.Image.FullPath).SequenceEqual([known]),
+        "the project-wide comment operation excludes unassigned images");
+    ArchiveHistory.Run(history, projects, project, [], null, false, (_, _) => true, null, quiet: true);
+    Check(!File.Exists(known) && File.Exists(retired) && File.Exists(elsewhere),
+        "ordinary and automatic Archive do not move unassigned or other-project images");
+    var plan = ArchiveHistory.PlanUnassignedByComment(projects, project, [],
+        listing.Where(image => image.FullPath != hidden).ToArray(), ["match"], default);
+    var planned = plan.Candidates.Select(candidate => candidate.Image.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    Check(plan.UnassignedOnly && plan.CheckpointCount == 0 && planned.SetEquals([retired, reclassified, replaced, collision]),
+        "the unassigned plan fixes just visible, matching, eligible Output files");
+
+    string unclassified = Path.Combine(ArchiveDirectory.GetPath(project.Id, root), ArchiveDirectory.UnassignedFolderName);
+    string destination = Path.Combine(unclassified, old, "nested", Path.GetFileName(retired));
+    string occupied = Path.Combine(unclassified, old, Path.GetFileName(collision));
+    Directory.CreateDirectory(Path.GetDirectoryName(occupied)!);
+    File.WriteAllBytes(occupied, Jpeg("keep this archive file"));
+    File.WriteAllText(Path.Combine(models, "BecomesKnown.safetensors"), "checkpoint");
+    string newer = Save(Path.Combine(old, "image_Added_0001.jpg"));
+    string replacement = Save(Path.Combine(old, "replacement.jpg"));
+    File.Move(replacement, replaced, overwrite: true);
+    ArchiveHistory.Run(history, projects, project, [], null, false, (_, _) => true, null, plan: plan);
+    Check(!File.Exists(retired) && File.Exists(destination) && new[] { hidden, current, updated, undated, miss, reclassified, replaced, collision, newer, elsewhere }.All(File.Exists),
+        "unassigned Archive rechecks the fixed set and preserves files that gained an owner, changed, or collided");
+    using (var untouched = File.OpenRead(occupied))
+        Check(JpegComments.Read(untouched, default) == "keep this archive file", "the unassigned Archive does not overwrite its destination");
+    Check(!File.Exists(Path.Combine(unclassified, ArchiveDirectory.CheckpointOwnerFileName)),
+        "unassigned images are stored without a Checkpoint owner file");
+    catalog = CatalogService.ReadCatalog(projects, project, default);
+    var archived = CatalogService.ReadImages(project, catalog, catalog.ObservedHolds, default).Images.Single(image => image.FullPath == destination);
+    Check(archived.FromArchive && archived.CheckpointPath is null && archived.Problem is not null &&
+        JpegComments.ReadImage(project, archived, default) == "match", "the archived image remains visible and searchable in the unassigned list");
+    ArchiveHistory.Run(history, projects, project, [], new(StringComparer.Ordinal) { "Known.safetensors" },
+        true, (_, _) => true, null);
+    Check(File.Exists(known) && File.Exists(destination) && !File.Exists(retired), "Checkpoint-only restore leaves unassigned receipts alone");
+    ArchiveHistory.Run(history, projects, project, [], null, true, (_, _) => true, null);
+    Check(File.Exists(retired) && !File.Exists(destination) && File.Exists(occupied) && !Directory.Exists(Path.GetDirectoryName(destination)!),
+        "project restore uses the original relative path and prunes empty folders while keeping other files");
+
+    string Save(string relative, string comment = "match", DateTime? modified = null)
+    {
+        string path = Path.Combine(output, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, Jpeg(comment));
+        File.SetLastWriteTimeUtc(path, modified ?? new DateTime(2020, 1, 1, 12, 0, 0, DateTimeKind.Utc));
+        return path;
+    }
 }
 
 static byte[] Jpeg(string? comment)
