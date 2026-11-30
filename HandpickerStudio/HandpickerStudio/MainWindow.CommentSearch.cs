@@ -8,6 +8,7 @@ public partial class MainWindow
 {
     private const int MaximumCommentConditions = 5;
     private readonly ObservableCollection<CommentCondition> draftCommentConditions = [];
+    private GridLength commentPaneWidth = new(1, GridUnitType.Star);
     private CancellationTokenSource? commentPreview;
     private CancellationTokenSource? commentArchivePreparation;
     private HashSet<string> filterSelection = new(StringComparer.OrdinalIgnoreCase);
@@ -36,12 +37,29 @@ public partial class MainWindow
         };
     }
 
-    private void ToggleCommentPane(object sender, RoutedEventArgs e)
+    private void ToggleCommentPane(object sender, RoutedEventArgs e) => SetCommentPaneVisible(CommentPaneToggle.IsChecked == true);
+
+    private void OpenCommentFilter(object sender, RoutedEventArgs e)
     {
-        bool visible = CommentPaneToggle.IsChecked == true;
-        CommentPaneColumn.Width = visible ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        if (CommentPaneToggle.IsChecked != true)
+            SetCommentPaneVisible(true);
+        CommentConditions.BringIntoView();
+    }
+
+    private void ArrangeGalleryHeader(object sender, SizeChangedEventArgs e)
+    {
+        if (e.WidthChanged)
+            DockPanel.SetDock(GalleryHeaderActions, e.NewSize.Width < 470 ? Dock.Bottom : Dock.Right);
+    }
+
+    private void SetCommentPaneVisible(bool visible)
+    {
+        CommentPaneToggle.IsChecked = visible;
+        if (!visible)
+            commentPaneWidth = CommentPaneColumn.Width;
+        CommentPaneColumn.Width = visible ? commentPaneWidth : new GridLength(0);
         CommentPaneColumn.MinWidth = visible ? 180 : 0;
-        CommentPane.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        CommentPane.Visibility = CommentPaneSplitter.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         if (!visible)
             commentArchivePreparation?.Cancel();
         RefreshCommentArchiveButtons();
@@ -132,8 +150,7 @@ public partial class MainWindow
                 _ = ShowSelectedCommentAsync();
                 break;
             case nameof(MainViewModel.IsLoading) when viewModel.IsLoading:
-            case nameof(MainViewModel.ShowOutput):
-            case nameof(MainViewModel.ShowArchive):
+            case nameof(MainViewModel.GalleryScope):
                 commentArchivePreparation?.Cancel();
                 break;
             case nameof(MainViewModel.IsLoading):

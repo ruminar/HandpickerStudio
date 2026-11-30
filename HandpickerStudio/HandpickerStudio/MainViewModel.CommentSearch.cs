@@ -1,26 +1,32 @@
 namespace HandpickerStudio;
 
+internal enum GalleryImageScope { All, Output, Archive }
+
 internal sealed partial class MainViewModel
 {
     private ImageEntry[] galleryCandidates = [];
     private string[] commentTerms = [];
     private CancellationTokenSource? commentSearch;
-    private bool showOutput = true;
-    private bool showArchive = true;
+    private GalleryImageScope galleryScope;
 
-    public bool ShowOutput
+    public GalleryImageScope GalleryScope
     {
-        get => showOutput;
-        set => SetImageLocations(value, showArchive);
+        get => galleryScope;
+        set
+        {
+            if (galleryScope == value)
+                return;
+
+            galleryScope = value;
+            Changed(nameof(GalleryScope));
+            Changed(nameof(ShowArchiveMarks));
+            SetGalleryImages(Images.Where(ImageLocationVisible).ToArray(), preserveSelection: true);
+            _ = ProjectGalleryAsync(preserveSelection: true);
+        }
     }
 
-    public bool ShowArchive
-    {
-        get => showArchive;
-        set => SetImageLocations(showOutput, value);
-    }
-
-    public bool ShowArchiveMarks => showOutput && showArchive;
+    internal bool ShowOutput => galleryScope != GalleryImageScope.Archive;
+    public bool ShowArchiveMarks => galleryScope == GalleryImageScope.All;
     public bool HasCommentFilter => commentTerms.Length > 0;
     public bool IsSearchingComments => commentSearch is not null;
     public bool CanInteractWithGallery => !IsSearchingComments;
@@ -44,24 +50,6 @@ internal sealed partial class MainViewModel
     public event Action? BeforeFilteredGalleryChange;
     public event Action? AfterFilteredGalleryChange;
 
-    private void SetImageLocations(bool output, bool archive)
-    {
-        bool outputChanged = showOutput != output;
-        bool archiveChanged = showArchive != archive;
-        if ((!output && !archive) || (!outputChanged && !archiveChanged))
-            return;
-
-        showOutput = output;
-        showArchive = archive;
-        if (outputChanged)
-            Changed(nameof(ShowOutput));
-        if (archiveChanged)
-            Changed(nameof(ShowArchive));
-        Changed(nameof(ShowArchiveMarks));
-        SetGalleryImages(Images.Where(ImageLocationVisible).ToArray(), preserveSelection: true);
-        _ = ProjectGalleryAsync(preserveSelection: true);
-    }
-
     internal void ApplyCommentFilter(string[] terms)
     {
         commentTerms = terms;
@@ -69,7 +57,7 @@ internal sealed partial class MainViewModel
         _ = ProjectGalleryAsync(preserveSelection: true);
     }
 
-    private bool ImageLocationVisible(ImageEntry image) => image.FromArchive ? showArchive : showOutput;
+    private bool ImageLocationVisible(ImageEntry image) => image.FromArchive ? galleryScope != GalleryImageScope.Output : ShowOutput;
 
     private async Task ProjectGalleryAsync(bool preserveSelection)
     {

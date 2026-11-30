@@ -80,7 +80,8 @@
                     <Button Content="{loc:Text RemoveProject}" Click="RemoveProject" IsEnabled="{Binding CanEditProject}" Margin="0,0,6,0" />
                     <Button Content="{loc:Text Refresh}" Click="Reload" Margin="0,0,6,0" />
                     <Button x:Name="AppUpdateButton" Content="{loc:Text CheckForUpdates}" Click="CheckForAppUpdate" Margin="0,0,6,0" />
-                    <Button Content="{loc:Text AppSettings}" Click="EditAppearance" IsEnabled="{Binding CanSave}" />
+                    <Button Content="{loc:Text AppSettings}" Click="EditAppearance" IsEnabled="{Binding CanSave}" Margin="0,0,6,0" />
+                    <ToggleButton x:Name="CommentPaneToggle" Content="{loc:Text JpegComments}" Click="ToggleCommentPane" />
                 </WrapPanel>
             </DockPanel>
         </Border>
@@ -88,6 +89,8 @@
         <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="0,1,0,0" Padding="18,7">
             <DockPanel>
+                <Button DockPanel.Dock="Right" Content="{loc:Text Cancel}" Click="CancelCommentSearch" Margin="8,0,0,0"
+                        Visibility="{Binding IsSearchingComments, Converter={StaticResource BooleanVisibility}}" />
                 <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" />
                 <Button DockPanel.Dock="Left" Content="{loc:Text Warnings}" Click="ShowWarnings" Margin="0,0,8,0"
                         Visibility="{Binding HasWarnings, Converter={StaticResource BooleanVisibility}}" />
@@ -159,85 +162,62 @@
             <GridSplitter Grid.Column="1" Width="7" HorizontalAlignment="Center" VerticalAlignment="Stretch" Background="Transparent" />
             <Grid Grid.Column="2">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="2*" MinWidth="142" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition x:Name="CommentPaneColumn" Width="0" />
                 </Grid.ColumnDefinitions>
                 <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
                     BorderThickness="1" CornerRadius="6" Padding="14">
                 <DockPanel>
-                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                        <Button DockPanel.Dock="Right" Content="{loc:Text Open}" Click="OpenSelectedImage" Margin="10,0,0,0"
-                                VerticalAlignment="Center">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding SelectedItem, ElementName=Gallery}" Value="{x:Null}">
-                                            <Setter Property="IsEnabled" Value="False" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding IsSearchingComments}" Value="True">
-                                            <Setter Property="IsEnabled" Value="False" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                        </Button>
-                        <ComboBox x:Name="GalleryViewPicker" DockPanel.Dock="Right" VerticalAlignment="Center" MinWidth="106"
-                                  AutomationProperties.Name="{loc:Text ImageLayout}" ToolTip="{loc:Text CtrlMouseWheelResizesTiles}"
-                                  SelectedIndex="{Binding GalleryViewIndex, Mode=OneWay}" SelectionChanged="ChangeGalleryView">
-                            <ComboBoxItem Content="{loc:Text List}" />
-                            <ComboBoxItem Content="{loc:Text Tiles}" />
-                            <ComboBoxItem Content="{loc:Text ImageOnlyTiles}" />
-                        </ComboBox>
-                        <StackPanel>
-                            <TextBlock Text="{Binding GalleryTitle}" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding GalleryContext}" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
-                    </DockPanel>
-                    <DockPanel x:Name="GalleryFilterBar" DockPanel.Dock="Top" Margin="0,0,0,8" ToolTip="{Binding CommentSearchStatus}">
-                        <CheckBox x:Name="OutputImageFilter" Content="Output" MinWidth="0" Margin="0,0,8,0" VerticalAlignment="Center"
-                                  IsChecked="{Binding ShowOutput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding ShowArchive}" />
-                        <CheckBox x:Name="ArchiveImageFilter" Content="Archive" MinWidth="0" Margin="0,0,8,0" VerticalAlignment="Center"
-                                  IsChecked="{Binding ShowArchive, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding ShowOutput}" />
-                        <ToggleButton x:Name="CommentPaneToggle" Content="{loc:Text JpegComments}" Padding="7,4" Click="ToggleCommentPane" />
-                        <Button DockPanel.Dock="Right" Content="×" Padding="6,2" Margin="4,0,0,0" Click="CancelCommentSearch"
-                                ToolTip="{loc:Text Cancel}" AutomationProperties.Name="{loc:Text Cancel}"
-                                Visibility="{Binding IsSearchingComments, Converter={StaticResource BooleanVisibility}}" />
-                        <Button DockPanel.Dock="Right" Content="×" Padding="6,2" Margin="4,0,0,0" Click="ClearCommentSearch"
-                                ToolTip="{loc:Text ClearJpegSearch}" AutomationProperties.Name="{loc:Text ClearJpegSearch}">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <MultiDataTrigger>
-                                            <MultiDataTrigger.Conditions>
-                                                <Condition Binding="{Binding HasCommentFilter}" Value="True" />
-                                                <Condition Binding="{Binding IsSearchingComments}" Value="False" />
-                                                <Condition Binding="{Binding IsChecked, ElementName=CommentPaneToggle}" Value="False" />
-                                            </MultiDataTrigger.Conditions>
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </MultiDataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                        </Button>
-                        <Grid Margin="8,0,0,0">
-                            <TextBlock x:Name="GalleryCommentStatus" Text="{Binding CommentSearchStatus}"
-                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10" SizeChanged="ArrangeGalleryHeader">
+                        <WrapPanel x:Name="GalleryHeaderActions" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                   Margin="0,4,0,0">
+                            <ComboBox x:Name="GalleryScopePicker" SelectedValuePath="Tag" Margin="0,0,8,0" VerticalAlignment="Center"
+                                      AutomationProperties.Name="{loc:Text GalleryImageScope}" SelectedValue="{Binding GalleryScope, Mode=TwoWay}">
+                                <ComboBoxItem Content="{loc:Text AllGalleryImages}" Tag="{x:Static local:GalleryImageScope.All}" />
+                                <ComboBoxItem Content="Output" Tag="{x:Static local:GalleryImageScope.Output}" />
+                                <ComboBoxItem Content="Archive" Tag="{x:Static local:GalleryImageScope.Archive}" />
+                            </ComboBox>
+                            <ComboBox x:Name="GalleryViewPicker" VerticalAlignment="Center" MinWidth="106" Margin="0,0,8,0"
+                                      AutomationProperties.Name="{loc:Text ImageLayout}" ToolTip="{loc:Text CtrlMouseWheelResizesTiles}"
+                                      SelectedIndex="{Binding GalleryViewIndex, Mode=OneWay}" SelectionChanged="ChangeGalleryView">
+                                <ComboBoxItem Content="{loc:Text List}" />
+                                <ComboBoxItem Content="{loc:Text Tiles}" />
+                                <ComboBoxItem Content="{loc:Text ImageOnlyTiles}" />
+                            </ComboBox>
+                            <Button Content="{loc:Text Open}" Click="OpenSelectedImage" VerticalAlignment="Center">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding CommentSearchWarning}" Value="">
-                                                <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+                                            <DataTrigger Binding="{Binding SelectedItem, ElementName=Gallery}" Value="{x:Null}">
+                                                <Setter Property="IsEnabled" Value="False" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsSearchingComments}" Value="True">
+                                                <Setter Property="IsEnabled" Value="False" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <ProgressBar IsIndeterminate="True" Height="3" VerticalAlignment="Bottom"
-                                         Visibility="{Binding IsSearchingComments, Converter={StaticResource BooleanVisibility}}" />
-                        </Grid>
+                                </Button.Style>
+                            </Button>
+                        </WrapPanel>
+                        <StackPanel Margin="0,0,8,0">
+                            <Grid HorizontalAlignment="Left">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="GalleryHeading" Text="{Binding GalleryTitle}" FontSize="22" FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding GalleryTitle}" />
+                                <Button x:Name="CommentFilterIndicator" Grid.Column="1" Padding="5" MinWidth="0" Margin="6,0,0,0"
+                                        Click="OpenCommentFilter" ToolTip="{Binding CommentSearchStatus}" AutomationProperties.Name="{loc:Text JpegFilterActive}"
+                                        Visibility="{Binding HasCommentFilter, Converter={StaticResource BooleanVisibility}}">
+                                    <Path Width="14" Height="14" Stretch="Uniform" StrokeThickness="1.5" StrokeLineJoin="Round"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          Data="M 1,2 H 15 L 10,8 V 14 L 6,12 V 8 Z" />
+                                </Button>
+                            </Grid>
+                            <TextBlock Text="{Binding GalleryContext}" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
                     </DockPanel>
                     <Grid>
                         <ListBox x:Name="Gallery" ItemsSource="{Binding Images}" BorderThickness="0" SelectionMode="Extended"
@@ -332,7 +312,27 @@
                     </Grid>
                 </DockPanel>
                 </Border>
-                <Border x:Name="CommentPane" Grid.Column="2" Margin="8,0,0,0" Padding="12" Visibility="Collapsed"
+                <GridSplitter x:Name="CommentPaneSplitter" Grid.Column="1" Width="8" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                              ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" Cursor="SizeWE" Visibility="Collapsed"
+                              ToolTip="{loc:Text ResizeJpegCommentPane}" AutomationProperties.Name="{loc:Text ResizeJpegCommentPane}">
+                    <GridSplitter.Template>
+                        <ControlTemplate TargetType="GridSplitter">
+                            <Border Background="Transparent">
+                                <Border x:Name="Grip" Width="2" Height="28" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        CornerRadius="1" Background="{DynamicResource BorderBrush}" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Grip" Property="Background" Value="{DynamicResource SecondaryTextBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Grip" Property="Background" Value="{DynamicResource SecondaryTextBrush}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </GridSplitter.Template>
+                </GridSplitter>
+                <Border x:Name="CommentPane" Grid.Column="2" Padding="12" Visibility="Collapsed"
                         Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
                     <ScrollViewer x:Name="CommentPaneScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <Grid MinHeight="{Binding ViewportHeight, ElementName=CommentPaneScroll}">
@@ -363,6 +363,17 @@
                                     <Button Content="{loc:Text SearchJpegComments}" Click="SearchImageComments" Margin="0,0,4,4" />
                                     <Button Content="{loc:Text ClearJpegSearch}" Click="ClearCommentSearch" Margin="0,0,0,4" />
                                 </WrapPanel>
+                                <TextBlock Text="{Binding CommentSearchWarning}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,0,0,8">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding CommentSearchWarning}" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                             </StackPanel>
                             <DockPanel Grid.Row="1">
                                 <TextBlock DockPanel.Dock="Top" Text="{loc:Text SelectedJpegComment}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,5" />

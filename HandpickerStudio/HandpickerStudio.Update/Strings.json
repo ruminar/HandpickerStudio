@@ -4,6 +4,21 @@
     "en": "JPEG comments",
     "zh-Hans": "JPEG 注释"
   },
+  "ResizeJpegCommentPane": {
+    "ja": "ドラッグしてJPEGコメント欄の幅を調整",
+    "en": "Drag to resize the JPEG comments pane",
+    "zh-Hans": "拖动以调整 JPEG 注释窗格的宽度"
+  },
+  "AllGalleryImages": {
+    "ja": "すべての画像",
+    "en": "All images",
+    "zh-Hans": "全部图像"
+  },
+  "GalleryImageScope": {
+    "ja": "画像の表示範囲",
+    "en": "Image display scope",
+    "zh-Hans": "图像显示范围"
+  },
   "JpegCommentSearch": {
     "ja": "JPEGコメント検索",
     "en": "Search JPEG comments",
