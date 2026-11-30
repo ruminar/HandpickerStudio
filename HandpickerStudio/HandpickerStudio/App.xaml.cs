@@ -1,6 +1,9 @@
 using Microsoft.Win32;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Threading;
 using HandpickerStudio.Update;
 
@@ -16,6 +19,19 @@ public partial class App : Application
 
     private AppearanceTheme appliedAppearance;
     private AppearanceTheme paletteAppearance;
+
+    static App() => EventManager.RegisterClassHandler(typeof(ButtonBase), Mouse.QueryCursorEvent,
+        new QueryCursorEventHandler(SetButtonCursor));
+
+    private static void SetButtonCursor(object sender, QueryCursorEventArgs e)
+    {
+        if (sender is not ButtonBase button || button.TemplatedParent is Control || button.Cursor is not null ||
+            (button is not Button && button.GetType() != typeof(ToggleButton)))
+            return;
+
+        e.Cursor = button.IsEnabled ? Cursors.Hand : Cursors.Arrow;
+        e.Handled = true;
+    }
 
     protected override void OnStartup(StartupEventArgs e)
     {

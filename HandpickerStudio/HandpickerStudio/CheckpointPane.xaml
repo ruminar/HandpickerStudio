@@ -5,7 +5,7 @@
              Focusable="False">
     <Grid>
         <StackPanel>
-            <ToggleButton x:Name="HeaderButton" Height="28" Padding="7,0"
+            <ToggleButton x:Name="HeaderButton" Height="28" Padding="7,0" Cursor="Arrow"
                           HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                           Foreground="{DynamicResource TextBrush}" Background="{DynamicResource CanvasBrush}">
                 <ToggleButton.Template>
