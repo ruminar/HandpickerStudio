@@ -333,21 +333,28 @@ public partial class MainWindow
 
     private Func<string, string, bool> ConfirmCopyOnce() => ConfirmCopyOnce(this);
 
-    internal static Func<string, string, bool> ConfirmCopyOnce(Window owner)
+    internal static Func<string, string, bool> ConfirmCopyOnce(Window owner, Action<bool>? confirmationState = null)
     {
         bool? approved = null;
         return (source, destination) =>
         {
-            approved ??= owner.Dispatcher.Invoke(() => MessageBox.Show(owner,
-                UiText.Get("OriginalImagesWillBeRemovedAfterTheirCopies") +
-                $"{Environment.NewLine}{Environment.NewLine}{source}{Environment.NewLine}→ {destination}",
-                UiText.Get("CopyAndMoveImages"), MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK);
+            approved ??= owner.Dispatcher.Invoke(() =>
+            {
+                confirmationState?.Invoke(true);
+                try
+                {
+                    return MessageBox.Show(owner, UiText.Get("OriginalImagesWillBeRemovedAfterTheirCopies") +
+                        $"{Environment.NewLine}{Environment.NewLine}{source}{Environment.NewLine}→ {destination}",
+                        UiText.Get("CopyAndMoveImages"), MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+                }
+                finally { confirmationState?.Invoke(false); }
+            });
             return approved.Value;
         };
     }
 
     private async Task RunOperation(string title, Func<string?> action, bool shell = false, bool keepGallery = false, bool reload = true,
-        PreviewCache.RemovalBatch? cleanup = null, Action? workFinished = null)
+        PreviewCache.RemovalBatch? cleanup = null, Action? workFinished = null, Action? cacheCleanupStarted = null)
     {
         if (operationRunning || viewModel.IsLoading)
             return;
@@ -360,8 +367,12 @@ public partial class MainWindow
             try { notice = shell ? await RecycleBin.RunOnSta(action) : await Task.Run(action); }
             catch (Exception error) when (IsOperationError(error)) { notice = error.Message; }
 
-            if (cleanup is not null && await Task.Run(cleanup.Complete) is { } warning)
-                notice = notice is null ? warning : notice + Environment.NewLine + Environment.NewLine + warning;
+            if (cleanup is not null)
+            {
+                cacheCleanupStarted?.Invoke();
+                if (await Task.Run(cleanup.Complete) is { } warning)
+                    notice = notice is null ? warning : notice + Environment.NewLine + Environment.NewLine + warning;
+            }
         }
         finally
         {

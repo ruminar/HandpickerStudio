@@ -72,10 +72,14 @@ try
     string unresolved = Save("image_Unassigned_0001.jpg", "20200101");
     string today = Save("image_Cat_today.jpg", DateTime.Today.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture));
     var checkpointPlan = ArchiveHistory.PlanByComment([project], project, [], "Cat.safetensors", terms, default);
-    var plan = ArchiveHistory.PlanByComment([project], project, [], null, terms, default);
+    var checking = new List<ArchiveProgress>();
+    var plan = ArchiveHistory.PlanByComment([project], project, [], null, terms, default, reportProgress: checking.Add);
     Check(checkpointPlan.Candidates.Length == 1 && plan.CheckpointCount == 2 && plan.Candidates.Length == 2,
         "preflight includes only matching, assigned and date-eligible images in scope");
     Check(!Directory.Exists(archive) && !Directory.Exists(history) && File.Exists(eligible), "preflight performs no archive writes");
+    Check(checking[0].Stage == ArchiveProgressStage.Scanning &&
+        checking.Skip(1).SequenceEqual(Enumerable.Range(0, 5).Select(index => new ArchiveProgress(ArchiveProgressStage.Checking, index, 4))),
+        "archive preview reports the output scan and checks all four discovered images");
 
     var catalog = CatalogService.ReadCatalog([project], project, default);
     var scan = CatalogService.ReadImages(project, catalog, [], default, includeArchive: false);
@@ -117,9 +121,15 @@ try
     File.SetLastWriteTimeUtc(replacement, File.GetLastWriteTimeUtc(replaced));
     File.Move(replacement, replaced, overwrite: true);
     var archiveCleanup = new PreviewCache.RemovalBatch(cache);
-    ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, archiveCleanup, plan: plan);
+    var moving = new List<ArchiveProgress>();
+    ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, archiveCleanup, plan: plan, reportProgress: moving.Add);
     Check(!File.Exists(eligible) && new[] { replaced, added, today, unresolved }.All(File.Exists),
         "approval does not include newly added files or same-size, same-time replacements");
+    Check(moving.Select(update => update.Stage).Distinct().SequenceEqual(
+        [ArchiveProgressStage.Rescanning, ArchiveProgressStage.Moving, ArchiveProgressStage.CleaningFolders]) &&
+        moving.Where(update => update.Stage == ArchiveProgressStage.Moving).Select(update => update.Processed).SequenceEqual([0, 1, 2]) &&
+        moving[^2] == new ArchiveProgress(ArchiveProgressStage.Moving, 2, 2, 1),
+        "archive progress distinguishes two processed candidates from one moved image");
     Check(archiveCleanup.Complete() is null, "Archive cache cleanup succeeds");
     var archived = CatalogService.ReadImages(project, catalog, [], default).Images.Single(image => image.FromArchive);
     using (var lockedArchive = File.Open(archived.FullPath, FileMode.Open, FileAccess.Read, FileShare.None))
@@ -155,6 +165,7 @@ try
     TestUnassignedArchive(temporary.CreateSubdirectory("Unassigned").FullName);
     TestUnfilteredArchive(temporary.CreateSubdirectory("Unfiltered").FullName);
     TestArchiveLabels(temporary.CreateSubdirectory("ArchiveLabels").FullName);
+    TestArchiveFolderReuse(temporary.CreateSubdirectory("ArchiveFolderReuse").FullName);
 
     string Save(string name, string date)
     {
@@ -344,6 +355,53 @@ static void TestArchiveLabels(string workspace)
                 System.Text.Json.JsonSerializer.Serialize(receipt, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
         }
         return dest;
+    }
+}
+
+static void TestArchiveFolderReuse(string workspace)
+{
+    string models = Directory.CreateDirectory(Path.Combine(workspace, "Models")).FullName;
+    string model = Path.Combine(models, "Known.safetensors");
+    File.WriteAllText(model, "checkpoint");
+    string output = Directory.CreateDirectory(Path.Combine(workspace, "Output")).FullName;
+    var root = new ImageRoot(Guid.NewGuid(), "Root", output, Path.Combine(workspace, "Archive"), true);
+    var project = new Project(Guid.NewGuid(), "Folder reuse", models, "", "", [root]);
+    var checkpoint = new Checkpoint(project, "Known.safetensors", model, "Known");
+    var folders = new Dictionary<(Guid RootId, string CheckpointPath), string>();
+    const string label = "Fantasy";
+    const string ownerFile = ArchiveDirectory.CheckpointOwnerFileName;
+
+    var first = Image("image_Known_0001.jpg");
+    string destination = ImageOperations.PrepareArchiveDestination(first, checkpoint, root, label, folders);
+    string original = Path.GetDirectoryName(destination)!;
+    string labelFolder = Path.GetDirectoryName(original)!;
+    string earlier = Directory.CreateDirectory(Path.Combine(labelFolder, "00-earlier")).FullName;
+    File.Copy(Path.Combine(original, ownerFile), Path.Combine(earlier, ownerFile));
+
+    var second = Image(Path.Combine("20200101", "image_Known_0002.jpg"));
+    string reused = ImageOperations.PrepareArchiveDestination(second, checkpoint, root, label, folders);
+    Check(ImageOperations.PrepareArchiveDestination(first, checkpoint, root, label)
+            .StartsWith(earlier + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) &&
+        reused == Path.Combine(original, second.RelativePath) && Directory.Exists(Path.GetDirectoryName(reused)),
+        "an archive run reuses its checkpoint folder while creating missing child folders");
+
+    File.Delete(Path.Combine(earlier, ownerFile));
+    Directory.Delete(earlier);
+    string renamed = Path.Combine(labelFolder, "Renamed");
+    Directory.Move(original, renamed);
+    Directory.CreateDirectory(original);
+    File.WriteAllText(Path.Combine(original, ownerFile), """{"checkpointRelativePath":"Different.safetensors"}""");
+    string rebound = ImageOperations.PrepareArchiveDestination(second, checkpoint, root, label, folders);
+    Check(rebound == Path.Combine(renamed, second.RelativePath) &&
+        folders[(root.Id, checkpoint.RelativePath)] == renamed,
+        "a cached archive folder with a changed owner is discovered again before use");
+
+    ImageEntry Image(string relative)
+    {
+        string path = Path.Combine(output, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, Jpeg(null));
+        return new(path, relative, root.Name, checkpoint.RelativePath, null, root, false, []);
     }
 }
 

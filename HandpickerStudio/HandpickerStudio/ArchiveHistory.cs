@@ -14,7 +14,7 @@ internal static partial class ArchiveHistory
     internal static string? Run(string historyBase, Project[] projects, Project project, HeldLabel[] holds,
         HashSet<string>? selection, bool restore, Func<string, string, bool> confirmCopy, PreviewCache.RemovalBatch? cleanup,
         bool quiet = false, CommentArchivePlan? plan = null, ArchiveRestorePlan? restorePlan = null,
-        string label = ArchiveLabels.Default)
+        string label = ArchiveLabels.Default, Action<ArchiveProgress>? reportProgress = null)
     {
         if (plan is not null && (restore || plan.ProjectId != project.Id || plan.Candidates.Length == 0 ||
             plan.UnassignedOnly && selection is not null))
@@ -33,26 +33,32 @@ internal static partial class ArchiveHistory
         if (restore)
             Restore(history, projects, project, selection, confirmCopy, cleanup, result, restorePlan);
         else
-            Archive(history, projects, project, holds, selection, confirmCopy, cleanup, result, plan, ArchiveLabels.Normalize(label));
+            Archive(history, projects, project, holds, selection, confirmCopy, cleanup, result, plan, ArchiveLabels.Normalize(label), reportProgress);
         return quiet && !result.HasWarnings ? null : result.Format(restore, plan is not null || restorePlan is not null);
     }
 
     private static void Archive(string history, Project[] projects, Project project, HeldLabel[] holds,
         HashSet<string>? selection, Func<string, string, bool> confirmCopy, PreviewCache.RemovalBatch? cleanup, Result result,
-        CommentArchivePlan? plan, string label)
+        CommentArchivePlan? plan, string label, Action<ArchiveProgress>? reportProgress)
     {
+        reportProgress?.Invoke(new(ArchiveProgressStage.Rescanning));
         var (catalog, scan) = ScanForArchive(projects, project, holds, CancellationToken.None);
         foreach (string warning in (plan?.Warnings ?? []).Concat(catalog.Warnings).Concat(scan.Warnings).Distinct())
             result.Report(warning);
 
         var checkpoints = EligibleCheckpoints(catalog, selection);
         var pending = plan?.Candidates.ToDictionary(item => item.Image.FullPath, StringComparer.OrdinalIgnoreCase);
+        var checkpointFolders = new Dictionary<(Guid RootId, string CheckpointPath), string>();
         var sources = new HashSet<CleanupSource>();
+        int total = plan?.Candidates.Length ?? scan.Images.Length;
+        int processed = 0;
         foreach (var image in scan.Images)
         {
             ArchiveCandidate? approved = null;
             if (pending is not null && !pending.TryGetValue(image.FullPath, out approved))
                 continue;
+            reportProgress?.Invoke(new(ArchiveProgressStage.Moving, processed, total, result.Moved));
+            processed++;
             DateOnly today = DateOnly.FromDateTime(DateTime.Today);
             Checkpoint? checkpoint = null;
             bool eligible = plan?.UnassignedOnly == true
@@ -79,7 +85,7 @@ internal static partial class ArchiveHistory
 
                 pending?.Remove(image.FullPath);
                 string destination = checkpoint is null ? ImageOperations.PrepareUnassignedArchiveDestination(project, image, label) :
-                    ImageOperations.PrepareArchiveDestination(image, checkpoint, image.Root, label);
+                    ImageOperations.PrepareArchiveDestination(image, checkpoint, image.Root, label, checkpointFolders);
                 if (Exists(destination))
                     throw new IOException(UiText.Format("AFileWithTheSameNameExistsIn", destination));
 
@@ -110,6 +116,9 @@ internal static partial class ArchiveHistory
             }
         }
         result.Skipped += pending?.Count ?? 0;
+        reportProgress?.Invoke(new(ArchiveProgressStage.Moving, total, total, result.Moved));
+        if (sources.Count > 0)
+            reportProgress?.Invoke(new(ArchiveProgressStage.CleaningFolders));
         PruneEmptyDirectories(sources, catalog.OutputFolders.Values, result);
     }
 

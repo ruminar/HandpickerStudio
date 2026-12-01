@@ -329,15 +329,45 @@
     "en": "Images that could not be opened: {0}",
     "zh-Hans": "无法打开的图像：{0} 张"
   },
-  "CommentArchiveChecking": {
-    "ja": "対象を確認中…",
-    "en": "Checking which images can be archived…",
-    "zh-Hans": "正在确认可归档的图像…"
+  "CommentArchiveScanning": {
+    "ja": "OutputとCheckpointを走査中…",
+    "en": "Scanning Output and checkpoints…",
+    "zh-Hans": "正在扫描 Output 和 Checkpoint…"
+  },
+  "CommentArchiveCheckingComments": {
+    "ja": "JPEGコメントと対象条件を確認中… {0:N0} / {1:N0} 枚",
+    "en": "Checking JPEG comments and eligibility… {0:N0} / {1:N0} images",
+    "zh-Hans": "正在检查 JPEG 注释和归档条件… {0:N0} / {1:N0} 张"
+  },
+  "CommentArchiveCheckingCandidates": {
+    "ja": "対象条件を確認中… {0:N0} / {1:N0} 枚",
+    "en": "Checking archive eligibility… {0:N0} / {1:N0} images",
+    "zh-Hans": "正在检查归档条件… {0:N0} / {1:N0} 张"
+  },
+  "CommentArchiveRescanning": {
+    "ja": "移動前にOutputとCheckpointを再走査中…",
+    "en": "Rescanning Output and checkpoints before moving images…",
+    "zh-Hans": "正在移动前重新扫描 Output 和 Checkpoint…"
   },
   "CommentArchiveMoving": {
-    "ja": "対象を再確認してArchive化しています…",
-    "en": "Rechecking and archiving images…",
-    "zh-Hans": "正在复核并归档图像…"
+    "ja": "Archive化中… {0:N0} / {1:N0} 件を処理（移動済み {2:N0} 枚）",
+    "en": "Archiving… {0:N0} / {1:N0} processed ({2:N0} moved)",
+    "zh-Hans": "正在归档… 已处理 {0:N0} / {1:N0} 项（已移动 {2:N0} 张）"
+  },
+  "CommentArchiveWaitingForCopy": {
+    "ja": "コピーして移動するか、確認を待っています…",
+    "en": "Waiting for confirmation to copy and move images…",
+    "zh-Hans": "正在等待确认是否复制并移动图像…"
+  },
+  "CommentArchiveCleaningFolders": {
+    "ja": "空になったOutputフォルダーを整理中…",
+    "en": "Removing empty Output folders…",
+    "zh-Hans": "正在清理空的 Output 文件夹…"
+  },
+  "CommentArchiveCleaningCache": {
+    "ja": "画像キャッシュを整理中…",
+    "en": "Cleaning up the image cache…",
+    "zh-Hans": "正在清理图像缓存…"
   },
   "NoCommentArchiveMatches": {
     "ja": "検索に一致するArchive対象の画像がありません。",

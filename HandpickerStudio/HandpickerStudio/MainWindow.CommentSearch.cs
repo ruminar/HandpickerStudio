@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -230,12 +231,12 @@ public partial class MainWindow
 
     private void CancelCommentArchivePreparation(object sender, RoutedEventArgs e) => commentArchivePreparation?.Cancel();
 
-    private void SetCommentArchiveProgress(string? messageKey, bool canCancel = false)
+    private void SetCommentArchiveProgress(string? message, bool canCancel = false)
     {
-        CommentArchiveProgressText.Text = messageKey is null ? "" : UiText.Get(messageKey);
+        CommentArchiveProgressText.Text = message ?? "";
         CancelCommentArchiveButton.Visibility = canCancel ? Visibility.Visible : Visibility.Collapsed;
-        CommentArchiveProgressBar.IsIndeterminate = messageKey is not null;
-        CommentArchiveProgress.Visibility = messageKey is null ? Visibility.Collapsed : Visibility.Visible;
+        CommentArchiveProgressBar.IsIndeterminate = message is not null;
+        CommentArchiveProgress.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private async Task ArchiveCommentMatchesAsync(bool projectWide)
@@ -267,7 +268,13 @@ public partial class MainWindow
 
         using var preparation = CancellationTokenSource.CreateLinkedTokenSource(windowLifetime.Token);
         bool progressFinished = false;
-        SetCommentArchiveProgress("CommentArchiveChecking", canCancel: true);
+        bool moveInProgress = false;
+        bool waitingForCopyConfirmation = false;
+        string moveStatus = UiText.Get("CommentArchiveRescanning");
+        ArchiveProgressStage? lastReportedStage = null;
+        long lastReportTime = 0;
+        IProgress<ArchiveProgress> progress = new Progress<ArchiveProgress>(ShowProgress);
+        SetCommentArchiveProgress(UiText.Get("CommentArchiveScanning"), canCancel: true);
         try
         {
             commentArchivePreparation = preparation;
@@ -276,8 +283,8 @@ public partial class MainWindow
             try
             {
                 plan = await Task.Run(() => unassigned
-                    ? ArchiveHistory.PlanUnassignedByComment(projects, project, holds, displayedImages, terms, preparation.Token, cache)
-                    : ArchiveHistory.PlanByComment(projects, project, holds, projectWide ? null : displayed, terms, preparation.Token, cache),
+                    ? ArchiveHistory.PlanUnassignedByComment(projects, project, holds, displayedImages, terms, preparation.Token, cache, ReportProgress)
+                    : ArchiveHistory.PlanByComment(projects, project, holds, projectWide ? null : displayed, terms, preparation.Token, cache, ReportProgress),
                     preparation.Token);
                 preparation.Token.ThrowIfCancellationRequested();
             }
@@ -317,12 +324,63 @@ public partial class MainWindow
                     return;
             }
 
-            SetCommentArchiveProgress("CommentArchiveMoving");
+            moveInProgress = true;
+            SetCommentArchiveProgress(moveStatus);
             var cleanup = BeginCacheCleanup();
             await RunOperation(title, CreateArchiveOperation(this, viewModel, project, selection: null, restore: false,
-                cleanup, plan: plan, label: label), keepGallery: true, cleanup: cleanup, workFinished: FinishProgress);
+                cleanup, plan: plan, label: label, reportProgress: ReportProgress, copyConfirmation: ShowCopyConfirmation),
+                keepGallery: true, cleanup: cleanup, workFinished: FinishProgress, cacheCleanupStarted: ShowCacheCleanup);
         }
         finally { FinishProgress(); }
+
+        void ReportProgress(ArchiveProgress update)
+        {
+            long now = Stopwatch.GetTimestamp();
+            if (lastReportedStage == update.Stage && update.Processed != update.Total &&
+                Stopwatch.GetElapsedTime(lastReportTime, now) < TimeSpan.FromMilliseconds(150))
+                return;
+            lastReportedStage = update.Stage;
+            lastReportTime = now;
+            progress.Report(update);
+        }
+
+        void ShowProgress(ArchiveProgress update)
+        {
+            if (progressFinished)
+                return;
+            if (update.Stage is ArchiveProgressStage.Scanning or ArchiveProgressStage.Checking)
+            {
+                if (!ReferenceEquals(commentArchivePreparation, preparation))
+                    return;
+                string message = update.Stage == ArchiveProgressStage.Scanning ? UiText.Get("CommentArchiveScanning") :
+                    UiText.Format(hasFilter ? "CommentArchiveCheckingComments" : "CommentArchiveCheckingCandidates", update.Processed, update.Total);
+                SetCommentArchiveProgress(message, canCancel: true);
+                return;
+            }
+            if (!moveInProgress)
+                return;
+
+            moveStatus = update.Stage switch
+            {
+                ArchiveProgressStage.Moving => UiText.Format("CommentArchiveMoving", update.Processed, update.Total, update.Moved),
+                ArchiveProgressStage.CleaningFolders => UiText.Get("CommentArchiveCleaningFolders"),
+                _ => UiText.Get("CommentArchiveRescanning")
+            };
+            if (!waitingForCopyConfirmation)
+                SetCommentArchiveProgress(moveStatus);
+        }
+
+        void ShowCopyConfirmation(bool waiting)
+        {
+            waitingForCopyConfirmation = waiting;
+            SetCommentArchiveProgress(waiting ? UiText.Get("CommentArchiveWaitingForCopy") : moveStatus);
+        }
+
+        void ShowCacheCleanup()
+        {
+            moveInProgress = false;
+            SetCommentArchiveProgress(UiText.Get("CommentArchiveCleaningCache"));
+        }
 
         void FinishProgress()
         {

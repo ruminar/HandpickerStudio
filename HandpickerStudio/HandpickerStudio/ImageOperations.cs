@@ -81,9 +81,9 @@ internal static class ImageOperations
     }
 
     internal static string PrepareArchiveDestination(ImageEntry image, Checkpoint checkpoint, ImageRoot destinationRoot,
-        string label = ArchiveLabels.Default)
+        string label = ArchiveLabels.Default, Dictionary<(Guid RootId, string CheckpointPath), string>? checkpointFolders = null)
     {
-        string checkpointFolder = PrepareArchive(checkpoint, destinationRoot, label);
+        string checkpointFolder = PrepareArchive(checkpoint, destinationRoot, label, checkpointFolders);
         string relativePath = image.RelativePath;
         int slash = relativePath.IndexOf('/');
         if (image.ArchiveLabel is not null && slash >= 0)
@@ -369,7 +369,8 @@ internal static class ImageOperations
         }
     }
 
-    private static string PrepareArchive(Checkpoint checkpoint, ImageRoot root, string label)
+    private static string PrepareArchive(Checkpoint checkpoint, ImageRoot root, string label,
+        Dictionary<(Guid RootId, string CheckpointPath), string>? checkpointFolders)
     {
         checkpoint.RequireUniquePath();
         if (!root.Enabled || !checkpoint.Project.Roots.Contains(root) || !Directory.Exists(root.OutputPath))
@@ -378,10 +379,20 @@ internal static class ImageOperations
         string archive = ArchiveDirectory.GetPath(checkpoint.Project.Id, root);
         ArchiveDirectory.EnsureExists(root, archive, CancellationToken.None);
         string labelFolder = ArchiveLabels.Prepare(archive, label);
+        var key = (root.Id, checkpoint.RelativePath);
+        if (checkpointFolders?.TryGetValue(key, out string? cached) == true &&
+            string.Equals(Path.GetDirectoryName(cached), labelFolder, StringComparison.OrdinalIgnoreCase) &&
+            Directory.Exists(cached) && FindCheckpointFolders(checkpoint, [new DirectoryInfo(cached)]).Any())
+            return cached;
+
         var directory = new DirectoryInfo(labelFolder);
         string? existing = FindCheckpointFolders(checkpoint, directory.EnumerateDirectories()).FirstOrDefault();
         if (existing is not null)
+        {
+            if (checkpointFolders is not null)
+                checkpointFolders[key] = existing;
             return existing;
+        }
 
         string suffix = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(checkpoint.RelativePath)))[..16];
         string safeName = checkpoint.SafeName[..Math.Min(checkpoint.SafeName.Length, 100)];
@@ -402,6 +413,8 @@ internal static class ImageOperations
         catch (IOException) when (FindCheckpointFolders(checkpoint, [new DirectoryInfo(folder)]).Any()) { }
         finally { RemoveTemporary(temporary); }
 
+        if (checkpointFolders is not null)
+            checkpointFolders[key] = folder;
         return folder;
     }
 

@@ -4,6 +4,10 @@ namespace HandpickerStudio;
 
 internal sealed record ArchiveCandidate(ImageEntry Image, FileStamp Stamp, string? CheckpointFile, OutputFolder Output);
 
+internal enum ArchiveProgressStage { Scanning, Checking, Rescanning, Moving, CleaningFolders }
+
+internal readonly record struct ArchiveProgress(ArchiveProgressStage Stage, int Processed = 0, int Total = 0, int Moved = 0);
+
 internal sealed record CommentArchivePlan(Guid ProjectId, ArchiveCandidate[] Candidates, string[] Warnings, bool UnassignedOnly)
 {
     public int CheckpointCount => Candidates.Select(candidate => candidate.Image.CheckpointPath).OfType<string>()
@@ -13,32 +17,39 @@ internal sealed record CommentArchivePlan(Guid ProjectId, ArchiveCandidate[] Can
 internal static partial class ArchiveHistory
 {
     internal static CommentArchivePlan PlanByComment(Project[] projects, Project project, HeldLabel[] holds,
-        string? checkpointPath, string[] terms, CancellationToken token, PreviewCache? cache = null) =>
-        PlanArchive(projects, project, holds, checkpointPath, false, displayedUnassigned: null, terms, token, cache);
+        string? checkpointPath, string[] terms, CancellationToken token, PreviewCache? cache = null,
+        Action<ArchiveProgress>? reportProgress = null) =>
+        PlanArchive(projects, project, holds, checkpointPath, false, displayedUnassigned: null, terms, token, cache, reportProgress);
 
     internal static CommentArchivePlan PlanUnassignedByComment(Project[] projects, Project project, HeldLabel[] holds,
-        ImageEntry[] displayed, string[] terms, CancellationToken token, PreviewCache? cache = null) =>
+        ImageEntry[] displayed, string[] terms, CancellationToken token, PreviewCache? cache = null,
+        Action<ArchiveProgress>? reportProgress = null) =>
         PlanArchive(projects, project, holds, checkpointPath: null, true,
-            displayed.Where(IsUnassignedOutput).Select(image => image.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase), terms, token, cache);
+            displayed.Where(IsUnassignedOutput).Select(image => image.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase),
+            terms, token, cache, reportProgress);
 
     internal static CommentArchivePlan PlanUnassigned(Project[] projects, Project project, HeldLabel[] holds, CancellationToken token) =>
-        PlanArchive(projects, project, holds, checkpointPath: null, true, displayedUnassigned: null, [], token, cache: null);
+        PlanArchive(projects, project, holds, checkpointPath: null, true, displayedUnassigned: null, [], token, cache: null, reportProgress: null);
 
     private static CommentArchivePlan PlanArchive(Project[] projects, Project project, HeldLabel[] holds,
-        string? checkpointPath, bool unassignedOnly, HashSet<string>? displayedUnassigned, string[] terms, CancellationToken token, PreviewCache? cache)
+        string? checkpointPath, bool unassignedOnly, HashSet<string>? displayedUnassigned, string[] terms, CancellationToken token,
+        PreviewCache? cache, Action<ArchiveProgress>? reportProgress)
     {
         if (displayedUnassigned is { Count: 0 })
             return new(project.Id, [], [], unassignedOnly);
 
+        reportProgress?.Invoke(new(ArchiveProgressStage.Scanning));
         var (catalog, scan) = ScanForArchive(projects, project, holds, token);
         var checkpoints = EligibleCheckpoints(catalog, checkpointPath is null ? null : new(StringComparer.Ordinal) { checkpointPath });
         var candidates = new List<ArchiveCandidate>();
         bool filterByComment = terms.Length != 0;
         int unreadable = 0;
         var today = DateOnly.FromDateTime(DateTime.Today);
-        foreach (var image in scan.Images)
+        for (int index = 0; index < scan.Images.Length; index++)
         {
             token.ThrowIfCancellationRequested();
+            reportProgress?.Invoke(new(ArchiveProgressStage.Checking, index, scan.Images.Length));
+            var image = scan.Images[index];
             Checkpoint? checkpoint = null;
             bool eligible = unassignedOnly
                 ? (displayedUnassigned is null || displayedUnassigned.Contains(image.FullPath)) && HasUnassignedArchiveDate(image, today)
@@ -66,6 +77,7 @@ internal static partial class ArchiveHistory
             catch (Exception error) when (JpegComments.IsReadError(error)) { unreadable++; }
         }
 
+        reportProgress?.Invoke(new(ArchiveProgressStage.Checking, scan.Images.Length, scan.Images.Length));
         var warnings = catalog.Warnings.Concat(scan.Warnings).Distinct().ToList();
         if (unreadable > 0)
             warnings.Add(UiText.Format(filterByComment ? "JpegCommentsUnreadable" : "ArchiveImagesUnreadable", unreadable));
