@@ -9,11 +9,12 @@ internal static partial class ArchiveHistory
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     internal sealed record Receipt(Guid RootId, string? CheckpointPath, string OutputPath, string ArchivePath,
-        string OutputLocation, FileStamp ArchiveStamp);
+        string OutputLocation, FileStamp ArchiveStamp, string? ArchiveLabel = null);
 
     internal static string? Run(string historyBase, Project[] projects, Project project, HeldLabel[] holds,
         HashSet<string>? selection, bool restore, Func<string, string, bool> confirmCopy, PreviewCache.RemovalBatch? cleanup,
-        bool quiet = false, CommentArchivePlan? plan = null, UnassignedRestorePlan? restorePlan = null)
+        bool quiet = false, CommentArchivePlan? plan = null, ArchiveRestorePlan? restorePlan = null,
+        string label = ArchiveLabels.Default)
     {
         if (plan is not null && (restore || plan.ProjectId != project.Id || plan.Candidates.Length == 0 ||
             plan.UnassignedOnly && selection is not null))
@@ -32,13 +33,13 @@ internal static partial class ArchiveHistory
         if (restore)
             Restore(history, projects, project, selection, confirmCopy, cleanup, result, restorePlan);
         else
-            Archive(history, projects, project, holds, selection, confirmCopy, cleanup, result, plan);
+            Archive(history, projects, project, holds, selection, confirmCopy, cleanup, result, plan, ArchiveLabels.Normalize(label));
         return quiet && !result.HasWarnings ? null : result.Format(restore, plan is not null || restorePlan is not null);
     }
 
     private static void Archive(string history, Project[] projects, Project project, HeldLabel[] holds,
         HashSet<string>? selection, Func<string, string, bool> confirmCopy, PreviewCache.RemovalBatch? cleanup, Result result,
-        CommentArchivePlan? plan)
+        CommentArchivePlan? plan, string label)
     {
         var (catalog, scan) = ScanForArchive(projects, project, holds, CancellationToken.None);
         foreach (string warning in (plan?.Warnings ?? []).Concat(catalog.Warnings).Concat(scan.Warnings).Distinct())
@@ -77,13 +78,13 @@ internal static partial class ArchiveHistory
                     continue;
 
                 pending?.Remove(image.FullPath);
-                string destination = checkpoint is null ? ImageOperations.PrepareUnassignedArchiveDestination(project, image) :
-                    ImageOperations.PrepareArchiveDestination(image, checkpoint, image.Root);
+                string destination = checkpoint is null ? ImageOperations.PrepareUnassignedArchiveDestination(project, image, label) :
+                    ImageOperations.PrepareArchiveDestination(image, checkpoint, image.Root, label);
                 if (Exists(destination))
                     throw new IOException(UiText.Format("AFileWithTheSameNameExistsIn", destination));
 
                 string receiptPath = Path.Combine(history, $"{Guid.NewGuid():N}.json");
-                var receipt = new Receipt(image.Root.Id, image.CheckpointPath, image.FullPath, destination, resolvedOutput, file.Stamp);
+                var receipt = new Receipt(image.Root.Id, image.CheckpointPath, image.FullPath, destination, resolvedOutput, file.Stamp, label);
                 WriteReceipt(receiptPath, receipt);
                 try
                 {
@@ -128,7 +129,7 @@ internal static partial class ArchiveHistory
     }
 
     private static void Restore(string history, Project[] projects, Project project, HashSet<string>? selection,
-        Func<string, string, bool> confirmCopy, PreviewCache.RemovalBatch? cleanup, Result result, UnassignedRestorePlan? plan)
+        Func<string, string, bool> confirmCopy, PreviewCache.RemovalBatch? cleanup, Result result, ArchiveRestorePlan? plan)
     {
         var referenceRoots = ReferenceRootCheck.Inspect(project, CancellationToken.None);
         var roots = project.Roots.Where(root => root.Enabled).ToDictionary(root => root.Id);
@@ -143,7 +144,7 @@ internal static partial class ArchiveHistory
             {
                 var receipt = ReadReceipt(receiptPath, history);
                 var candidate = approved?.GetValueOrDefault(receiptPath);
-                if (candidate is not null && (receipt != candidate.Receipt || receipt.CheckpointPath is not null))
+                if (candidate is not null && receipt != candidate.Receipt)
                 {
                     result.Skipped++;
                     continue;
@@ -184,7 +185,7 @@ internal static partial class ArchiveHistory
                     MoveWithCache(cleanup, file, receipt.ArchivePath, receipt.OutputPath, output, confirmCopy);
                 }
                 result.Moved++;
-                sources.Add(new(Path.GetDirectoryName(receipt.ArchivePath)!, archive, archiveLocation, receipt.CheckpointPath));
+                sources.Add(new(Path.GetDirectoryName(receipt.ArchivePath)!, archive, archiveLocation, receipt.CheckpointPath, receipt.ArchiveLabel));
                 File.Delete(receiptPath);
             }
             catch (Exception error) when (IsFileError(error))
@@ -215,14 +216,22 @@ internal static partial class ArchiveHistory
         string output = root.OutputPath;
         RequireFileBelow(receipt.OutputPath, output);
         RequireFileBelow(receipt.ArchivePath, archive);
-        if (receipt.CheckpointPath is null &&
-            !receipt.ArchivePath.Equals(Path.Combine(archive, ArchiveDirectory.UnassignedFolderName,
-                Path.GetRelativePath(output, receipt.OutputPath)), StringComparison.OrdinalIgnoreCase))
-            throw new IOException(UiText.Get("TheRecordedPathsDoNotMatchTheCurrent"));
         if (!Directory.Exists(output) || !Directory.Exists(archive))
             throw new IOException(UiText.Format("CouldNotAccessOutputOrArchive", receipt.OutputPath));
         ArchiveDirectory.RequireManagedDirectory(Path.GetDirectoryName(archive)!);
         ArchiveDirectory.RequireManagedDirectory(archive);
+        string relative = Path.GetRelativePath(archive, receipt.ArchivePath);
+        string[] parts = relative.Split(Path.DirectorySeparatorChar);
+        int ownerIndex = receipt.ArchiveLabel is null ? 0 : 1;
+        if (parts.Length < ownerIndex + 2 || parts[ownerIndex].StartsWith('★') ||
+            (receipt.ArchiveLabel is { } label
+                ? !parts[0].Equals(ArchiveLabels.Normalize(label), StringComparison.OrdinalIgnoreCase) ||
+                    !ArchiveLabels.IsLabelFolder(Path.Combine(archive, parts[0]))
+                : ArchiveLabels.IsLabelFolder(Path.Combine(archive, parts[0]))) ||
+            (receipt.CheckpointPath is null &&
+                (!parts[ownerIndex].Equals(ArchiveDirectory.UnassignedFolderName, StringComparison.OrdinalIgnoreCase) ||
+                    !Path.Combine(parts[(ownerIndex + 1)..]).Equals(Path.GetRelativePath(output, receipt.OutputPath), StringComparison.OrdinalIgnoreCase))))
+            throw new IOException(UiText.Get("TheRecordedPathsDoNotMatchTheCurrent"));
         string location = CatalogService.ResolveExistingDirectory(archive);
         if (!CatalogService.ResolveExistingDirectory(output).Equals(receipt.OutputLocation, StringComparison.OrdinalIgnoreCase) ||
             WorkspacePaths.Overlap(receipt.OutputLocation, location))

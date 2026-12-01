@@ -45,7 +45,7 @@ public partial class MainWindow : Window
             Guid? startupProject = viewModel.SelectedProject?.Id;
             await initialize;
             if (IsLoaded && viewModel.SelectedProject is { } project && project.Id == startupProject &&
-                viewModel.GetArchivePreference(project.Id).Automatic)
+                viewModel.GetArchivePreference(project.Id).Automatic && !viewModel.HasLegacyArchiveImages)
                 await RunArchiveAsync(project, selection: null, restore: false, automatic: true);
         }
         finally { startupRunning = false; }
@@ -209,7 +209,7 @@ public partial class MainWindow : Window
 
     private void ShowReport(string title, string text) => ShowReport(this, title, text);
 
-    private static bool ShowReport(Window owner, string title, string text, string? action = null)
+    private static bool ShowReport(Window owner, string title, string text, string? action = null, ArchiveLabelInput? archiveLabel = null)
     {
         var report = new Window
         {
@@ -229,6 +229,8 @@ public partial class MainWindow : Window
         if (action is not null)
         {
             var confirm = new Button { Content = action, Margin = new Thickness(0, 0, 8, 0) };
+            if (archiveLabel is not null)
+                confirm.SetBinding(IsEnabledProperty, new System.Windows.Data.Binding(nameof(ArchiveLabelInput.IsValid)) { Source = archiveLabel });
             confirm.Click += (_, _) => report.DialogResult = true;
             actions.Children.Add(confirm);
         }
@@ -236,6 +238,12 @@ public partial class MainWindow : Window
         actions.Children.Add(close);
         DockPanel.SetDock(actions, Dock.Bottom);
         panel.Children.Add(actions);
+        if (archiveLabel is not null)
+        {
+            var field = archiveLabel.CreateField();
+            DockPanel.SetDock(field, Dock.Top);
+            panel.Children.Add(field);
+        }
         panel.Children.Add(new TextBox
         {
             Text = text, IsReadOnly = true, TextWrapping = TextWrapping.Wrap,

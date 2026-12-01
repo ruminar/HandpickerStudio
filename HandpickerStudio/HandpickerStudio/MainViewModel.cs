@@ -63,6 +63,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     public bool IsGalleryEmpty => Images.Length == 0;
     public string EmptyGalleryMessage => SelectedProject is null ? UiText.Get("AddAProjectToGetStarted") : IsLoading ? UiText.Get("Scanning") :
         IsSearchingComments ? UiText.Get("JpegCommentSearching") :
+        !ShowOutput && ArchiveSourcesChecked == false ? UiText.Get("NoGallerySourcesSelected") :
         selectedCheckpoint is null && !showingUnresolved ? UiText.Get("SelectACheckpointFromTheListOnThe") : UiText.Get("NoImagesToDisplay");
 
     public Project? SelectedProject
@@ -283,6 +284,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         hasScannedImages = false;
         if (!keepGallery)
             allImages = [];
+        if (archiveFilterProject != project?.Id)
+            RefreshArchiveSources([]);
         Roots = project?.Roots.Select(root => new RootStatus(root, root.Enabled ? UiText.Get("Checking") : UiText.Get("DisabledConnectionUnchecked"))).ToArray() ?? [];
         CollisionReport = "";
         scanWarnings = [];
@@ -315,6 +318,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             var scan = await Task.Run(() => CatalogService.ReadImages(project, catalog, heldLabels, token), token);
             token.ThrowIfCancellationRequested();
             allImages = scan.Images;
+            RefreshArchiveSources(scan.LegacyArchiveImages);
             hasScannedImages = true;
             Roots = scan.Roots;
             scanWarnings = catalog.Warnings.Concat(scan.Warnings).ToArray();

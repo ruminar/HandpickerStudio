@@ -126,7 +126,7 @@
                     </Button>
                     <Button x:Name="AppUpdateButton" Content="{loc:Text CheckForUpdates}" Click="CheckForAppUpdate" Margin="0,0,6,0" />
                     <Button Content="{loc:Text AppSettings}" Click="EditAppearance" IsEnabled="{Binding CanSave}" Margin="0,0,6,0" />
-                    <ToggleButton x:Name="CommentPaneToggle" Content="{loc:Text JpegComments}" Click="ToggleCommentPane" />
+                    <ToggleButton x:Name="CommentPaneToggle" Content="{loc:Text ImageFilterPane}" Click="ToggleCommentPane" />
                 </WrapPanel>
             </DockPanel>
         </Border>
@@ -141,6 +141,9 @@
                         Visibility="{Binding HasWarnings, Converter={StaticResource BooleanVisibility}}" />
                 <Button DockPanel.Dock="Left" Content="{loc:Text NameConflicts}" Click="ShowCollisions" Foreground="{DynamicResource WarningBrush}"
                         Visibility="{Binding HasCollisions, Converter={StaticResource BooleanVisibility}}" />
+                <Button DockPanel.Dock="Left" Content="{Binding LegacyArchiveNotice}" Click="RestoreLegacyArchive" Margin="8,0,0,0"
+                        Foreground="{DynamicResource WarningBrush}"
+                        Visibility="{Binding HasLegacyArchiveImages, Converter={StaticResource BooleanVisibility}}" />
                 <TextBlock />
             </DockPanel>
         </Border>
@@ -231,13 +234,13 @@
                                 <ComboBoxItem Content="{loc:Text ImagesNewestFirst}" Tag="{x:Static local:GalleryImageOrder.NewestFirst}" />
                                 <ComboBoxItem Content="{loc:Text ImagesOldestFirst}" Tag="{x:Static local:GalleryImageOrder.OldestFirst}" />
                             </ComboBox>
-                            <ComboBox x:Name="GalleryScopePicker" SelectedValuePath="Tag" Margin="0,0,8,0" VerticalAlignment="Center"
-                                      QueryCursor="SetGalleryPickerCursor"
-                                      AutomationProperties.Name="{loc:Text GalleryImageScope}" SelectedValue="{Binding GalleryScope, Mode=TwoWay}">
-                                <ComboBoxItem Content="{loc:Text AllGalleryImages}" Tag="{x:Static local:GalleryImageScope.All}" />
-                                <ComboBoxItem Content="Output" Tag="{x:Static local:GalleryImageScope.Output}" />
-                                <ComboBoxItem Content="Archive" Tag="{x:Static local:GalleryImageScope.Archive}" />
-                            </ComboBox>
+                            <Button Content="{Binding GalleryScopeCaption}" Click="OpenImageSources" Margin="0,0,8,0"
+                                    MaxWidth="180" VerticalAlignment="Center" ToolTip="{Binding GalleryScopeCaption}"
+                                    AutomationProperties.Name="{loc:Text GalleryImageScope}">
+                                <Button.ContentTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" /></DataTemplate>
+                                </Button.ContentTemplate>
+                            </Button>
                             <ComboBox x:Name="GalleryViewPicker" VerticalAlignment="Center" MinWidth="106" Margin="0,0,8,0"
                                       QueryCursor="SetGalleryPickerCursor"
                                       AutomationProperties.Name="{loc:Text ImageLayout}" ToolTip="{loc:Text CtrlMouseWheelResizesTiles}"
@@ -387,92 +390,121 @@
                 </DockPanel>
                 </Border>
                 <GridSplitter x:Name="CommentPaneSplitter" Grid.Column="1" Style="{StaticResource PaneWidthSplitterStyle}" Visibility="Collapsed"
-                              ToolTip="{loc:Text ResizeJpegCommentPane}" AutomationProperties.Name="{loc:Text ResizeJpegCommentPane}" />
+                              ToolTip="{loc:Text ResizeImageFilter}" AutomationProperties.Name="{loc:Text ResizeImageFilter}" />
                 <Border x:Name="CommentPane" Grid.Column="2" Padding="12" Visibility="Collapsed"
                         Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
-                    <ScrollViewer x:Name="CommentPaneScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <Grid MinHeight="{Binding ViewportHeight, ElementName=CommentPaneScroll}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" MinHeight="56" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <StackPanel>
-                                <TextBlock Text="{loc:Text JpegCommentSearch}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                <TextBlock Text="{loc:Text JpegCommentAnd}" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,7" />
-                                <ItemsControl x:Name="CommentConditions">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <StackPanel Margin="0,0,0,5">
-                                                <DockPanel SizeChanged="ArrangeCommentCondition">
-                                                    <WrapPanel DockPanel.Dock="Right" Margin="0,2,0,0">
-                                                        <ToggleButton Content="{loc:Text Apply}" MinWidth="0" Padding="6,3" Margin="4,0,0,0"
-                                                                      IsChecked="{Binding IsApplied, Mode=OneWay}" IsEnabled="{Binding CanToggle}"
-                                                                      Click="ToggleCommentCondition" />
-                                                        <Button Content="−" MinWidth="0" Padding="6,3" Margin="4,0,0,0"
-                                                                AutomationProperties.Name="{loc:Text RemoveJpegCondition}" ToolTip="{loc:Text RemoveJpegCondition}"
-                                                                Click="RemoveCommentCondition" />
-                                                    </WrapPanel>
-                                                    <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Padding="5,3"
-                                                             AutomationProperties.Name="{loc:Text JpegSearchCondition}" AcceptsReturn="False"
-                                                             PreviewKeyDown="CommitCommentCondition" DataObject.Pasting="PasteCommentCondition" />
-                                                </DockPanel>
-                                                <TextBlock Text="{loc:Text JpegConditionPending}" TextWrapping="Wrap"
-                                                           Foreground="{DynamicResource WarningBrush}"
-                                                           Visibility="{Binding HasPendingEdit, Converter={StaticResource BooleanVisibility}}" />
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <WrapPanel Margin="0,0,0,8">
-                                    <ToggleButton Content="{loc:Text JpegFilterSwitch}" Click="ToggleCommentFilter" Margin="0,0,4,4"
-                                                  IsChecked="{Binding HasCommentFilter, Mode=OneWay}" IsEnabled="{Binding HasConfiguredCommentFilter}" />
-                                    <Button Content="{loc:Text ClearJpegSearch}" Click="ClearCommentSearch" Margin="0,0,4,4" />
-                                    <Button x:Name="AddCommentConditionButton" Content="＋" Click="AddCommentCondition" Margin="0,0,0,4"
-                                            AutomationProperties.Name="{loc:Text AddJpegCondition}" ToolTip="{loc:Text AddJpegCondition}" />
-                                </WrapPanel>
-                                <TextBlock Text="{Binding CommentSearchWarning}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,0,0,8">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding CommentSearchWarning}" Value="">
-                                                    <Setter Property="Visibility" Value="Collapsed" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                            </StackPanel>
-                            <DockPanel Grid.Row="1">
-                                <TextBlock DockPanel.Dock="Top" Text="{loc:Text SelectedJpegComment}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,5" />
-                                <!-- Size the text box after layout so long comments do not expand the outer scroller. -->
-                                <Canvas x:Name="CommentTextArea" MinHeight="72" ClipToBounds="True">
-                                    <TextBox x:Name="SelectedCommentText" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
-                                             Width="{Binding ActualWidth, ElementName=CommentTextArea}"
-                                             Height="{Binding ActualHeight, ElementName=CommentTextArea}"
-                                             VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
-                                             AutomationProperties.Name="{loc:Text SelectedJpegComment}" />
-                                </Canvas>
-                            </DockPanel>
-                            <StackPanel Grid.Row="2" Margin="0,8,0,0">
-                                <Button x:Name="ArchiveCommentMatchesCheckpoint" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                        Click="ArchiveCommentMatchesForCheckpoint" IsEnabled="False" Margin="0,0,0,5">
-                                    <TextBlock Text="{Binding ArchiveCurrentViewLabel}" TextWrapping="Wrap" TextAlignment="Center" />
-                                </Button>
-                                <Button x:Name="ArchiveCommentMatchesProject" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                        Click="ArchiveCommentMatchesForProject" IsEnabled="False">
-                                    <TextBlock Text="{Binding ArchiveProjectLabel}" TextWrapping="Wrap" TextAlignment="Center" />
-                                </Button>
-                                <DockPanel x:Name="CommentArchiveProgress" Visibility="Collapsed" Margin="0,6,0,0">
-                                    <Button DockPanel.Dock="Right" Content="{loc:Text Cancel}" Click="CancelCommentArchivePreparation" Margin="5,0,0,0" />
+                    <TabControl x:Name="ImageFilterTabs" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                        <TabItem Header="{loc:Text JpegCommentSearch}">
+                            <ScrollViewer x:Name="CommentPaneScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <Grid MinHeight="{Binding ViewportHeight, ElementName=CommentPaneScroll}">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" MinHeight="56" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
                                     <StackPanel>
-                                        <TextBlock Text="{loc:Text CommentArchiveChecking}" TextWrapping="Wrap" />
-                                        <ProgressBar IsIndeterminate="True" Height="3" Margin="0,4,0,0" />
+                                        <TextBlock Text="{loc:Text JpegCommentAnd}" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,7" />
+                                        <ItemsControl x:Name="CommentConditions">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Margin="0,0,0,5">
+                                                        <DockPanel SizeChanged="ArrangeCommentCondition">
+                                                            <WrapPanel DockPanel.Dock="Right" Margin="0,2,0,0">
+                                                                <ToggleButton Content="{loc:Text Apply}" MinWidth="0" Padding="6,3" Margin="4,0,0,0"
+                                                                              IsChecked="{Binding IsApplied, Mode=OneWay}" IsEnabled="{Binding CanToggle}"
+                                                                              Click="ToggleCommentCondition" />
+                                                                <Button Content="−" MinWidth="0" Padding="6,3" Margin="4,0,0,0"
+                                                                        AutomationProperties.Name="{loc:Text RemoveJpegCondition}" ToolTip="{loc:Text RemoveJpegCondition}"
+                                                                        Click="RemoveCommentCondition" />
+                                                            </WrapPanel>
+                                                            <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" Padding="5,3"
+                                                                     AutomationProperties.Name="{loc:Text JpegSearchCondition}" AcceptsReturn="False"
+                                                                     PreviewKeyDown="CommitCommentCondition" DataObject.Pasting="PasteCommentCondition" />
+                                                        </DockPanel>
+                                                        <TextBlock Text="{loc:Text JpegConditionPending}" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource WarningBrush}"
+                                                                   Visibility="{Binding HasPendingEdit, Converter={StaticResource BooleanVisibility}}" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <WrapPanel Margin="0,0,0,8">
+                                            <ToggleButton Content="{loc:Text JpegFilterSwitch}" Click="ToggleCommentFilter" Margin="0,0,4,4"
+                                                          IsChecked="{Binding HasCommentFilter, Mode=OneWay}" IsEnabled="{Binding HasConfiguredCommentFilter}" />
+                                            <Button Content="{loc:Text ClearJpegSearch}" Click="ClearCommentSearch" Margin="0,0,4,4" />
+                                            <Button x:Name="AddCommentConditionButton" Content="＋" Click="AddCommentCondition" Margin="0,0,0,4"
+                                                    AutomationProperties.Name="{loc:Text AddJpegCondition}" ToolTip="{loc:Text AddJpegCondition}" />
+                                        </WrapPanel>
+                                        <TextBlock Text="{Binding CommentSearchWarning}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,0,0,8">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding CommentSearchWarning}" Value="">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
                                     </StackPanel>
-                                </DockPanel>
-                            </StackPanel>
-                        </Grid>
-                    </ScrollViewer>
+                                    <DockPanel Grid.Row="1">
+                                        <TextBlock DockPanel.Dock="Top" Text="{loc:Text SelectedJpegComment}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,5" />
+                                        <!-- Size the text box after layout so long comments do not expand the outer scroller. -->
+                                        <Canvas x:Name="CommentTextArea" MinHeight="72" ClipToBounds="True">
+                                            <TextBox x:Name="SelectedCommentText" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                                                     Width="{Binding ActualWidth, ElementName=CommentTextArea}"
+                                                     Height="{Binding ActualHeight, ElementName=CommentTextArea}"
+                                                     VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
+                                                     AutomationProperties.Name="{loc:Text SelectedJpegComment}" />
+                                        </Canvas>
+                                    </DockPanel>
+                                    <StackPanel Grid.Row="2" Margin="0,8,0,0">
+                                        <Button x:Name="ArchiveCommentMatchesCheckpoint" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                Click="ArchiveCommentMatchesForCheckpoint" IsEnabled="False" Margin="0,0,0,5">
+                                            <TextBlock Text="{Binding ArchiveCurrentViewLabel}" TextWrapping="Wrap" TextAlignment="Center" />
+                                        </Button>
+                                        <Button x:Name="ArchiveCommentMatchesProject" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                                Click="ArchiveCommentMatchesForProject" IsEnabled="False">
+                                            <TextBlock Text="{Binding ArchiveProjectLabel}" TextWrapping="Wrap" TextAlignment="Center" />
+                                        </Button>
+                                        <DockPanel x:Name="CommentArchiveProgress" Visibility="Collapsed" Margin="0,6,0,0">
+                                            <Button DockPanel.Dock="Right" Content="{loc:Text Cancel}" Click="CancelCommentArchivePreparation" Margin="5,0,0,0" />
+                                            <StackPanel>
+                                                <TextBlock Text="{loc:Text CommentArchiveChecking}" TextWrapping="Wrap" />
+                                                <ProgressBar IsIndeterminate="True" Height="3" Margin="0,4,0,0" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </ScrollViewer>
+                        </TabItem>
+                        <TabItem x:Name="ImageSourcesTab" Header="{loc:Text DisplayedImages}">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel Margin="4,6,4,0">
+                                        <CheckBox Content="{Binding OutputSourceCaption}" IsChecked="{Binding ShowOutput, Mode=OneWay}"
+                                                  Click="ToggleOutputSource" Margin="0,0,0,5" />
+                                        <CheckBox Content="{Binding ArchiveSourceCaption}" IsChecked="{Binding ArchiveSourcesChecked, Mode=OneWay}"
+                                                  Click="ToggleArchiveSources" Margin="0,0,0,4" />
+                                        <ItemsControl ItemsSource="{Binding ArchiveLabelsInProject}" Margin="18,0,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <CheckBox Content="{Binding Caption}" IsChecked="{Binding IsShown, Mode=OneWay}"
+                                                              Click="ToggleArchiveSource" ContextMenuOpening="PrepareLabelRestoreMenu"
+                                                              Margin="0,0,0,4" ToolTip="{Binding Caption}">
+                                                        <CheckBox.ContextMenu>
+                                                            <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                                <MenuItem Header="{loc:Text UndoLabelArchive}" Click="RestoreArchiveLabel"
+                                                                          Tag="{Binding}" />
+                                                            </ContextMenu>
+                                                        </CheckBox.ContextMenu>
+                                                    </CheckBox>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                    </TabControl>
                 </Border>
             </Grid>
         </Grid>

@@ -27,7 +27,8 @@ internal sealed record RootStatus(ImageRoot Root, string Status)
 }
 
 internal sealed record ImageEntry(string FullPath, string RelativePath, string Location, string? CheckpointPath, string? Problem,
-    ImageRoot Root, bool FromArchive, string[] PossibleOwners, HeldLabel[]? LegacyHolds = null, ImageVersion? ContentVersion = null)
+    ImageRoot Root, bool FromArchive, string[] PossibleOwners, HeldLabel[]? LegacyHolds = null, ImageVersion? ContentVersion = null,
+    string? ArchiveLabel = null)
 {
     private static readonly long UnknownCreationTime = DateTime.FromFileTimeUtc(0).Ticks;
     public string Name => Path.GetFileName(FullPath);
@@ -45,7 +46,7 @@ internal sealed record Catalog(Checkpoint[] Checkpoints, CheckpointGroup[] Group
 
 internal sealed record OutputFolder(string Location, string PhysicalPath, string HoldPath);
 
-internal sealed record ImageScan(ImageEntry[] Images, RootStatus[] Roots, string[] Warnings);
+internal sealed record ImageScan(ImageEntry[] Images, RootStatus[] Roots, string[] Warnings, string[] LegacyArchiveImages);
 
 internal static partial class CatalogService
 {
@@ -276,6 +277,7 @@ internal static partial class CatalogService
         bool includeArchive = true)
     {
         List<ImageEntry> images = [];
+        List<string> legacy = [];
         List<RootStatus> roots = [];
         var referenceRoots = ReferenceRootCheck.Inspect(active, token);
         var warnings = referenceRoots.Conflicts.Select(conflict => conflict.Message).ToList();
@@ -303,7 +305,7 @@ internal static partial class CatalogService
             if (referenceRoots.ArchiveErrors.TryGetValue(root.Id, out var archiveError))
                 warnings.Add(archiveError);
             else if (includeArchive)
-                ReadArchive(active.Id, root, catalog.Checkpoints, images, warnings, outputAvailable, token);
+                ReadArchive(active.Id, root, catalog.Checkpoints, images, legacy, warnings, outputAvailable, token);
             if (!outputAvailable || (!includeArchive && archiveError is not null))
             {
                 roots.Add(new(root, !outputAvailable ? UiText.Get("CouldNotVerifyOutput") : UiText.Get("CouldNotVerifyArchive")));
@@ -353,7 +355,7 @@ internal static partial class CatalogService
             roots.Add(new(root, previousWarnings == warnings.Count ? UiText.Get("Connected") : UiText.Get("SomeItemsCouldNotBeRead")));
         }
 
-        return new(OrderImages(images), roots.ToArray(), warnings.Distinct().ToArray());
+        return new(OrderImages(images), roots.ToArray(), warnings.Distinct().ToArray(), legacy.ToArray());
     }
 
     internal static ImageEntry[] OrderImages(IEnumerable<ImageEntry> images, GalleryImageOrder order = GalleryImageOrder.Lexical)
@@ -370,7 +372,7 @@ internal static partial class CatalogService
     }
 
     private static void ReadArchive(Guid projectId, ImageRoot root, Checkpoint[] checkpoints,
-        List<ImageEntry> images, List<string> warnings, bool prepare, CancellationToken token)
+        List<ImageEntry> images, List<string> legacy, List<string> warnings, bool prepare, CancellationToken token)
     {
         string archive = ArchiveDirectory.GetPath(projectId, root);
         try
@@ -408,6 +410,7 @@ internal static partial class CatalogService
             return;
 
         var owners = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        var labels = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         foreach (var file in EnumerateFileInfo(archive, error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), token))
         {
             string path = file.FullName;
@@ -415,26 +418,37 @@ internal static partial class CatalogService
                 continue;
 
             string relativePath = RelativePath(archive, path);
-            int separator = relativePath.IndexOf('/');
-            string? owner = null;
-            bool unclassified = false;
-            if (separator >= 0)
+            string[] parts = relativePath.Split('/', 3);
+            if (parts[0].StartsWith('★'))
+                continue;
+            if (parts.Length == 1)
             {
-                string directory = relativePath[..separator];
-                if (directory.StartsWith('★'))
-                    continue;
-                if (!owners.TryGetValue(directory, out owner))
-                {
-                    owner = ReadOwner(Path.Combine(archive, directory));
-                    owners.Add(directory, owner);
-                }
-                unclassified = owner is null && directory.Equals(ArchiveDirectory.UnassignedFolderName, StringComparison.OrdinalIgnoreCase);
+                legacy.Add(path);
+                continue;
             }
-
-            images.Add(new(path, relativePath, $"{root.Name} / archive", owner,
+            string label = parts[0];
+            if (!labels.TryGetValue(label, out bool labelled))
+            {
+                try { labelled = ArchiveLabels.IsLabelFolder(Path.Combine(archive, label)); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                { warnings.Add(UiText.Format("ArchiveFor", root.Name, error.Message)); }
+                labels.Add(label, labelled);
+            }
+            if (!labelled)
+            {
+                legacy.Add(path);
+                continue;
+            }
+            if (parts.Length < 3 || parts[1].StartsWith('★'))
+                continue;
+            string directory = Path.Combine(archive, label, parts[1]);
+            if (!owners.TryGetValue(directory, out string? owner))
+                owners.Add(directory, owner = ReadOwner(directory));
+            bool unclassified = owner is null && parts[1].Equals(ArchiveDirectory.UnassignedFolderName, StringComparison.OrdinalIgnoreCase);
+            images.Add(new(path, relativePath, $"{root.Name} / Archive / {label}", owner,
                 owner is null ? UiText.Get(unclassified ? "ArchivedAsUnassigned" : "CouldNotDetermineWhichCheckpointOwnsTheArchived") : null,
                 root, true, owner is null ? [] : [owner],
-                ContentVersion: ReadImageVersion(file)));
+                ContentVersion: ReadImageVersion(file), ArchiveLabel: label));
         }
     }
 

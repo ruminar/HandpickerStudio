@@ -1,14 +1,11 @@
 namespace HandpickerStudio;
 
-internal enum GalleryImageScope { All, Output, Archive }
-
 internal sealed partial class MainViewModel
 {
     private ImageEntry[] galleryCandidates = [];
     private string[] configuredCommentTerms = [];
     private bool commentFilterPaused;
     private CancellationTokenSource? commentSearch;
-    private GalleryImageScope galleryScope;
     private GalleryImageOrder galleryOrder;
 
     public GalleryImageOrder GalleryOrder
@@ -25,24 +22,6 @@ internal sealed partial class MainViewModel
         }
     }
 
-    public GalleryImageScope GalleryScope
-    {
-        get => galleryScope;
-        set
-        {
-            if (galleryScope == value)
-                return;
-
-            galleryScope = value;
-            Changed(nameof(GalleryScope));
-            Changed(nameof(ShowArchiveMarks));
-            SetGalleryImages(Images.Where(ImageLocationVisible).ToArray(), preserveSelection: true);
-            _ = ProjectGalleryAsync(preserveSelection: true);
-        }
-    }
-
-    internal bool ShowOutput => galleryScope != GalleryImageScope.Archive;
-    public bool ShowArchiveMarks => galleryScope == GalleryImageScope.All;
     public bool HasConfiguredCommentFilter => configuredCommentTerms.Length > 0;
     public bool HasCommentFilter => HasConfiguredCommentFilter && !commentFilterPaused;
     public string ArchiveCurrentViewLabel => UiText.Get((IsShowingUnassigned, HasCommentFilter) switch
@@ -109,8 +88,6 @@ internal sealed partial class MainViewModel
         else
             Changed(nameof(CommentSearchStatus));
     }
-
-    private bool ImageLocationVisible(ImageEntry image) => image.FromArchive ? galleryScope != GalleryImageScope.Output : ShowOutput;
 
     private async Task ProjectGalleryAsync(bool preserveSelection)
     {

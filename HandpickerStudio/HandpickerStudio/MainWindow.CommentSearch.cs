@@ -190,7 +190,7 @@ public partial class MainWindow
                 _ = ShowSelectedCommentAsync();
                 break;
             case nameof(MainViewModel.IsLoading) when viewModel.IsLoading:
-            case nameof(MainViewModel.GalleryScope):
+            case nameof(MainViewModel.GalleryScopeCaption):
                 commentArchivePreparation?.Cancel();
                 break;
             case nameof(MainViewModel.IsLoading):
@@ -241,6 +241,7 @@ public partial class MainWindow
         var holds = viewModel.HeldLabels;
         var terms = viewModel.CommentTerms;
         bool hasFilter = terms.Length != 0;
+        string label = ArchiveLabels.Default;
         var cache = viewModel.GalleryCache;
         var displayedImages = viewModel.Images;
         if (projectWide)
@@ -248,7 +249,7 @@ public partial class MainWindow
             string scope = UiText.Format(hasFilter ? "CommentArchiveProjectConfirmation" : "ArchiveAllProjectConfirmation", project.Name) +
                 Environment.NewLine +
                 UiText.Get("CommentArchiveIncludesOtherCheckpoints");
-            if (!ShowReport(this, title, WithUnfilteredNotice(scope), UiText.Get("RunArchive")) || !StillApplicable())
+            if (!ConfirmCommentArchive(title, WithUnfilteredNotice(scope), hasFilter, out label) || !StillApplicable())
                 return;
         }
 
@@ -297,13 +298,13 @@ public partial class MainWindow
                         .Distinct(StringComparer.OrdinalIgnoreCase))
                 : UiText.Format("CommentArchiveConfirmation", project.Name, plan.CheckpointCount, plan.Candidates.Length) +
                     Environment.NewLine + displayed;
-            if (!ShowReport(this, title, WithWarnings(WithUnfilteredNotice(message)), UiText.Get("RunArchive")) || !StillApplicable())
+            if (!ConfirmCommentArchive(title, WithWarnings(WithUnfilteredNotice(message)), hasFilter, out label) || !StillApplicable())
                 return;
         }
 
         var cleanup = BeginCacheCleanup();
         await RunOperation(title, CreateArchiveOperation(this, viewModel, project, selection: null, restore: false,
-            cleanup, plan: plan), keepGallery: true, cleanup: cleanup);
+            cleanup, plan: plan, label: label), keepGallery: true, cleanup: cleanup);
 
         bool StillApplicable() => ReferenceEquals(viewModel.SelectedProject, project) &&
             displayed == viewModel.SelectedCheckpoint?.RelativePath && showingUnassigned == viewModel.IsShowingUnassigned &&
@@ -314,6 +315,7 @@ public partial class MainWindow
             text + Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, plan.Warnings);
 
         string WithUnfilteredNotice(string text) => hasFilter ? text :
-            UiText.Get("ArchiveWithoutCommentFilter") + Environment.NewLine + Environment.NewLine + text;
+            UiText.Get("ArchiveWithoutCommentFilter") + Environment.NewLine +
+            UiText.Get("DefaultArchiveDestination") + Environment.NewLine + Environment.NewLine + text;
     }
 }

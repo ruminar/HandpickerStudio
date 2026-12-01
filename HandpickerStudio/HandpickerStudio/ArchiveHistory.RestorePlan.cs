@@ -4,11 +4,25 @@ namespace HandpickerStudio;
 
 internal static partial class ArchiveHistory
 {
-    internal sealed record UnassignedRestoreCandidate(string ReceiptPath, Receipt Receipt, ImageRoot Root, string ArchiveLocation);
+    internal sealed record RestoreCandidate(string ReceiptPath, Receipt Receipt, ImageRoot Root, string ArchiveLocation);
 
-    internal sealed record UnassignedRestorePlan(Guid ProjectId, UnassignedRestoreCandidate[] Candidates, string[] Warnings);
+    internal sealed record ArchiveRestorePlan(Guid ProjectId, RestoreCandidate[] Candidates, string[] Warnings);
 
-    internal static UnassignedRestorePlan PlanUnassignedRestore(string historyBase, Project project, CancellationToken token)
+    internal static ArchiveRestorePlan PlanUnassignedRestore(string historyBase, Project project, CancellationToken token) =>
+        PlanRestore(historyBase, project, receipt => receipt.CheckpointPath is null, token);
+
+    internal static ArchiveRestorePlan PlanLabelRestore(string historyBase, Project project, string label, CancellationToken token) =>
+        PlanRestore(historyBase, project, receipt => string.Equals(receipt.ArchiveLabel, label, StringComparison.OrdinalIgnoreCase), token);
+
+    internal static ArchiveRestorePlan PlanLegacyRestore(string historyBase, Project project, string[] images, CancellationToken token)
+    {
+        var plan = PlanRestore(historyBase, project, receipt => receipt.ArchiveLabel is null, token);
+        var covered = plan.Candidates.Select(candidate => candidate.Receipt.ArchivePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        int remaining = images.Count(path => !covered.Contains(path));
+        return remaining == 0 ? plan : plan with { Warnings = [.. plan.Warnings, UiText.Format("LegacyArchiveNeedsReview", remaining)] };
+    }
+
+    private static ArchiveRestorePlan PlanRestore(string historyBase, Project project, Func<Receipt, bool> matches, CancellationToken token)
     {
         string history = Path.Combine(historyBase, project.Id.ToString("N"));
         ArchiveDirectory.RequireManagedDirectory(historyBase);
@@ -18,7 +32,7 @@ internal static partial class ArchiveHistory
 
         var referenceRoots = ReferenceRootCheck.Inspect(project, token);
         var roots = project.Roots.Where(root => root.Enabled).ToDictionary(root => root.Id);
-        var selected = new Dictionary<string, UnassignedRestoreCandidate>(StringComparer.OrdinalIgnoreCase);
+        var selected = new Dictionary<string, RestoreCandidate>(StringComparer.OrdinalIgnoreCase);
         var warnings = new HashSet<string>(StringComparer.Ordinal);
         foreach (string path in Directory.EnumerateFiles(history, "*.json"))
         {
@@ -26,7 +40,7 @@ internal static partial class ArchiveHistory
             try
             {
                 var receipt = ReadReceipt(path, history);
-                if (receipt.CheckpointPath is not null)
+                if (!matches(receipt))
                     continue;
                 if (!roots.TryGetValue(receipt.RootId, out var root))
                     throw new IOException(UiText.Format("TheReferenceRootIsDisabledOrUnregistered", receipt.OutputPath));

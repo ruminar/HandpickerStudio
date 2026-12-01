@@ -80,18 +80,21 @@ internal static class ImageOperations
         MoveFile(file, source.Image.FullPath, destination, confirmCopy);
     }
 
-    internal static string PrepareArchiveDestination(ImageEntry image, Checkpoint checkpoint, ImageRoot destinationRoot)
+    internal static string PrepareArchiveDestination(ImageEntry image, Checkpoint checkpoint, ImageRoot destinationRoot,
+        string label = ArchiveLabels.Default)
     {
-        string checkpointFolder = PrepareArchive(checkpoint, destinationRoot);
+        string checkpointFolder = PrepareArchive(checkpoint, destinationRoot, label);
         string relativePath = image.RelativePath;
         int slash = relativePath.IndexOf('/');
+        if (image.ArchiveLabel is not null && slash >= 0)
+            slash = relativePath.IndexOf('/', slash + 1);
         if (image.FromArchive && slash >= 0)
             relativePath = relativePath[(slash + 1)..];
 
         return PrepareArchiveFilePath(image.FullPath, checkpointFolder, relativePath);
     }
 
-    internal static string PrepareUnassignedArchiveDestination(Project project, ImageEntry image)
+    internal static string PrepareUnassignedArchiveDestination(Project project, ImageEntry image, string label)
     {
         var root = image.Root;
         if (!root.Enabled || !project.Roots.Contains(root) || !Directory.Exists(root.OutputPath))
@@ -99,7 +102,7 @@ internal static class ImageOperations
 
         string archive = ArchiveDirectory.GetPath(project.Id, root);
         ArchiveDirectory.EnsureExists(root, archive, CancellationToken.None);
-        string folder = Path.Combine(archive, ArchiveDirectory.UnassignedFolderName);
+        string folder = Path.Combine(ArchiveLabels.Prepare(archive, label), ArchiveDirectory.UnassignedFolderName);
         ArchiveDirectory.RequireManagedDirectory(folder);
         if (Path.Exists(Path.Combine(folder, ArchiveDirectory.CheckpointOwnerFileName)))
             throw new IOException(UiText.Format("CouldNotUseTheManagedArchiveFolder", folder));
@@ -318,6 +321,25 @@ internal static class ImageOperations
         {
             if (folder.Name.StartsWith('★') || folder.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 continue;
+            if (ArchiveLabels.IsLabelFolder(folder.FullName))
+            {
+                foreach (string child in FindCheckpointFolders(checkpoint, folder.EnumerateDirectories()))
+                    yield return child;
+            }
+            else
+            {
+                foreach (string legacy in FindCheckpointFolders(checkpoint, [folder]))
+                    yield return legacy;
+            }
+        }
+    }
+
+    private static IEnumerable<string> FindCheckpointFolders(Checkpoint checkpoint, IEnumerable<DirectoryInfo> folders)
+    {
+        foreach (var folder in folders)
+        {
+            if (folder.Name.StartsWith('★') || folder.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                continue;
             string ownerPath = Path.Combine(folder.FullName, ArchiveDirectory.CheckpointOwnerFileName);
             if (!File.Exists(ownerPath) || File.GetAttributes(ownerPath).HasFlag(FileAttributes.ReparsePoint))
                 continue;
@@ -347,7 +369,7 @@ internal static class ImageOperations
         }
     }
 
-    private static string PrepareArchive(Checkpoint checkpoint, ImageRoot root)
+    private static string PrepareArchive(Checkpoint checkpoint, ImageRoot root, string label)
     {
         checkpoint.RequireUniquePath();
         if (!root.Enabled || !checkpoint.Project.Roots.Contains(root) || !Directory.Exists(root.OutputPath))
@@ -355,13 +377,15 @@ internal static class ImageOperations
         using (VerifiedFile.Open(checkpoint.FullPath, checkpoint.RootPath)) { }
         string archive = ArchiveDirectory.GetPath(checkpoint.Project.Id, root);
         ArchiveDirectory.EnsureExists(root, archive, CancellationToken.None);
-        string? existing = FindArchiveFolders(checkpoint, root).FirstOrDefault();
+        string labelFolder = ArchiveLabels.Prepare(archive, label);
+        var directory = new DirectoryInfo(labelFolder);
+        string? existing = FindCheckpointFolders(checkpoint, directory.EnumerateDirectories()).FirstOrDefault();
         if (existing is not null)
             return existing;
 
         string suffix = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(checkpoint.RelativePath)))[..16];
         string safeName = checkpoint.SafeName[..Math.Min(checkpoint.SafeName.Length, 100)];
-        string folder = Path.Combine(archive, $"{safeName}-{suffix}");
+        string folder = Path.Combine(labelFolder, $"{safeName}-{suffix}");
         ArchiveDirectory.RequireManagedDirectory(folder);
         Directory.CreateDirectory(folder);
         string ownerPath = Path.Combine(folder, ArchiveDirectory.CheckpointOwnerFileName);
@@ -375,7 +399,7 @@ internal static class ImageOperations
             }
             File.Move(temporary, ownerPath);
         }
-        catch (IOException) when (FindArchiveFolders(checkpoint, root).Contains(folder, StringComparer.OrdinalIgnoreCase)) { }
+        catch (IOException) when (FindCheckpointFolders(checkpoint, [new DirectoryInfo(folder)]).Any()) { }
         finally { RemoveTemporary(temporary); }
 
         return folder;

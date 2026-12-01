@@ -7,7 +7,8 @@ internal static partial class ArchiveHistory
 {
     private const int DirectoryNotEmpty = unchecked((int)0x80070091);
 
-    private sealed record CleanupSource(string Directory, string Root, string PhysicalRoot, string? CheckpointPath = null);
+    private sealed record CleanupSource(string Directory, string Root, string PhysicalRoot, string? CheckpointPath = null,
+        string? ArchiveLabel = null);
 
     private static void PruneEmptyDirectories(HashSet<CleanupSource> sources, IEnumerable<OutputFolder> outputRoots, Result result)
     {
@@ -32,11 +33,7 @@ internal static partial class ArchiveHistory
                     string parent = Path.GetDirectoryName(directory)!;
                     string[] entries = Directory.EnumerateFileSystemEntries(directory).Take(2).ToArray();
                     bool removed = entries.Length == 0 ? DeleteEmptyDirectory(directory) :
-                        entries.Length == 1 && source.CheckpointPath is { } checkpoint &&
-                        parent.Equals(source.Root, StringComparison.OrdinalIgnoreCase) &&
-                        !Path.GetFileName(directory).StartsWith('★') &&
-                        Path.GetFileName(entries[0]).Equals(ArchiveDirectory.CheckpointOwnerFileName, StringComparison.OrdinalIgnoreCase) &&
-                        DeleteEmptyCheckpointDirectory(directory, source.Root, entries[0], checkpoint);
+                        entries.Length == 1 && DeleteEmptyArchiveDirectory(directory, parent, source, entries[0]);
                     if (!removed)
                         break;
                     result.PrunedDirectories++;
@@ -57,20 +54,36 @@ internal static partial class ArchiveHistory
         catch (IOException error) when (error.HResult == DirectoryNotEmpty) { return false; }
     }
 
-    private static bool DeleteEmptyCheckpointDirectory(string directory, string root, string ownerPath, string checkpoint)
+    private static bool DeleteEmptyArchiveDirectory(string directory, string parent, CleanupSource source, string metadata)
     {
-        if (File.GetAttributes(ownerPath).HasFlag(FileAttributes.ReparsePoint))
+        if (source.ArchiveLabel is { } label && parent.Equals(source.Root, StringComparison.OrdinalIgnoreCase) &&
+            Path.GetFileName(directory).Equals(label, StringComparison.OrdinalIgnoreCase) &&
+            Path.GetFileName(metadata).Equals(ArchiveLabels.MarkerName, StringComparison.OrdinalIgnoreCase))
+        {
+            using var marker = VerifiedFile.Open(metadata, directory, forMove: true);
+            using var markerStream = marker.OpenStream();
+            return ArchiveLabels.IsLabelMarker(markerStream) && DeleteEmptyWithMetadata(directory, source.Root, metadata, marker);
+        }
+
+        string ownerParent = source.ArchiveLabel is { } group ? Path.Combine(source.Root, group) : source.Root;
+        if (source.CheckpointPath is not { } checkpoint || !parent.Equals(ownerParent, StringComparison.OrdinalIgnoreCase) ||
+            Path.GetFileName(directory).StartsWith('★') ||
+            !Path.GetFileName(metadata).Equals(ArchiveDirectory.CheckpointOwnerFileName, StringComparison.OrdinalIgnoreCase) ||
+            File.GetAttributes(metadata).HasFlag(FileAttributes.ReparsePoint))
             return false;
-        using var ownerFile = VerifiedFile.Open(ownerPath, directory, forMove: true);
+        using var ownerFile = VerifiedFile.Open(metadata, directory, forMove: true);
         using var stream = ownerFile.OpenStream();
         using var owner = JsonDocument.Parse(stream);
-        if (owner.RootElement.ValueKind != JsonValueKind.Object || owner.RootElement.EnumerateObject().Count() != 1 ||
-            !owner.RootElement.TryGetProperty("checkpointRelativePath", out var key) ||
-            key.ValueKind != JsonValueKind.String || key.GetString() != checkpoint)
-            return false;
+        return owner.RootElement.ValueKind == JsonValueKind.Object && owner.RootElement.EnumerateObject().Count() == 1 &&
+            owner.RootElement.TryGetProperty("checkpointRelativePath", out var key) &&
+            key.ValueKind == JsonValueKind.String && key.GetString() == checkpoint &&
+            DeleteEmptyWithMetadata(directory, source.Root, metadata, ownerFile);
+    }
 
+    private static bool DeleteEmptyWithMetadata(string directory, string root, string ownerPath, VerifiedFile ownerFile)
+    {
         // Keep the owner document available if another writer adds a file to the folder during cleanup.
-        string backup = Path.Combine(root, $".checkpoint-{Guid.NewGuid():N}.tmp");
+        string backup = Path.Combine(root, $".archive-{Guid.NewGuid():N}.tmp");
         if (!ownerFile.TryRename(backup))
             throw new IOException(UiText.Format("CouldNotMoveTheArchiveMetadataFileAside", ownerPath));
         bool removed = false;

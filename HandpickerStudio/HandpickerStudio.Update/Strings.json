@@ -1,4 +1,99 @@
 {
+  "ImageFilterPane": {
+    "ja": "画像フィルター",
+    "en": "Image filters",
+    "zh-Hans": "图像筛选"
+  },
+  "ResizeImageFilter": {
+    "ja": "ドラッグして画像フィルターの幅を調整",
+    "en": "Drag to resize the image filter pane",
+    "zh-Hans": "拖动以调整图像筛选窗格的宽度"
+  },
+  "DisplayedImages": {
+    "ja": "表示画像",
+    "en": "Image sources",
+    "zh-Hans": "图像来源"
+  },
+  "ArchiveSourceCount": {
+    "ja": "{0} ({1:N0})",
+    "en": "{0} ({1:N0})",
+    "zh-Hans": "{0} ({1:N0})"
+  },
+  "OutputAndArchiveLabels": {
+    "ja": "Output＋Archive {0}ラベル",
+    "en": "Output + Archive ({0} selected)",
+    "zh-Hans": "Output + Archive（已选 {0} 个标签）"
+  },
+  "SelectedArchiveLabels": {
+    "ja": "Archive {0}ラベル",
+    "en": "Archive ({0} selected)",
+    "zh-Hans": "Archive（已选 {0} 个标签）"
+  },
+  "NoGallerySourcesSelected": {
+    "ja": "表示対象が選択されていません",
+    "en": "No image sources selected",
+    "zh-Hans": "未选择图像来源"
+  },
+  "ArchiveDestinationLabel": {
+    "ja": "保存先ラベル",
+    "en": "Destination label",
+    "zh-Hans": "目标标签"
+  },
+  "ArchiveLabelBlankUsesDefault": {
+    "ja": "空欄の場合は default に保存します。",
+    "en": "Leave blank to use default.",
+    "zh-Hans": "留空将使用 default 标签。"
+  },
+  "DefaultArchiveDestination": {
+    "ja": "保存先ラベルは default です。",
+    "en": "The destination label is default.",
+    "zh-Hans": "目标标签为 default。"
+  },
+  "InvalidArchiveLabel": {
+    "ja": "「{0}」は保存先ラベルに使用できません。フォルダー名として有効な別の名前を入力してください。",
+    "en": "“{0}” cannot be used as an archive label. Enter a different, valid folder name.",
+    "zh-Hans": "无法使用“{0}”作为归档标签。请输入其他有效的文件夹名称。"
+  },
+  "ArchiveLabelFolderConflict": {
+    "ja": "既存のフォルダーと名前が競合しています。保存先ラベルを変更するか、旧形式のArchiveを先に戻してください。{0}",
+    "en": "An existing folder has this name. Choose a different label or restore the legacy Archive first. {0}",
+    "zh-Hans": "已有同名文件夹。请更换标签，或先还原旧版 Archive。{0}"
+  },
+  "UndoLabelArchive": {
+    "ja": "アーカイブ化解除…",
+    "en": "Undo archive…",
+    "zh-Hans": "撤销归档…"
+  },
+  "LabelArchiveRestoreConfirmation": {
+    "ja": "「{0}」の復元可能な {1:N0} 枚を元のOutputへ戻します。",
+    "en": "Restore {1:N0} eligible images in “{0}” to their original Output locations.",
+    "zh-Hans": "将“{0}”中可还原的 {1:N0} 张图像移回原 Output 位置。"
+  },
+  "RestoreLegacyArchiveTitle": {
+    "ja": "旧形式のArchiveを戻す",
+    "en": "Restore legacy Archive",
+    "zh-Hans": "还原旧版 Archive"
+  },
+  "LegacyArchiveNotice": {
+    "ja": "旧形式のArchive ({0:N0}) を戻す…",
+    "en": "Restore legacy Archive ({0:N0})…",
+    "zh-Hans": "还原旧版 Archive（{0:N0}）…"
+  },
+  "LegacyArchiveNeedsReview": {
+    "ja": "旧形式の画像 {0:N0} 枚は復元を確認できません。元の場所に残します。",
+    "en": "{0:N0} legacy images could not be verified for restoration and will remain in place.",
+    "zh-Hans": "无法确认 {0:N0} 张旧版图像是否可以还原。这些文件将保留在原处。"
+  },
+  "LegacyArchiveRestoreConfirmation": {
+    "ja": "旧形式のArchiveから復元可能な {0:N0} 枚を元のOutputへ戻します。戻した画像はラベルを指定して改めてArchive化できます。",
+    "en": "Restore {0:N0} eligible images from the legacy Archive to their original Output locations. You can then archive them using labels.",
+    "zh-Hans": "将旧版 Archive 中可还原的 {0:N0} 张图像移回原 Output 位置。还原后可按标签重新归档。"
+  },
+  "NoArchiveScopeRestoreImages": {
+    "ja": "元のOutputへ戻せる画像が見つかりませんでした。",
+    "en": "No images can be restored to their original Output locations.",
+    "zh-Hans": "没有可移回原 Output 位置的图像。"
+  },
   "JpegComments": {
     "ja": "JPEGコメント",
     "en": "JPEG comments",
