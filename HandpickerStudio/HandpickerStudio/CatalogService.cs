@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -32,6 +33,10 @@ internal sealed record ImageEntry(string FullPath, string RelativePath, string L
 {
     private static readonly long UnknownCreationTime = DateTime.FromFileTimeUtc(0).Ticks;
     public string Name => Path.GetFileName(FullPath);
+    public string ArchiveBadgeText =>
+        string.IsNullOrEmpty(ArchiveLabel) || ArchiveLabel.Equals(ArchiveLabels.Default, StringComparison.OrdinalIgnoreCase)
+            ? ""
+            : StringInfo.GetNextTextElement(ArchiveLabel);
     internal long? CreationTimeUtcTicks => ContentVersion is { Created: var ticks } && ticks > UnknownCreationTime ? ticks : null;
     public DateTime? LocalCreationTime => CreationTimeUtcTicks is { } ticks
         ? new DateTime(ticks, DateTimeKind.Utc).ToLocalTime()

@@ -267,6 +267,13 @@ static void TestArchiveLabels(string workspace)
         scan.Images.Single(image => image.Name == Path.GetFileName(portrait)).ArchiveLabel == ArchiveLabels.Default &&
         scan.Images.Single(image => image.Name == Path.GetFileName(unknown)).CheckpointPath is null,
         "labelled checkpoint and unassigned images are readable across roots while ordinary Archive uses default");
+    var defaultImage = scan.Images.Single(image => image.ArchiveLabel == ArchiveLabels.Default);
+    Check(defaultImage.ArchiveBadgeText == "" &&
+        (defaultImage with { ArchiveLabel = "Fantasy" }).ArchiveBadgeText == "F" &&
+        (defaultImage with { ArchiveLabel = "風景" }).ArchiveBadgeText == "風" &&
+        (defaultImage with { ArchiveLabel = "𠮷野" }).ArchiveBadgeText == "𠮷" &&
+        (defaultImage with { ArchiveLabel = "e\u0301clair" }).ArchiveBadgeText == "e\u0301",
+        "default has an empty badge and other labels use a full first text element");
 
     var legacy = ArchiveHistory.PlanLegacyRestore(history, project, scan.LegacyArchiveImages, default);
     Check(legacy.Candidates.Length == 2 && legacy.Warnings.Length == 1, "legacy migration includes recorded images across roots and reports unrecorded images");

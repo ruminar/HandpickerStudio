@@ -346,9 +346,13 @@
                                                         <Border x:Name="ArchiveMark" Width="23" Height="23" CornerRadius="12" Margin="4"
                                                                 HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed"
                                                                 Background="#17664E" BorderBrush="White" BorderThickness="1"
-                                                                AutomationProperties.Name="{loc:Text ArchivedImageBadge}" IsHitTestVisible="False">
-                                                            <TextBlock Text="✓" Foreground="White" FontWeight="Bold" FontSize="14"
-                                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                ToolTip="{Binding ArchiveLabel}" AutomationProperties.Name="{loc:Text ArchivedImageBadge}"
+                                                                AutomationProperties.HelpText="{Binding ArchiveLabel}">
+                                                            <Grid ClipToBounds="True">
+                                                                <Ellipse x:Name="DefaultArchiveRing" Stroke="#17664E" StrokeThickness="2" Visibility="Collapsed" />
+                                                                <TextBlock Text="{Binding ArchiveBadgeText}" Foreground="White" FontWeight="Bold" FontSize="14"
+                                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                            </Grid>
                                                         </Border>
                                                         <Grid x:Name="SelectionMark" Width="44" Height="44"
                                                               HorizontalAlignment="Right" VerticalAlignment="Top"
@@ -368,6 +372,10 @@
                                                         </MultiDataTrigger.Conditions>
                                                         <Setter TargetName="ArchiveMark" Property="Visibility" Value="Visible" />
                                                     </MultiDataTrigger>
+                                                    <DataTrigger Binding="{Binding ArchiveBadgeText}" Value="">
+                                                        <Setter TargetName="ArchiveMark" Property="Background" Value="Transparent" />
+                                                        <Setter TargetName="DefaultArchiveRing" Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
                                                     <Trigger Property="IsMouseOver" Value="True">
                                                         <Setter TargetName="SelectionFrame" Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
                                                     </Trigger>
