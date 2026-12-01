@@ -30,17 +30,37 @@ public partial class ProjectEditorWindow
                 return UiText.Get("Canceled");
 
             var cleanup = viewModel.GalleryCache is { } cache ? new PreviewCache.RemovalBatch(cache) : null;
-            var action = MainWindow.CreateArchiveOperation(this, viewModel, project, selection: null, restore, cleanup);
+            var progress = restore ? new ArchiveRestoreStatus(ShowRestoreProgress) : null;
+            var action = MainWindow.CreateArchiveOperation(this, viewModel, project, selection: null, restore, cleanup,
+                reportProgress: progress?.Report, copyConfirmation: progress is null ? null : progress.ShowCopyConfirmation);
             string? report = null;
-            try { report = await Task.Run(action); }
-            finally
+            progress?.Start();
+            try
             {
-                if (cleanup is not null && await Task.Run(cleanup.Complete) is { } warning)
-                    report += Environment.NewLine + warning;
-                await viewModel.ReloadAsync(keepGallery: true);
+                try { report = await Task.Run(action); }
+                finally
+                {
+                    if (cleanup is not null)
+                    {
+                        progress?.ShowCacheCleanup();
+                        if (await Task.Run(cleanup.Complete) is { } warning)
+                            report += Environment.NewLine + warning;
+                    }
+                    progress?.ShowReload();
+                    await viewModel.ReloadAsync(keepGallery: true);
+                }
+                return report ?? "";
             }
-            return report ?? "";
+            finally { progress?.Finish(); }
         });
+    }
+
+    private void ShowRestoreProgress(string? message)
+    {
+        ArchiveRestoreProgressBar.IsIndeterminate = message is not null;
+        ArchiveRestoreProgressBar.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
+        if (message is not null)
+            ArchiveReport.Text = message;
     }
 
     private async void OpenProjectArchive(object sender, RoutedEventArgs e)

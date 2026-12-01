@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -271,9 +270,7 @@ public partial class MainWindow
         bool moveInProgress = false;
         bool waitingForCopyConfirmation = false;
         string moveStatus = UiText.Get("CommentArchiveRescanning");
-        ArchiveProgressStage? lastReportedStage = null;
-        long lastReportTime = 0;
-        IProgress<ArchiveProgress> progress = new Progress<ArchiveProgress>(ShowProgress);
+        var reportProgress = ArchiveProgress.CreateReporter(ShowProgress);
         SetCommentArchiveProgress(UiText.Get("CommentArchiveScanning"), canCancel: true);
         try
         {
@@ -283,8 +280,8 @@ public partial class MainWindow
             try
             {
                 plan = await Task.Run(() => unassigned
-                    ? ArchiveHistory.PlanUnassignedByComment(projects, project, holds, displayedImages, terms, preparation.Token, cache, ReportProgress)
-                    : ArchiveHistory.PlanByComment(projects, project, holds, projectWide ? null : displayed, terms, preparation.Token, cache, ReportProgress),
+                    ? ArchiveHistory.PlanUnassignedByComment(projects, project, holds, displayedImages, terms, preparation.Token, cache, reportProgress)
+                    : ArchiveHistory.PlanByComment(projects, project, holds, projectWide ? null : displayed, terms, preparation.Token, cache, reportProgress),
                     preparation.Token);
                 preparation.Token.ThrowIfCancellationRequested();
             }
@@ -328,21 +325,10 @@ public partial class MainWindow
             SetCommentArchiveProgress(moveStatus);
             var cleanup = BeginCacheCleanup();
             await RunOperation(title, CreateArchiveOperation(this, viewModel, project, selection: null, restore: false,
-                cleanup, plan: plan, label: label, reportProgress: ReportProgress, copyConfirmation: ShowCopyConfirmation),
+                cleanup, plan: plan, label: label, reportProgress: reportProgress, copyConfirmation: ShowCopyConfirmation),
                 keepGallery: true, cleanup: cleanup, workFinished: FinishProgress, cacheCleanupStarted: ShowCacheCleanup);
         }
         finally { FinishProgress(); }
-
-        void ReportProgress(ArchiveProgress update)
-        {
-            long now = Stopwatch.GetTimestamp();
-            if (lastReportedStage == update.Stage && update.Processed != update.Total &&
-                Stopwatch.GetElapsedTime(lastReportTime, now) < TimeSpan.FromMilliseconds(150))
-                return;
-            lastReportedStage = update.Stage;
-            lastReportTime = now;
-            progress.Report(update);
-        }
 
         void ShowProgress(ArchiveProgress update)
         {

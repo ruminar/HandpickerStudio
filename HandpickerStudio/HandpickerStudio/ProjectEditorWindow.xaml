@@ -113,6 +113,8 @@
                             <ComboBox x:Name="ArchiveRootPicker" DisplayMemberPath="Name" AutomationProperties.Name="{loc:Text ReferenceRootForOpeningArchive}" />
                         </DockPanel>
                     </StackPanel>
+                    <ProgressBar x:Name="ArchiveRestoreProgressBar" DockPanel.Dock="Top" Style="{StaticResource ArchiveProgressBarStyle}"
+                                 Visibility="Collapsed" Margin="0,0,0,6" AutomationProperties.Name="{Binding Text, ElementName=ArchiveReport}" />
                     <TextBox x:Name="ArchiveReport" IsReadOnly="True" TextWrapping="Wrap" Visibility="Collapsed"
                              VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{loc:Text ArchiveOperationResults}" />
                 </DockPanel>

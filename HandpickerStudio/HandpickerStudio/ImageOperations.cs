@@ -418,8 +418,21 @@ internal static class ImageOperations
         return folder;
     }
 
-    internal static void CreateBelow(string root, string directory)
+    internal static void CreateBelow(string root, string directory,
+        Dictionary<(string Root, string Directory), string[]>? preparedFolders = null)
     {
+        var key = (root, directory);
+        if (preparedFolders?.TryGetValue(key, out string[]? prepared) == true)
+        {
+            foreach (string folder in prepared)
+            {
+                if (!ArchiveDirectory.RequireManagedDirectory(folder))
+                    Directory.CreateDirectory(folder);
+            }
+            return;
+        }
+
+        List<string>? folders = preparedFolders is null ? null : [];
         string current = root;
         foreach (string segment in Path.GetRelativePath(root, directory).Split(Path.DirectorySeparatorChar))
         {
@@ -428,7 +441,10 @@ internal static class ImageOperations
             current = Path.Combine(current, segment);
             ArchiveDirectory.RequireManagedDirectory(current);
             Directory.CreateDirectory(current);
+            folders?.Add(current);
         }
+        if (preparedFolders is not null)
+            preparedFolders[key] = folders!.ToArray();
     }
 
     internal static void RemoveTemporary(string path)

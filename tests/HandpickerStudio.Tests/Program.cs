@@ -136,8 +136,14 @@ try
         Check(JpegComments.ReadImage(project, archived, default, cache) == longComment, "Archive rekeys the comment from cache without rereading the JPEG");
 
     var restoreCleanup = new PreviewCache.RemovalBatch(cache);
-    ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, restoreCleanup);
+    var restoreProgress = new List<ArchiveProgress>();
+    ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, restoreCleanup,
+        reportProgress: restoreProgress.Add);
     Check(File.Exists(eligible), "existing receipt-based restore handles an approved move");
+    Check(restoreProgress.SequenceEqual([
+        new(ArchiveProgressStage.ReadingRestoreHistory), new(ArchiveProgressStage.Restoring, 0, 1),
+        new(ArchiveProgressStage.Restoring, 1, 1, 1), new(ArchiveProgressStage.CleaningRestoreFolders)]),
+        "restore reports history reading, processed records, restored files and archive cleanup");
     Check(restoreCleanup.Complete() is null, "restore cache cleanup succeeds");
     scanned = scanned with { ContentVersion = ImageVersion.Read(eligible) };
     using (var lockedRestored = File.Open(eligible, FileMode.Open, FileAccess.Read, FileShare.None))
@@ -166,6 +172,7 @@ try
     TestUnfilteredArchive(temporary.CreateSubdirectory("Unfiltered").FullName);
     TestArchiveLabels(temporary.CreateSubdirectory("ArchiveLabels").FullName);
     TestArchiveFolderReuse(temporary.CreateSubdirectory("ArchiveFolderReuse").FullName);
+    TestRestoreFolderReuse(temporary.CreateSubdirectory("RestoreFolderReuse").FullName);
 
     string Save(string name, string date)
     {
@@ -294,8 +301,12 @@ static void TestArchiveLabels(string workspace)
         File.Exists(Path.Combine(secondary.OutputPath, "20200101", "image_Unknown_0001.jpg")) &&
         !File.Exists(fantasy) && !File.Exists(secondFantasy), "legacy restore returns old images to Output without touching labelled or retired images");
 
-    var labelRestore = ArchiveHistory.PlanLabelRestore(history, project, "FANTASY", default);
+    var checkingRestore = new List<ArchiveProgress>();
+    var labelRestore = ArchiveHistory.PlanLabelRestore(history, project, "FANTASY", default, checkingRestore.Add);
     Check(labelRestore.Candidates.Length == 3, "label restore counts assigned and unassigned records across all roots");
+    Check(checkingRestore[0].Stage == ArchiveProgressStage.ReadingRestoreHistory &&
+        checkingRestore[^1] == new ArchiveProgress(ArchiveProgressStage.CheckingRestoreHistory, 4, 4),
+        "label restore preview reports progress across all records before applying its scope");
     string late = Save(primary, "image_Known_0004.jpg", "fantasy");
     plan = ArchiveHistory.PlanByComment([project], project, [], null, ["fantasy"], default);
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: plan, label: "Fantasy");
@@ -403,6 +414,28 @@ static void TestArchiveFolderReuse(string workspace)
         File.WriteAllBytes(path, Jpeg(null));
         return new(path, relative, root.Name, checkpoint.RelativePath, null, root, false, []);
     }
+}
+
+static void TestRestoreFolderReuse(string output)
+{
+    string directory = Path.Combine(output, "anima", "20200101");
+    var prepared = new Dictionary<(string Root, string Directory), string[]>();
+    ImageOperations.CreateBelow(output, directory, prepared);
+    var first = prepared[(output, directory)];
+    ImageOperations.CreateBelow(output, directory, prepared);
+    Check(ReferenceEquals(first, prepared[(output, directory)]) &&
+        first.SequenceEqual([Path.Combine(output, "anima"), directory]) && Directory.Exists(directory),
+        "repeated restore destinations reuse their prepared Output folders");
+    Directory.Delete(directory);
+    ImageOperations.CreateBelow(output, directory, prepared);
+    Check(Directory.Exists(directory), "a removed prepared Output folder is created again");
+
+    Directory.Delete(directory);
+    File.WriteAllText(directory, "keep this file");
+    bool refused = false;
+    try { ImageOperations.CreateBelow(output, directory, prepared); }
+    catch (IOException) { refused = true; }
+    Check(refused && File.ReadAllText(directory) == "keep this file", "a file replacing a prepared Output folder is protected");
 }
 
 static void TestUnassignedArchive(string workspace)

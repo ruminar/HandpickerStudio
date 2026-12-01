@@ -49,34 +49,44 @@ public partial class MainWindow
         var holds = viewModel.HeldLabels;
         var preference = viewModel.GetArchivePreference(project.Id);
         var cleanup = BeginCacheCleanup();
-        var confirmCopy = ConfirmCopyOnce();
+        var progress = BeginRestoreProgress();
+        var confirmCopy = ConfirmCopyOnce(this, progress.ShowCopyConfirmation);
         string history = WorkspacePaths.ArchiveHistoryPath;
         string title = label is null ? UiText.Get("RestoreLegacyArchiveTitle") : UiText.Get("UndoLabelArchive");
         var token = windowLifetime.Token;
         bool executed = false;
 
-        await RunOperation(title, () =>
+        try
         {
-            var plan = label is null ? ArchiveHistory.PlanLegacyRestore(history, project, legacy, token) :
-                ArchiveHistory.PlanLabelRestore(history, project, label, token);
-            string warnings = plan.Warnings.Length == 0 ? "" : Environment.NewLine + Environment.NewLine +
-                string.Join(Environment.NewLine, plan.Warnings);
-            if (plan.Candidates.Length == 0)
-                return UiText.Get("NoArchiveScopeRestoreImages") + warnings;
+            await RunOperation(title, () =>
+            {
+                var plan = label is null ? ArchiveHistory.PlanLegacyRestore(history, project, legacy, token, progress.Report) :
+                    ArchiveHistory.PlanLabelRestore(history, project, label, token, progress.Report);
+                string warnings = plan.Warnings.Length == 0 ? "" : Environment.NewLine + Environment.NewLine +
+                    string.Join(Environment.NewLine, plan.Warnings);
+                if (plan.Candidates.Length == 0)
+                    return UiText.Get("NoArchiveScopeRestoreImages") + warnings;
 
-            string text = (label is null ? UiText.Format("LegacyArchiveRestoreConfirmation", plan.Candidates.Length) :
-                UiText.Format("LabelArchiveRestoreConfirmation", label, plan.Candidates.Length)) + Environment.NewLine +
-                string.Join(Environment.NewLine, plan.Candidates.Select(candidate => candidate.Root.OutputPath)
-                    .Distinct(StringComparer.OrdinalIgnoreCase));
-            if (preference.Automatic)
-                text += Environment.NewLine + Environment.NewLine + UiText.Get("RestoreTurnsOffAutomaticArchive");
-            if (!Dispatcher.Invoke(() => ShowReport(this, title, text + warnings, UiText.Get("RestoreArchivedImages"))))
-                return null;
-            if (preference.Automatic)
-                Dispatcher.Invoke(() => SaveArchivePreference(viewModel, preference with { Automatic = false }));
-            executed = true;
-            return ArchiveHistory.Run(history, projects, project, holds, null, true, confirmCopy, cleanup, restorePlan: plan);
-        }, reload: false, cleanup: cleanup);
+                string text = (label is null ? UiText.Format("LegacyArchiveRestoreConfirmation", plan.Candidates.Length) :
+                    UiText.Format("LabelArchiveRestoreConfirmation", label, plan.Candidates.Length)) + Environment.NewLine +
+                    string.Join(Environment.NewLine, plan.Candidates.Select(candidate => candidate.Root.OutputPath)
+                        .Distinct(StringComparer.OrdinalIgnoreCase));
+                if (preference.Automatic)
+                    text += Environment.NewLine + Environment.NewLine + UiText.Get("RestoreTurnsOffAutomaticArchive");
+                if (!Dispatcher.Invoke(() => progress.Confirm(() => ShowReport(this, title, text + warnings, UiText.Get("RestoreArchivedImages")))))
+                    return null;
+                if (preference.Automatic)
+                    Dispatcher.Invoke(() => SaveArchivePreference(viewModel, preference with { Automatic = false }));
+                executed = true;
+                return ArchiveHistory.Run(history, projects, project, holds, null, true, confirmCopy, cleanup,
+                    restorePlan: plan, reportProgress: progress.Report);
+            }, reload: false, cleanup: cleanup, workFinished: progress.Finish, cacheCleanupStarted: () =>
+            {
+                if (executed)
+                    progress.ShowCacheCleanup();
+            });
+        }
+        finally { progress.Finish(); }
 
         if (executed)
             await viewModel.ReloadAsync(keepGallery: true);

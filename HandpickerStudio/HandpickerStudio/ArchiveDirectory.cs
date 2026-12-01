@@ -27,11 +27,13 @@ internal static class ArchiveDirectory
         Directory.CreateDirectory(archivePath);
     }
 
-    public static void RequireManagedDirectory(string path)
+    public static bool RequireManagedDirectory(string path)
     {
-        if (GetAttributes(path) is { } attributes &&
-            (!attributes.HasFlag(FileAttributes.Directory) || attributes.HasFlag(FileAttributes.ReparsePoint)))
+        if (GetAttributes(path) is not { } attributes)
+            return false;
+        if (!attributes.HasFlag(FileAttributes.Directory) || attributes.HasFlag(FileAttributes.ReparsePoint))
             throw new IOException(UiText.Format("CouldNotUseTheManagedArchiveFolder", path));
+        return true;
     }
 
     public static string ResolvePath(string path, CancellationToken token = default) => ResolvePath(path, token, ResolveExistingPath);

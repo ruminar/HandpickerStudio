@@ -4,10 +4,6 @@ namespace HandpickerStudio;
 
 internal sealed record ArchiveCandidate(ImageEntry Image, FileStamp Stamp, string? CheckpointFile, OutputFolder Output);
 
-internal enum ArchiveProgressStage { Scanning, Checking, Rescanning, Moving, CleaningFolders }
-
-internal readonly record struct ArchiveProgress(ArchiveProgressStage Stage, int Processed = 0, int Total = 0, int Moved = 0);
-
 internal sealed record CommentArchivePlan(Guid ProjectId, ArchiveCandidate[] Candidates, string[] Warnings, bool UnassignedOnly)
 {
     public int CheckpointCount => Candidates.Select(candidate => candidate.Image.CheckpointPath).OfType<string>()

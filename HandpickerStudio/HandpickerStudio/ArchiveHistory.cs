@@ -31,7 +31,7 @@ internal static partial class ArchiveHistory
 
         var result = new Result();
         if (restore)
-            Restore(history, projects, project, selection, confirmCopy, cleanup, result, restorePlan);
+            Restore(history, projects, project, selection, confirmCopy, cleanup, result, restorePlan, reportProgress);
         else
             Archive(history, projects, project, holds, selection, confirmCopy, cleanup, result, plan, ArchiveLabels.Normalize(label), reportProgress);
         return quiet && !result.HasWarnings ? null : result.Format(restore, plan is not null || restorePlan is not null);
@@ -138,17 +138,23 @@ internal static partial class ArchiveHistory
     }
 
     private static void Restore(string history, Project[] projects, Project project, HashSet<string>? selection,
-        Func<string, string, bool> confirmCopy, PreviewCache.RemovalBatch? cleanup, Result result, ArchiveRestorePlan? plan)
+        Func<string, string, bool> confirmCopy, PreviewCache.RemovalBatch? cleanup, Result result, ArchiveRestorePlan? plan,
+        Action<ArchiveProgress>? reportProgress)
     {
+        reportProgress?.Invoke(new(ArchiveProgressStage.ReadingRestoreHistory));
         var referenceRoots = ReferenceRootCheck.Inspect(project, CancellationToken.None);
         var roots = project.Roots.Where(root => root.Enabled).ToDictionary(root => root.Id);
         var reported = new HashSet<string>(StringComparer.Ordinal);
         var sources = new HashSet<CleanupSource>();
+        var preparedOutputFolders = new Dictionary<(string Root, string Directory), string[]>();
         var approved = plan?.Candidates.ToDictionary(candidate => candidate.ReceiptPath, StringComparer.OrdinalIgnoreCase);
         foreach (string warning in plan?.Warnings ?? [])
             result.Report(warning);
-        foreach (string receiptPath in approved is null ? Directory.EnumerateFiles(history, "*.json") : approved.Keys)
+        string[] receiptPaths = approved is null ? Directory.GetFiles(history, "*.json") : [.. approved.Keys];
+        for (int index = 0; index < receiptPaths.Length; index++)
         {
+            reportProgress?.Invoke(new(ArchiveProgressStage.Restoring, index, receiptPaths.Length, result.Moved));
+            string receiptPath = receiptPaths[index];
             try
             {
                 var receipt = ReadReceipt(receiptPath, history);
@@ -190,7 +196,7 @@ internal static partial class ArchiveHistory
 
                 using (var file = VerifiedFile.Open(receipt.ArchivePath, archive, receipt.ArchiveStamp, forMove: true))
                 {
-                    ImageOperations.CreateBelow(output, Path.GetDirectoryName(receipt.OutputPath)!);
+                    ImageOperations.CreateBelow(output, Path.GetDirectoryName(receipt.OutputPath)!, preparedOutputFolders);
                     MoveWithCache(cleanup, file, receipt.ArchivePath, receipt.OutputPath, output, confirmCopy);
                 }
                 result.Moved++;
@@ -204,8 +210,12 @@ internal static partial class ArchiveHistory
                 result.Report(error.Message);
             }
         }
+        reportProgress?.Invoke(new(ArchiveProgressStage.Restoring, receiptPaths.Length, receiptPaths.Length, result.Moved));
         if (sources.Count != 0)
+        {
+            reportProgress?.Invoke(new(ArchiveProgressStage.CleaningRestoreFolders));
             PruneEmptyDirectories(sources, CatalogService.ReadOutputFolders(projects, CancellationToken.None).Values, result);
+        }
     }
 
     private static Receipt ReadReceipt(string path, string history)

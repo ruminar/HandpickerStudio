@@ -1589,6 +1589,31 @@
     "en": "Restoring to Output…",
     "zh-Hans": "正在还原到 Output…"
   },
+  "RestoreReadingHistory": {
+    "ja": "Archiveの移動記録を読み込み中…",
+    "en": "Reading archive move records…",
+    "zh-Hans": "正在读取归档移动记录…"
+  },
+  "RestoreCheckingHistory": {
+    "ja": "復元できる画像を確認中… {0:N0} / {1:N0} 件",
+    "en": "Checking which images can be restored… {0:N0} / {1:N0} records",
+    "zh-Hans": "正在确认可还原的图像… {0:N0} / {1:N0} 条记录"
+  },
+  "RestoreWaitingForConfirmation": {
+    "ja": "アーカイブ化解除の確認を待っています…",
+    "en": "Waiting for confirmation to restore archived images…",
+    "zh-Hans": "正在等待确认是否还原归档图像…"
+  },
+  "RestoreMovingImages": {
+    "ja": "Outputへ復元中… {0:N0} / {1:N0} 件を処理（復元済み {2:N0} 枚）",
+    "en": "Restoring to Output… {0:N0} / {1:N0} processed ({2:N0} restored)",
+    "zh-Hans": "正在还原到 Output… 已处理 {0:N0} / {1:N0} 项（已还原 {2:N0} 张）"
+  },
+  "RestoreCleaningArchiveFolders": {
+    "ja": "空になったArchiveフォルダーを整理中…",
+    "en": "Removing empty Archive folders…",
+    "zh-Hans": "正在清理空的 Archive 文件夹…"
+  },
   "ResumeRetirementCleanup": {
     "ja": "廃棄後処理を再開",
     "en": "Resume retirement cleanup",
