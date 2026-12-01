@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 
 namespace HandpickerStudio;
 
@@ -179,6 +180,13 @@ public partial class MainWindow
             var picker = new ComboBox { IsEditable = true, ItemsSource = choices, MaxDropDownHeight = 200 };
             System.Windows.Automation.AutomationProperties.SetName(picker, UiText.Get("ArchiveDestinationLabel"));
             picker.SetBinding(ComboBox.TextProperty, new Binding(nameof(Text)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+            picker.PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key != Key.Enter || picker.IsDropDownOpen)
+                    return;
+                picker.GetBindingExpression(ComboBox.TextProperty)?.UpdateSource();
+                e.Handled = true;
+            };
             field.Children.Add(picker);
             field.Children.Add(new TextBlock { Text = UiText.Get("ArchiveLabelBlankUsesDefault"), TextWrapping = TextWrapping.Wrap });
             var include = new CheckBox { Content = UiText.Get("IncludeDefaultArchiveImages"), Margin = new Thickness(0, 6, 0, 0) };

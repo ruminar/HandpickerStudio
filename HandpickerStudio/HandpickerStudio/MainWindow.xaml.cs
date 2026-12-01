@@ -234,7 +234,8 @@ public partial class MainWindow : Window
             confirm.Click += (_, _) => report.DialogResult = true;
             actions.Children.Add(confirm);
         }
-        var close = new Button { Content = action is null ? UiText.Get("Close") : UiText.Get("Cancel"), IsCancel = true, IsDefault = action is not null };
+        var close = new Button { Content = action is null ? UiText.Get("Close") : UiText.Get("Cancel"),
+            IsCancel = true, IsDefault = action is not null && archiveLabel is null };
         actions.Children.Add(close);
         DockPanel.SetDock(actions, Dock.Bottom);
         panel.Children.Add(actions);
