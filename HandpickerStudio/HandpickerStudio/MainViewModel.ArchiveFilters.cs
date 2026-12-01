@@ -2,10 +2,11 @@ using System.ComponentModel;
 
 namespace HandpickerStudio;
 
-internal sealed class GalleryArchiveLabel(string name, int count, bool isShown) : INotifyPropertyChanged
+internal sealed class GalleryArchiveLabel(string name, int count, bool isShown, string[] outputPaths) : INotifyPropertyChanged
 {
     public string Name => name;
     public int Count => count;
+    internal string[] OutputPaths => outputPaths;
     public string Caption => UiText.Format("ArchiveSourceCount", name, count);
     public bool IsShown { get; private set; } = isShown;
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -23,8 +24,9 @@ internal sealed partial class MainViewModel
 {
     private Guid? archiveFilterProject;
     private readonly HashSet<string> shownArchiveLabels = new(StringComparer.OrdinalIgnoreCase) { ArchiveLabels.Default };
-    public GalleryArchiveLabel[] ArchiveLabelsInProject { get; private set; } = [new(ArchiveLabels.Default, 0, true)];
+    public GalleryArchiveLabel[] ArchiveLabelsInProject { get; private set; } = [new(ArchiveLabels.Default, 0, true, [])];
     public bool ShowOutput { get; private set; } = true;
+    public bool ShowTodayOutputImages { get; private set; } = true;
     public string OutputSourceCaption => UiText.Format("ArchiveSourceCount", "Output", allImages.Count(image => !image.FromArchive));
     public string ArchiveSourceCaption => UiText.Format("ArchiveSourceCount", "Archive", ArchiveLabelsInProject.Sum(label => label.Count));
     public bool? ArchiveSourcesChecked => shownArchiveLabels.Count == 0 ? false :
@@ -34,20 +36,37 @@ internal sealed partial class MainViewModel
     public bool HasLegacyArchiveImages => LegacyArchiveImages.Length != 0;
     public string LegacyArchiveNotice => UiText.Format("LegacyArchiveNotice", LegacyArchiveImages.Length);
 
-    public string GalleryScopeCaption => (ShowOutput, ArchiveSourcesChecked) switch
+    public string GalleryScopeCaption
     {
-        (true, true) => UiText.Get("AllGalleryImages"),
-        (true, false) => "Output",
-        (false, true) => "Archive",
-        (false, false) => UiText.Get("NoGallerySourcesSelected"),
-        (true, null) => UiText.Format("OutputAndArchiveLabels", shownArchiveLabels.Count),
-        _ when shownArchiveLabels.Count == 1 => $"Archive / {shownArchiveLabels.Single()}",
-        _ => UiText.Format("SelectedArchiveLabels", shownArchiveLabels.Count)
-    };
+        get
+        {
+            string scope = (ShowOutput, ArchiveSourcesChecked) switch
+            {
+                (true, true) => UiText.Get("AllGalleryImages"),
+                (true, false) => "Output",
+                (false, true) => "Archive",
+                (false, false) => UiText.Get("NoGallerySourcesSelected"),
+                (true, null) => UiText.Format("OutputAndArchiveLabels", shownArchiveLabels.Count),
+                _ when shownArchiveLabels.Count == 1 => $"Archive / {shownArchiveLabels.Single()}",
+                _ => UiText.Format("SelectedArchiveLabels", shownArchiveLabels.Count)
+            };
+            return ShowOutput && !ShowTodayOutputImages ? UiText.Format("GalleryScopeExcludingToday", scope) : scope;
+        }
+    }
 
     internal void SetOutputSource(bool shown)
     {
         ShowOutput = shown;
+        GallerySourcesChanged();
+    }
+
+    internal void SetShowTodayOutputImages(bool shown)
+    {
+        if (shown == ShowTodayOutputImages)
+            return;
+
+        ShowTodayOutputImages = shown;
+        Changed(nameof(ShowTodayOutputImages));
         GallerySourcesChanged();
     }
 
@@ -79,7 +98,7 @@ internal sealed partial class MainViewModel
     private void GallerySourcesChanged()
     {
         NotifyArchiveSources();
-        SetGalleryImages(Images.Where(ImageLocationVisible).ToArray(), preserveSelection: true);
+        SetGalleryImages(FilterGallerySources(Images), preserveSelection: true);
         _ = ProjectGalleryAsync(preserveSelection: true);
     }
 
@@ -91,15 +110,18 @@ internal sealed partial class MainViewModel
         if (reset)
             ShowOutput = true;
 
-        var counts = allImages.Select(image => image.ArchiveLabel).OfType<string>()
-            .GroupBy(label => label, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
-        counts.TryAdd(ArchiveLabels.Default, 0);
+        var labels = allImages.Where(image => image.ArchiveLabel is not null)
+            .GroupBy(image => image.ArchiveLabel!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => (Count: group.Count(), OutputPaths: group
+                .Select(image => image.Root.OutputPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()),
+                StringComparer.OrdinalIgnoreCase);
+        labels.TryAdd(ArchiveLabels.Default, (0, []));
         var previousLabels = ArchiveLabelsInProject.Select(label => label.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        ArchiveLabelsInProject = counts.OrderBy(item => !item.Key.Equals(ArchiveLabels.Default, StringComparison.OrdinalIgnoreCase))
+        ArchiveLabelsInProject = labels.OrderBy(item => !item.Key.Equals(ArchiveLabels.Default, StringComparison.OrdinalIgnoreCase))
             .ThenBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
-            .Select(item => new GalleryArchiveLabel(item.Key, item.Value,
-                reset || shownArchiveLabels.Contains(item.Key) || (showNew && !previousLabels.Contains(item.Key))))
+            .Select(item => new GalleryArchiveLabel(item.Key, item.Value.Count,
+                reset || shownArchiveLabels.Contains(item.Key) || (showNew && !previousLabels.Contains(item.Key)),
+                item.Value.OutputPaths))
             .ToArray();
         shownArchiveLabels.Clear();
         shownArchiveLabels.UnionWith(ArchiveLabelsInProject.Where(label => label.IsShown).Select(label => label.Name));
@@ -121,6 +143,16 @@ internal sealed partial class MainViewModel
         Changed(nameof(EmptyGalleryMessage));
     }
 
-    private bool ImageLocationVisible(ImageEntry image) =>
-        image.FromArchive ? image.ArchiveLabel is { } label && shownArchiveLabels.Contains(label) : ShowOutput;
+    private ImageEntry[] FilterGallerySources(ImageEntry[] images)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        return images.Where(image => image.FromArchive
+            ? image.ArchiveLabel is { } label && shownArchiveLabels.Contains(label)
+            : ShowOutput && (ShowTodayOutputImages || !IsTodayOutput(image, today))).ToArray();
+    }
+
+    private static bool IsTodayOutput(ImageEntry image, DateOnly today) =>
+        ArchiveHistory.LastBucket(image.RelativePath) == today ||
+        (image.ContentVersion is { } version &&
+            DateOnly.FromDateTime(new DateTime(version.Modified, DateTimeKind.Utc).ToLocalTime()) == today);
 }

@@ -14,6 +14,16 @@
     "en": "Image sources",
     "zh-Hans": "图像来源"
   },
+  "ShowTodayOutputImages": {
+    "ja": "本日のOutput画像を表示",
+    "en": "Show today's Output images",
+    "zh-Hans": "显示今天的 Output 图像"
+  },
+  "GalleryScopeExcludingToday": {
+    "ja": "本日分を除外中 · {0}",
+    "en": "Today's Output hidden · {0}",
+    "zh-Hans": "已隐藏今日 Output · {0}"
+  },
   "ArchiveSourceCount": {
     "ja": "{0} ({1:N0})",
     "en": "{0} ({1:N0})",
@@ -80,9 +90,9 @@
     "zh-Hans": "撤销归档…"
   },
   "LabelArchiveRestoreConfirmation": {
-    "ja": "「{0}」の復元可能な {1:N0} 枚を元のOutputへ戻します。",
-    "en": "Restore {1:N0} eligible images in “{0}” to their original Output locations.",
-    "zh-Hans": "将“{0}”中可还原的 {1:N0} 张图像移回原 Output 位置。"
+    "ja": "ラベル「{0}」のアーカイブ化を解除します（ツリーの画像数 {1:N0} 枚）。\n移動記録を照合し、復元できる画像を元のOutputへ戻します。",
+    "en": "Undo Archive for “{0}” ({1:N0} images shown in the tree).\nMove records will be checked before eligible images are returned to their original Output locations.",
+    "zh-Hans": "撤销标签“{0}”的归档（树中显示 {1:N0} 张图像）。\n核对移动记录后，将可还原的图像移回原 Output 位置。"
   },
   "RestoreLegacyArchiveTitle": {
     "ja": "旧形式のArchiveを戻す",

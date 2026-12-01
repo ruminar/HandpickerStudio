@@ -102,7 +102,7 @@ internal sealed partial class MainViewModel
         commentSearch = null;
         CommentSearchWarning = "";
         Changed(nameof(CommentSearchWarning));
-        var candidates = galleryCandidates.Where(ImageLocationVisible).ToArray();
+        var candidates = FilterGallerySources(galleryCandidates);
         var terms = CommentTerms;
         if (selectedProject is not { } project || candidates.Length == 0 || terms.Length == 0)
         {

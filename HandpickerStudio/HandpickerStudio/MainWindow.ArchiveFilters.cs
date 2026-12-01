@@ -17,6 +17,9 @@ public partial class MainWindow
     private void ToggleOutputSource(object sender, RoutedEventArgs e) =>
         viewModel.SetOutputSource(((CheckBox)sender).IsChecked == true);
 
+    private void ToggleTodayOutputImages(object sender, RoutedEventArgs e) =>
+        viewModel.SetShowTodayOutputImages(((CheckBox)sender).IsChecked == true);
+
     private void ToggleArchiveSources(object sender, RoutedEventArgs e) => viewModel.ToggleArchiveSources();
 
     private void ToggleArchiveSource(object sender, RoutedEventArgs e)
@@ -34,25 +37,37 @@ public partial class MainWindow
     private async void RestoreArchiveLabel(object sender, RoutedEventArgs e)
     {
         if (sender is MenuItem { Tag: GalleryArchiveLabel label })
-            await RestoreArchiveScopeAsync(label.Name);
+            await RestoreArchiveScopeAsync(label);
     }
 
     private async void RestoreLegacyArchive(object sender, RoutedEventArgs e) => await RestoreArchiveScopeAsync(null);
 
-    private async Task RestoreArchiveScopeAsync(string? label)
+    private async Task RestoreArchiveScopeAsync(GalleryArchiveLabel? label)
     {
         if (!CanRunUnassignedArchive || viewModel.SelectedProject is not { } project)
             return;
 
+        string title = label is null ? UiText.Get("RestoreLegacyArchiveTitle") : UiText.Get("UndoLabelArchive");
+        var preference = viewModel.GetArchivePreference(project.Id);
+        if (label is not null)
+        {
+            if (label.Count == 0 || !viewModel.ArchiveLabelsInProject.Contains(label))
+                return;
+
+            string message = BuildConfirmation(UiText.Format("LabelArchiveRestoreConfirmation", label.Name, label.Count),
+                label.OutputPaths);
+            if (!ShowReport(this, title, message, UiText.Get("RestoreArchivedImages")) ||
+                !CanRunUnassignedArchive || !ReferenceEquals(viewModel.SelectedProject, project))
+                return;
+        }
+
         var legacy = viewModel.LegacyArchiveImages;
         var projects = viewModel.Projects;
         var holds = viewModel.HeldLabels;
-        var preference = viewModel.GetArchivePreference(project.Id);
         var cleanup = BeginCacheCleanup();
         var progress = BeginRestoreProgress();
         var confirmCopy = ConfirmCopyOnce(this, progress.ShowCopyConfirmation);
         string history = WorkspacePaths.ArchiveHistoryPath;
-        string title = label is null ? UiText.Get("RestoreLegacyArchiveTitle") : UiText.Get("UndoLabelArchive");
         var token = windowLifetime.Token;
         bool executed = false;
 
@@ -61,20 +76,19 @@ public partial class MainWindow
             await RunOperation(title, () =>
             {
                 var plan = label is null ? ArchiveHistory.PlanLegacyRestore(history, project, legacy, token, progress.Report) :
-                    ArchiveHistory.PlanLabelRestore(history, project, label, token, progress.Report);
+                    ArchiveHistory.PlanLabelRestore(history, project, label.Name, token, progress.Report);
                 string warnings = plan.Warnings.Length == 0 ? "" : Environment.NewLine + Environment.NewLine +
                     string.Join(Environment.NewLine, plan.Warnings);
                 if (plan.Candidates.Length == 0)
                     return UiText.Get("NoArchiveScopeRestoreImages") + warnings;
 
-                string text = (label is null ? UiText.Format("LegacyArchiveRestoreConfirmation", plan.Candidates.Length) :
-                    UiText.Format("LabelArchiveRestoreConfirmation", label, plan.Candidates.Length)) + Environment.NewLine +
-                    string.Join(Environment.NewLine, plan.Candidates.Select(candidate => candidate.Root.OutputPath)
-                        .Distinct(StringComparer.OrdinalIgnoreCase));
-                if (preference.Automatic)
-                    text += Environment.NewLine + Environment.NewLine + UiText.Get("RestoreTurnsOffAutomaticArchive");
-                if (!Dispatcher.Invoke(() => progress.Confirm(() => ShowReport(this, title, text + warnings, UiText.Get("RestoreArchivedImages")))))
-                    return null;
+                if (label is null)
+                {
+                    string message = BuildConfirmation(UiText.Format("LegacyArchiveRestoreConfirmation", plan.Candidates.Length),
+                        plan.Candidates.Select(candidate => candidate.Root.OutputPath).Distinct(StringComparer.OrdinalIgnoreCase));
+                    if (!Dispatcher.Invoke(() => progress.Confirm(() => ShowReport(this, title, message + warnings, UiText.Get("RestoreArchivedImages")))))
+                        return null;
+                }
                 if (preference.Automatic)
                     Dispatcher.Invoke(() => SaveArchivePreference(viewModel, preference with { Automatic = false }));
                 executed = true;
@@ -90,6 +104,14 @@ public partial class MainWindow
 
         if (executed)
             await viewModel.ReloadAsync(keepGallery: true);
+
+        string BuildConfirmation(string message, IEnumerable<string> outputPaths)
+        {
+            message += Environment.NewLine + string.Join(Environment.NewLine, outputPaths);
+            if (preference.Automatic)
+                message += Environment.NewLine + Environment.NewLine + UiText.Get("RestoreTurnsOffAutomaticArchive");
+            return message;
+        }
     }
 
     private bool ConfirmCommentArchive(string title, string message, bool hasFilter, out string label)
