@@ -29,8 +29,15 @@ internal sealed record RootStatus(ImageRoot Root, string Status)
 internal sealed record ImageEntry(string FullPath, string RelativePath, string Location, string? CheckpointPath, string? Problem,
     ImageRoot Root, bool FromArchive, string[] PossibleOwners, HeldLabel[]? LegacyHolds = null, ImageVersion? ContentVersion = null)
 {
+    private static readonly long UnknownCreationTime = DateTime.FromFileTimeUtc(0).Ticks;
     public string Name => Path.GetFileName(FullPath);
+    internal long? CreationTimeUtcTicks => ContentVersion is { Created: var ticks } && ticks > UnknownCreationTime ? ticks : null;
+    public DateTime? LocalCreationTime => CreationTimeUtcTicks is { } ticks
+        ? new DateTime(ticks, DateTimeKind.Utc).ToLocalTime()
+        : null;
 }
+
+internal enum GalleryImageOrder { Lexical, NewestFirst, OldestFirst }
 
 internal sealed record Catalog(Checkpoint[] Checkpoints, CheckpointGroup[] Groups,
     ILookup<string, Checkpoint> Labels, HeldLabel[] ObservedHolds, string CollisionReport, string[] Warnings, bool IsComplete,
@@ -341,13 +348,25 @@ internal static partial class CatalogService
                     reason += " · " + string.Join("、", matches.Select(item => $"{item.Project.Name}/{item.RelativePath}"));
                 var legacyHolds = onlyLegacy && isComplete && matches is [var current] && current.Project.Id == active.Id ? imageHolds : null;
                 images.Add(new(path, relativePath, $"{root.Name} / Output", owner, reason, root, false,
-                    matches.Where(item => item.Project.Id == active.Id).Select(item => item.RelativePath).ToArray(), legacyHolds, CommentVersion(file)));
+                    matches.Where(item => item.Project.Id == active.Id).Select(item => item.RelativePath).ToArray(), legacyHolds, ReadImageVersion(file)));
             }
             roots.Add(new(root, previousWarnings == warnings.Count ? UiText.Get("Connected") : UiText.Get("SomeItemsCouldNotBeRead")));
         }
 
-        return new(images.OrderBy(item => item.RelativePath, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(item => item.Location, StringComparer.OrdinalIgnoreCase).ToArray(), roots.ToArray(), warnings.Distinct().ToArray());
+        return new(OrderImages(images), roots.ToArray(), warnings.Distinct().ToArray());
+    }
+
+    internal static ImageEntry[] OrderImages(IEnumerable<ImageEntry> images, GalleryImageOrder order = GalleryImageOrder.Lexical)
+    {
+        IOrderedEnumerable<ImageEntry>? byDate = order switch
+        {
+            GalleryImageOrder.NewestFirst => images.OrderByDescending(image => image.CreationTimeUtcTicks),
+            GalleryImageOrder.OldestFirst => images.OrderBy(image => image.CreationTimeUtcTicks ?? long.MaxValue),
+            _ => null
+        };
+        return (byDate?.ThenBy(image => image.RelativePath, StringComparer.OrdinalIgnoreCase) ??
+                images.OrderBy(image => image.RelativePath, StringComparer.OrdinalIgnoreCase))
+            .ThenBy(image => image.Location, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     private static void ReadArchive(Guid projectId, ImageRoot root, Checkpoint[] checkpoints,
@@ -415,14 +434,12 @@ internal static partial class CatalogService
             images.Add(new(path, relativePath, $"{root.Name} / archive", owner,
                 owner is null ? UiText.Get(unclassified ? "ArchivedAsUnassigned" : "CouldNotDetermineWhichCheckpointOwnsTheArchived") : null,
                 root, true, owner is null ? [] : [owner],
-                ContentVersion: CommentVersion(file)));
+                ContentVersion: ReadImageVersion(file)));
         }
     }
 
-    private static ImageVersion? CommentVersion(FileInfo file)
+    private static ImageVersion? ReadImageVersion(FileInfo file)
     {
-        if (!JpegComments.IsJpeg(file.Name))
-            return null;
         try { return ImageVersion.Read(file); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
     }

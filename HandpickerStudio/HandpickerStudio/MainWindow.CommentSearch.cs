@@ -41,7 +41,7 @@ public partial class MainWindow
     private void ArrangeGalleryHeader(object sender, SizeChangedEventArgs e)
     {
         if (e.WidthChanged)
-            DockPanel.SetDock(GalleryHeaderActions, e.NewSize.Width < 470 ? Dock.Bottom : Dock.Right);
+            DockPanel.SetDock(GalleryHeaderActions, e.NewSize.Width < 540 ? Dock.Bottom : Dock.Right);
     }
 
     private void SetCommentPaneVisible(bool visible)

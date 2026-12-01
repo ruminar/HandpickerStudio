@@ -9,6 +9,21 @@ internal sealed partial class MainViewModel
     private bool commentFilterPaused;
     private CancellationTokenSource? commentSearch;
     private GalleryImageScope galleryScope;
+    private GalleryImageOrder galleryOrder;
+
+    public GalleryImageOrder GalleryOrder
+    {
+        get => galleryOrder;
+        set
+        {
+            if (galleryOrder == value)
+                return;
+
+            galleryOrder = value;
+            Changed(nameof(GalleryOrder));
+            SetGalleryImages(Images, preserveSelection: true);
+        }
+    }
 
     public GalleryImageScope GalleryScope
     {
@@ -162,7 +177,7 @@ internal sealed partial class MainViewModel
     {
         if (preserveSelection)
             BeforeFilteredGalleryChange?.Invoke();
-        Images = images;
+        Images = CatalogService.OrderImages(images, galleryOrder);
         Changed(nameof(Images));
         Changed(nameof(IsGalleryEmpty));
         Changed(nameof(EmptyGalleryMessage));

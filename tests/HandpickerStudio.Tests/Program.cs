@@ -188,8 +188,25 @@ static void TestUnfilteredArchive(string workspace)
     string noComment = Save("20200101", "image_Dog_0001.jpg");
     string unassigned = Save("20200101", "image_Retired_0001.png");
     string today = Save(DateTime.Today.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture), "image_Cat_0002.png");
+    var creationTime = new DateTime(2020, 1, 2, 12, 34, 56, DateTimeKind.Utc);
+    File.SetCreationTimeUtc(png, creationTime);
     var catalog = CatalogService.ReadCatalog([project], project, default);
     var listing = CatalogService.ReadImages(project, catalog, [], default, includeArchive: false).Images;
+    var scanned = listing.Single(image => image.FullPath == png);
+    Check(scanned.CreationTimeUtcTicks == creationTime.Ticks && scanned.LocalCreationTime == creationTime.ToLocalTime(),
+        "the image scan keeps the original file creation time even for non-JPEG files");
+    var earlier = scanned with
+    {
+        RelativePath = "z.png",
+        ContentVersion = scanned.ContentVersion!.Value with { Created = creationTime.AddDays(-1).Ticks }
+    };
+    var tied = scanned with { RelativePath = "b.png" };
+    var unknown = scanned with { RelativePath = "a.png", ContentVersion = null };
+    ImageEntry[] mixed = [earlier, tied, unknown, scanned];
+    Check(CatalogService.OrderImages(mixed).SequenceEqual([scanned, unknown, tied, earlier]) &&
+        CatalogService.OrderImages(mixed, GalleryImageOrder.NewestFirst).SequenceEqual([scanned, tied, earlier, unknown]) &&
+        CatalogService.OrderImages(mixed, GalleryImageOrder.OldestFirst).SequenceEqual([earlier, scanned, tied, unknown]),
+        "date orders break ties lexically and place unknown creation times last");
     var currentPlan = ArchiveHistory.PlanByComment([project], project, [], "Cat.safetensors", [], default);
     var projectPlan = ArchiveHistory.PlanByComment([project], project, [], null, [], default);
     var unassignedPlan = ArchiveHistory.PlanUnassignedByComment([project], project, [], listing, [], default);

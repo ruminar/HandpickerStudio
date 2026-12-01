@@ -24,6 +24,31 @@
     "en": "Image display scope",
     "zh-Hans": "图像显示范围"
   },
+  "ImageSortOrder": {
+    "ja": "画像の並び順",
+    "en": "Image sort order",
+    "zh-Hans": "图像排序顺序"
+  },
+  "ImageLexicalOrder": {
+    "ja": "辞書順",
+    "en": "Lexical order",
+    "zh-Hans": "字典序"
+  },
+  "ImagesNewestFirst": {
+    "ja": "作成日時（新しい順）",
+    "en": "Created (newest first)",
+    "zh-Hans": "创建时间（最新优先）"
+  },
+  "ImagesOldestFirst": {
+    "ja": "作成日時（古い順）",
+    "en": "Created (oldest first)",
+    "zh-Hans": "创建时间（最早优先）"
+  },
+  "ImageCreatedAt": {
+    "ja": "ファイル作成日時",
+    "en": "File creation time",
+    "zh-Hans": "文件创建时间"
+  },
   "JpegCommentSearch": {
     "ja": "JPEGコメント検索",
     "en": "Search JPEG comments",

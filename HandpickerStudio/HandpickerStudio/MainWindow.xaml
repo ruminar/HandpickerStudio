@@ -47,6 +47,18 @@
                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{Binding Location}" Foreground="{DynamicResource SecondaryTextBrush}" />
                         <TextBlock Text="{Binding FullPath}" ToolTip="{Binding FullPath}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding LocalCreationTime, StringFormat={}{0:yyyy/MM/dd HH:mm:ss}, TargetNullValue=''}"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" ToolTip="{loc:Text ImageCreatedAt}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding LocalCreationTime}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                         <TextBlock Text="{Binding Problem}" ToolTip="{Binding Problem}" Foreground="{DynamicResource WarningBrush}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </Grid>
@@ -212,6 +224,13 @@
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10" SizeChanged="ArrangeGalleryHeader">
                         <WrapPanel x:Name="GalleryHeaderActions" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
                                    Margin="0,4,0,0">
+                            <ComboBox x:Name="GalleryOrderPicker" SelectedValuePath="Tag" Margin="0,0,8,0" VerticalAlignment="Center"
+                                      QueryCursor="SetGalleryPickerCursor" AutomationProperties.Name="{loc:Text ImageSortOrder}"
+                                      SelectedValue="{Binding GalleryOrder, Mode=TwoWay}">
+                                <ComboBoxItem Content="{loc:Text ImageLexicalOrder}" Tag="{x:Static local:GalleryImageOrder.Lexical}" />
+                                <ComboBoxItem Content="{loc:Text ImagesNewestFirst}" Tag="{x:Static local:GalleryImageOrder.NewestFirst}" />
+                                <ComboBoxItem Content="{loc:Text ImagesOldestFirst}" Tag="{x:Static local:GalleryImageOrder.OldestFirst}" />
+                            </ComboBox>
                             <ComboBox x:Name="GalleryScopePicker" SelectedValuePath="Tag" Margin="0,0,8,0" VerticalAlignment="Center"
                                       QueryCursor="SetGalleryPickerCursor"
                                       AutomationProperties.Name="{loc:Text GalleryImageScope}" SelectedValue="{Binding GalleryScope, Mode=TwoWay}">
