@@ -134,6 +134,21 @@
     "en": "Archive {1} unassigned images in “{0}” from the following Output locations?",
     "zh-Hans": "要从以下 Output 位置归档“{0}”中 {1} 张未归属的图像吗？"
   },
+  "UnassignedRestoreConfirmation": {
+    "ja": "「{0}」の所属未確定画像 {1} 枚を、以下のOutputへ戻します。",
+    "en": "Restore {1} unassigned images in “{0}” to the following Output locations?",
+    "zh-Hans": "要将“{0}”中 {1} 张未归属的图像还原到以下 Output 位置吗？"
+  },
+  "NoUnassignedRestoreImages": {
+    "ja": "移動記録に基づいて元のOutputへ戻せる所属未確定画像がありません。",
+    "en": "No recorded unassigned images can be restored to their original Output.",
+    "zh-Hans": "没有可根据移动记录还原到原始 Output 的未归属图像。"
+  },
+  "RestoreTurnsOffAutomaticArchive": {
+    "ja": "実行すると、起動時の自動Archiveをオフにします。",
+    "en": "Continuing will turn off automatic archiving at startup.",
+    "zh-Hans": "继续操作将关闭启动时自动归档。"
+  },
   "ArchivedAsUnassigned": {
     "ja": "所属未確定としてArchive済み",
     "en": "Archived as unassigned",

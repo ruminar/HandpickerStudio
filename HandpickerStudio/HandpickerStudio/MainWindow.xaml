@@ -137,7 +137,14 @@
                 <TabItem Header="Checkpoint">
                     <DockPanel Margin="8">
                         <Button DockPanel.Dock="Bottom" Content="{Binding UnresolvedLabel}" Click="ShowUnresolved"
-                                HorizontalContentAlignment="Left" Margin="0,8,0,0" />
+                                HorizontalContentAlignment="Left" Margin="0,8,0,0" ContextMenuOpening="PrepareUnassignedArchiveMenu">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="{loc:Text ArchiveImages}" Click="ArchiveUnassigned" />
+                                    <MenuItem Header="{loc:Text UndoArchive}" Click="RestoreUnassigned" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
                         <StackPanel x:Name="CheckpointPanes" Background="{DynamicResource PanelBrush}" ClipToBounds="True"
                                     SizeChanged="CheckpointPanesSizeChanged"
                                     AllowDrop="True" PreviewMouseLeftButtonDown="BeginCheckpointDrag" PreviewMouseMove="TrackCheckpointDrag"

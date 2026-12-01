@@ -8,15 +8,17 @@ internal static partial class ArchiveHistory
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    private sealed record Receipt(Guid RootId, string? CheckpointPath, string OutputPath, string ArchivePath,
+    internal sealed record Receipt(Guid RootId, string? CheckpointPath, string OutputPath, string ArchivePath,
         string OutputLocation, FileStamp ArchiveStamp);
 
     internal static string? Run(string historyBase, Project[] projects, Project project, HeldLabel[] holds,
         HashSet<string>? selection, bool restore, Func<string, string, bool> confirmCopy, PreviewCache.RemovalBatch? cleanup,
-        bool quiet = false, CommentArchivePlan? plan = null)
+        bool quiet = false, CommentArchivePlan? plan = null, UnassignedRestorePlan? restorePlan = null)
     {
         if (plan is not null && (restore || plan.ProjectId != project.Id || plan.Candidates.Length == 0 ||
             plan.UnassignedOnly && selection is not null))
+            throw new ArgumentException(UiText.Get("CommentArchivePlanInvalid"));
+        if (restorePlan is not null && (!restore || selection is not null || restorePlan.ProjectId != project.Id || restorePlan.Candidates.Length == 0))
             throw new ArgumentException(UiText.Get("CommentArchivePlanInvalid"));
 
         ArchiveDirectory.RequireManagedDirectory(historyBase);
@@ -28,10 +30,10 @@ internal static partial class ArchiveHistory
 
         var result = new Result();
         if (restore)
-            Restore(history, projects, project, selection, confirmCopy, cleanup, result);
+            Restore(history, projects, project, selection, confirmCopy, cleanup, result, restorePlan);
         else
             Archive(history, projects, project, holds, selection, confirmCopy, cleanup, result, plan);
-        return quiet && !result.HasWarnings ? null : result.Format(restore, plan is not null);
+        return quiet && !result.HasWarnings ? null : result.Format(restore, plan is not null || restorePlan is not null);
     }
 
     private static void Archive(string history, Project[] projects, Project project, HeldLabel[] holds,
@@ -126,53 +128,50 @@ internal static partial class ArchiveHistory
     }
 
     private static void Restore(string history, Project[] projects, Project project, HashSet<string>? selection,
-        Func<string, string, bool> confirmCopy, PreviewCache.RemovalBatch? cleanup, Result result)
+        Func<string, string, bool> confirmCopy, PreviewCache.RemovalBatch? cleanup, Result result, UnassignedRestorePlan? plan)
     {
         var referenceRoots = ReferenceRootCheck.Inspect(project, CancellationToken.None);
         var roots = project.Roots.Where(root => root.Enabled).ToDictionary(root => root.Id);
         var reported = new HashSet<string>(StringComparer.Ordinal);
         var sources = new HashSet<CleanupSource>();
-        foreach (string receiptPath in Directory.EnumerateFiles(history, "*.json"))
+        var approved = plan?.Candidates.ToDictionary(candidate => candidate.ReceiptPath, StringComparer.OrdinalIgnoreCase);
+        foreach (string warning in plan?.Warnings ?? [])
+            result.Report(warning);
+        foreach (string receiptPath in approved is null ? Directory.EnumerateFiles(history, "*.json") : approved.Keys)
         {
             try
             {
-                Receipt receipt;
-                using (var input = VerifiedFile.Open(receiptPath, history))
-                using (var stream = input.OpenStream())
-                    receipt = JsonSerializer.Deserialize<Receipt>(stream, JsonOptions) ?? throw new IOException(UiText.Get("CouldNotReadTheMoveRecord"));
+                var receipt = ReadReceipt(receiptPath, history);
+                var candidate = approved?.GetValueOrDefault(receiptPath);
+                if (candidate is not null && (receipt != candidate.Receipt || receipt.CheckpointPath is not null))
+                {
+                    result.Skipped++;
+                    continue;
+                }
                 if (selection is not null && (receipt.CheckpointPath is not { } checkpoint || !selection.Contains(checkpoint)))
                     continue;
                 if (!roots.TryGetValue(receipt.RootId, out var root))
                     throw new IOException(UiText.Format("TheReferenceRootIsDisabledOrUnregistered", receipt.OutputPath));
-                string? blocked = referenceRoots.Conflicts.FirstOrDefault(conflict => conflict.Affects(root.Id))?.Message ??
-                    referenceRoots.OutputErrors.GetValueOrDefault(root.Id) ?? referenceRoots.ArchiveErrors.GetValueOrDefault(root.Id);
+                string? blocked = RestoreRootProblem(referenceRoots, root.Id);
                 if (blocked is not null)
                 {
+                    if (candidate is not null)
+                        result.Skipped++;
                     if (reported.Add(blocked))
                         result.Report(blocked);
                     continue;
                 }
 
-                string archive = ArchiveDirectory.GetPath(project.Id, root);
                 string output = root.OutputPath;
-                RequireFileBelow(receipt.OutputPath, output);
-                RequireFileBelow(receipt.ArchivePath, archive);
-                if (receipt.CheckpointPath is null &&
-                    !receipt.ArchivePath.Equals(Path.Combine(archive, ArchiveDirectory.UnassignedFolderName,
-                        Path.GetRelativePath(output, receipt.OutputPath)), StringComparison.OrdinalIgnoreCase))
-                    throw new IOException(UiText.Get("TheRecordedPathsDoNotMatchTheCurrent"));
-                if (!Directory.Exists(output) || !Directory.Exists(archive))
-                    throw new IOException(UiText.Format("CouldNotAccessOutputOrArchive", receipt.OutputPath));
-                ArchiveDirectory.RequireManagedDirectory(Path.GetDirectoryName(archive)!);
-                ArchiveDirectory.RequireManagedDirectory(archive);
-                string archiveLocation = CatalogService.ResolveExistingDirectory(archive);
-                if (!CatalogService.ResolveExistingDirectory(output).Equals(receipt.OutputLocation, StringComparison.OrdinalIgnoreCase) ||
-                    WorkspacePaths.Overlap(receipt.OutputLocation, archiveLocation))
+                var (archive, archiveLocation) = ValidateRestoreLocation(project, root, receipt);
+                if (candidate is not null && (root != candidate.Root ||
+                    !archiveLocation.Equals(candidate.ArchiveLocation, StringComparison.OrdinalIgnoreCase)))
                     throw new IOException(UiText.Format("TheOutputOrArchiveLocationChanged", receipt.OutputPath));
 
                 if (!Exists(receipt.ArchivePath))
                 {
-                    File.Delete(receiptPath);
+                    if (candidate is null)
+                        File.Delete(receiptPath);
                     result.Missing++;
                     continue;
                 }
@@ -190,11 +189,45 @@ internal static partial class ArchiveHistory
             }
             catch (Exception error) when (IsFileError(error))
             {
+                if (approved is not null)
+                    result.Failed++;
                 result.Report(error.Message);
             }
         }
         if (sources.Count != 0)
             PruneEmptyDirectories(sources, CatalogService.ReadOutputFolders(projects, CancellationToken.None).Values, result);
+    }
+
+    private static Receipt ReadReceipt(string path, string history)
+    {
+        using var input = VerifiedFile.Open(path, history);
+        using var stream = input.OpenStream();
+        return JsonSerializer.Deserialize<Receipt>(stream, JsonOptions) ?? throw new IOException(UiText.Get("CouldNotReadTheMoveRecord"));
+    }
+
+    private static string? RestoreRootProblem(ReferenceRootCheck roots, Guid rootId) =>
+        roots.Conflicts.FirstOrDefault(conflict => conflict.Affects(rootId))?.Message ??
+        roots.OutputErrors.GetValueOrDefault(rootId) ?? roots.ArchiveErrors.GetValueOrDefault(rootId);
+
+    private static (string Archive, string Location) ValidateRestoreLocation(Project project, ImageRoot root, Receipt receipt)
+    {
+        string archive = ArchiveDirectory.GetPath(project.Id, root);
+        string output = root.OutputPath;
+        RequireFileBelow(receipt.OutputPath, output);
+        RequireFileBelow(receipt.ArchivePath, archive);
+        if (receipt.CheckpointPath is null &&
+            !receipt.ArchivePath.Equals(Path.Combine(archive, ArchiveDirectory.UnassignedFolderName,
+                Path.GetRelativePath(output, receipt.OutputPath)), StringComparison.OrdinalIgnoreCase))
+            throw new IOException(UiText.Get("TheRecordedPathsDoNotMatchTheCurrent"));
+        if (!Directory.Exists(output) || !Directory.Exists(archive))
+            throw new IOException(UiText.Format("CouldNotAccessOutputOrArchive", receipt.OutputPath));
+        ArchiveDirectory.RequireManagedDirectory(Path.GetDirectoryName(archive)!);
+        ArchiveDirectory.RequireManagedDirectory(archive);
+        string location = CatalogService.ResolveExistingDirectory(archive);
+        if (!CatalogService.ResolveExistingDirectory(output).Equals(receipt.OutputLocation, StringComparison.OrdinalIgnoreCase) ||
+            WorkspacePaths.Overlap(receipt.OutputLocation, location))
+            throw new IOException(UiText.Format("TheOutputOrArchiveLocationChanged", receipt.OutputPath));
+        return (archive, location);
     }
 
     private static void RequireFileBelow(string path, string root)

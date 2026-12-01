@@ -14,17 +14,19 @@ internal static partial class ArchiveHistory
 {
     internal static CommentArchivePlan PlanByComment(Project[] projects, Project project, HeldLabel[] holds,
         string? checkpointPath, string[] terms, CancellationToken token, PreviewCache? cache = null) =>
-        PlanByComment(projects, project, holds, checkpointPath, displayedUnassigned: null, terms, token, cache);
+        PlanArchive(projects, project, holds, checkpointPath, false, displayedUnassigned: null, terms, token, cache);
 
     internal static CommentArchivePlan PlanUnassignedByComment(Project[] projects, Project project, HeldLabel[] holds,
         ImageEntry[] displayed, string[] terms, CancellationToken token, PreviewCache? cache = null) =>
-        PlanByComment(projects, project, holds, checkpointPath: null,
+        PlanArchive(projects, project, holds, checkpointPath: null, true,
             displayed.Where(IsUnassignedOutput).Select(image => image.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase), terms, token, cache);
 
-    private static CommentArchivePlan PlanByComment(Project[] projects, Project project, HeldLabel[] holds,
-        string? checkpointPath, HashSet<string>? displayedUnassigned, string[] terms, CancellationToken token, PreviewCache? cache)
+    internal static CommentArchivePlan PlanUnassigned(Project[] projects, Project project, HeldLabel[] holds, CancellationToken token) =>
+        PlanArchive(projects, project, holds, checkpointPath: null, true, displayedUnassigned: null, [], token, cache: null);
+
+    private static CommentArchivePlan PlanArchive(Project[] projects, Project project, HeldLabel[] holds,
+        string? checkpointPath, bool unassignedOnly, HashSet<string>? displayedUnassigned, string[] terms, CancellationToken token, PreviewCache? cache)
     {
-        bool unassignedOnly = displayedUnassigned is not null;
         if (displayedUnassigned is { Count: 0 })
             return new(project.Id, [], [], unassignedOnly);
 
@@ -38,8 +40,8 @@ internal static partial class ArchiveHistory
         {
             token.ThrowIfCancellationRequested();
             Checkpoint? checkpoint = null;
-            bool eligible = displayedUnassigned is not null
-                ? displayedUnassigned.Contains(image.FullPath) && HasUnassignedArchiveDate(image, today)
+            bool eligible = unassignedOnly
+                ? (displayedUnassigned is null || displayedUnassigned.Contains(image.FullPath)) && HasUnassignedArchiveDate(image, today)
                 : image.CheckpointPath is { } owner && checkpoints.TryGetValue(owner, out checkpoint) && HasArchiveDate(image, today);
             if (!eligible || (filterByComment && !JpegComments.IsJpeg(image.FullPath)))
                 continue;

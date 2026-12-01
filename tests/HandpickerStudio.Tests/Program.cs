@@ -255,6 +255,9 @@ static void TestUnassignedArchive(string workspace)
     var planned = plan.Candidates.Select(candidate => candidate.Image.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
     Check(plan.UnassignedOnly && plan.CheckpointCount == 0 && planned.SetEquals([retired, reclassified, replaced, collision]),
         "the unassigned plan fixes just visible, matching, eligible Output files");
+    var menuPlan = ArchiveHistory.PlanUnassigned(projects, project, [], default);
+    Check(menuPlan.Candidates.Select(candidate => candidate.Image.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase)
+        .SetEquals([.. planned, hidden, miss]), "right-click Archive includes unassigned images outside the comment filter");
 
     string unclassified = Path.Combine(ArchiveDirectory.GetPath(project.Id, root), ArchiveDirectory.UnassignedFolderName);
     string destination = Path.Combine(unclassified, old, "nested", Path.GetFileName(retired));
@@ -279,8 +282,30 @@ static void TestUnassignedArchive(string workspace)
     ArchiveHistory.Run(history, projects, project, [], new(StringComparer.Ordinal) { "Known.safetensors" },
         true, (_, _) => true, null);
     Check(File.Exists(known) && File.Exists(destination) && !File.Exists(retired), "Checkpoint-only restore leaves unassigned receipts alone");
+
+    var restorePlan = ArchiveHistory.PlanUnassignedRestore(history, project, default);
+    Check(restorePlan.Candidates.Select(candidate => candidate.Receipt.ArchivePath).SequenceEqual([destination]) &&
+        restorePlan.Candidates.Single().Root.OutputPath == output, "right-click restore counts only recorded, restorable unassigned files");
+    ArchiveHistory.Run(history, projects, project, [], new(StringComparer.Ordinal) { "Known.safetensors" }, false, (_, _) => true, null);
+    var latePlan = ArchiveHistory.PlanUnassignedByComment(projects, project, [],
+        listing.Where(image => image.FullPath == hidden).ToArray(), ["match"], default);
+    ArchiveHistory.Run(history, projects, project, [], null, false, (_, _) => true, null, plan: latePlan);
+    ArchiveHistory.Run(history, projects, project, [], null, true, (_, _) => true, null, restorePlan: restorePlan);
+    Check(File.Exists(retired) && !File.Exists(known) && !File.Exists(hidden) && File.Exists(occupied),
+        "right-click restore leaves Checkpoint archives, newly archived files and files without receipts untouched");
+
+    var fixedRestore = ArchiveHistory.PlanUnassignedRestore(history, project, default);
+    string lateDestination = fixedRestore.Candidates.Single().Receipt.ArchivePath;
+    string differentFile = Path.Combine(workspace, "different.jpg");
+    File.Copy(lateDestination, differentFile);
+    File.SetLastWriteTimeUtc(differentFile, File.GetLastWriteTimeUtc(lateDestination));
+    File.Move(differentFile, lateDestination, overwrite: true);
+    ArchiveHistory.Run(history, projects, project, [], null, true, (_, _) => true, null, restorePlan: fixedRestore);
+    Check(File.Exists(lateDestination) && !File.Exists(hidden), "right-click restore does not move a replaced Archive file after confirmation");
+
     ArchiveHistory.Run(history, projects, project, [], null, true, (_, _) => true, null);
-    Check(File.Exists(retired) && !File.Exists(destination) && File.Exists(occupied) && !Directory.Exists(Path.GetDirectoryName(destination)!),
+    Check(File.Exists(retired) && File.Exists(known) && !File.Exists(destination) && File.Exists(occupied) &&
+        !Directory.Exists(Path.GetDirectoryName(destination)!),
         "project restore uses the original relative path and prunes empty folders while keeping other files");
 
     string Save(string relative, string comment = "match", DateTime? modified = null)
