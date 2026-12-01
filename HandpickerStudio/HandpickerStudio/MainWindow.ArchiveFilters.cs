@@ -114,20 +114,35 @@ public partial class MainWindow
         }
     }
 
-    private bool ConfirmCommentArchive(string title, string message, bool hasFilter, out string label)
+    private bool ConfirmCommentArchive(string title, string message, string? withDefaultMessage, bool hasOutput,
+        out string label, out bool includeDefault)
     {
-        var input = hasFilter ? new ArchiveLabelInput(viewModel.ArchiveLabelsInProject.Select(item => item.Name).ToArray()) : null;
+        var input = new ArchiveLabelInput(viewModel.ArchiveLabelsInProject.Select(item => item.Name).ToArray(),
+            message, withDefaultMessage, hasOutput);
         bool confirmed = ShowReport(this, title, message, UiText.Get("RunArchive"), input);
-        label = input?.Label ?? ArchiveLabels.Default;
+        label = input.Label;
+        includeDefault = input.IncludeDefault;
         return confirmed;
     }
 
-    private sealed class ArchiveLabelInput(string[] choices) : INotifyPropertyChanged
+    private sealed class ArchiveLabelInput(string[] choices, string message, string? withDefaultMessage, bool hasOutput) : INotifyPropertyChanged
     {
         private string text = "";
+        private bool includeDefault;
         public string Label { get; private set; } = ArchiveLabels.Default;
         public string Error { get; private set; } = "";
-        public bool IsValid => Error.Length == 0;
+        public bool CanIncludeDefault => Error.Length == 0 && Label != ArchiveLabels.Default && withDefaultMessage is not null;
+        public bool IsValid => Error.Length == 0 && (hasOutput || IncludeDefault);
+        public string ConfirmationText => IncludeDefault ? withDefaultMessage! : message;
+        public bool IncludeDefault
+        {
+            get => CanIncludeDefault && includeDefault;
+            set
+            {
+                includeDefault = value && CanIncludeDefault;
+                NotifySelection();
+            }
+        }
         public string Text
         {
             get => text;
@@ -141,11 +156,21 @@ public partial class MainWindow
                 }
                 catch (ArgumentException error) { Error = error.Message; }
                 PropertyChanged?.Invoke(this, new(nameof(Error)));
-                PropertyChanged?.Invoke(this, new(nameof(IsValid)));
+                if (!CanIncludeDefault)
+                    includeDefault = false;
+                PropertyChanged?.Invoke(this, new(nameof(CanIncludeDefault)));
+                NotifySelection();
             }
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;
+
+        private void NotifySelection()
+        {
+            PropertyChanged?.Invoke(this, new(nameof(IncludeDefault)));
+            PropertyChanged?.Invoke(this, new(nameof(ConfirmationText)));
+            PropertyChanged?.Invoke(this, new(nameof(IsValid)));
+        }
 
         internal FrameworkElement CreateField()
         {
@@ -156,6 +181,10 @@ public partial class MainWindow
             picker.SetBinding(ComboBox.TextProperty, new Binding(nameof(Text)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
             field.Children.Add(picker);
             field.Children.Add(new TextBlock { Text = UiText.Get("ArchiveLabelBlankUsesDefault"), TextWrapping = TextWrapping.Wrap });
+            var include = new CheckBox { Content = UiText.Get("IncludeDefaultArchiveImages"), Margin = new Thickness(0, 6, 0, 0) };
+            include.SetBinding(CheckBox.IsEnabledProperty, new Binding(nameof(CanIncludeDefault)));
+            include.SetBinding(CheckBox.IsCheckedProperty, new Binding(nameof(IncludeDefault)) { Mode = BindingMode.TwoWay });
+            field.Children.Add(include);
             var error = new TextBlock { TextWrapping = TextWrapping.Wrap };
             error.SetResourceReference(TextBlock.ForegroundProperty, "WarningBrush");
             error.SetBinding(TextBlock.TextProperty, new Binding(nameof(Error)));

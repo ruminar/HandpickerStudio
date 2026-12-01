@@ -42,28 +42,34 @@ internal static partial class ArchiveHistory
         CommentArchivePlan? plan, string label, Action<ArchiveProgress>? reportProgress)
     {
         reportProgress?.Invoke(new(ArchiveProgressStage.Rescanning));
-        var (catalog, scan) = ScanForArchive(projects, project, holds, CancellationToken.None);
+        var pending = plan?.Candidates
+            .Where(item => item.PreviousMove is null || label != ArchiveLabels.Default)
+            .ToDictionary(item => item.Image.FullPath, StringComparer.OrdinalIgnoreCase);
+        bool includeDefault = pending?.Values.Any(item => item.PreviousMove is not null) == true;
+        var (catalog, scan) = ScanForArchive(projects, project, holds, CancellationToken.None, includeDefault);
         foreach (string warning in (plan?.Warnings ?? []).Concat(catalog.Warnings).Concat(scan.Warnings).Distinct())
             result.Report(warning);
 
         var checkpoints = EligibleCheckpoints(catalog, selection);
-        var pending = plan?.Candidates.ToDictionary(item => item.Image.FullPath, StringComparer.OrdinalIgnoreCase);
         var checkpointFolders = new Dictionary<(Guid RootId, string CheckpointPath), string>();
         var sources = new HashSet<CleanupSource>();
-        int total = plan?.Candidates.Length ?? scan.Images.Length;
+        int total = pending?.Count ?? scan.Images.Length;
         int processed = 0;
         foreach (var image in scan.Images)
         {
             ArchiveCandidate? approved = null;
             if (pending is not null && !pending.TryGetValue(image.FullPath, out approved))
                 continue;
+            var previousMove = approved?.PreviousMove;
+            bool fromDefault = previousMove is not null && IsDefaultArchive(image);
             reportProgress?.Invoke(new(ArchiveProgressStage.Moving, processed, total, result.Moved));
             processed++;
             DateOnly today = DateOnly.FromDateTime(DateTime.Today);
             Checkpoint? checkpoint = null;
             bool eligible = plan?.UnassignedOnly == true
-                ? HasUnassignedArchiveDate(image, today)
-                : image.CheckpointPath is { } owner && checkpoints.TryGetValue(owner, out checkpoint) && HasArchiveDate(image, today);
+                ? fromDefault && image.CheckpointPath is null || HasUnassignedArchiveDate(image, today)
+                : image.CheckpointPath is { } owner && checkpoints.TryGetValue(owner, out checkpoint) &&
+                    (fromDefault || HasArchiveDate(image, today));
             if (!eligible)
                 continue;
 
@@ -78,19 +84,31 @@ internal static partial class ArchiveHistory
                 string resolvedOutput = CatalogService.ResolveExistingDirectory(output);
                 if (!resolvedOutput.Equals(catalog.OutputFolders[output].Location, StringComparison.OrdinalIgnoreCase))
                     throw new IOException(UiText.Get("TheOutputLocationChangedAfterScanning"));
-                using var file = VerifiedFile.Open(image.FullPath, output, forMove: true);
-                if (!HasArchiveWriteTime(file.Stamp, today) ||
+                string sourceRoot = output;
+                string sourceLocation = resolvedOutput;
+                if (previousMove is not null)
+                {
+                    if (!fromDefault || ReadReceipt(previousMove.ReceiptPath, history) != previousMove.Receipt)
+                        throw new IOException(UiText.Get("TheRecordedPathsDoNotMatchTheCurrent"));
+                    (sourceRoot, sourceLocation) = ValidateRestoreLocation(project, image.Root, previousMove.Receipt);
+                    if (!sourceLocation.Equals(previousMove.ArchiveLocation, StringComparison.OrdinalIgnoreCase))
+                        throw new IOException(UiText.Format("TheOutputOrArchiveLocationChanged", image.FullPath));
+                }
+                using var file = VerifiedFile.Open(image.FullPath, sourceRoot, forMove: true);
+                if ((!fromDefault && !HasArchiveWriteTime(file.Stamp, today)) ||
                     (approved is not null && file.Stamp != approved.Stamp))
                     continue;
 
                 pending?.Remove(image.FullPath);
-                string destination = checkpoint is null ? ImageOperations.PrepareUnassignedArchiveDestination(project, image, label) :
+                string originalOutput = previousMove?.Receipt.OutputPath ?? image.FullPath;
+                string destination = checkpoint is null ? ImageOperations.PrepareUnassignedArchiveDestination(project,
+                    image with { RelativePath = Path.GetRelativePath(output, originalOutput) }, label) :
                     ImageOperations.PrepareArchiveDestination(image, checkpoint, image.Root, label, checkpointFolders);
                 if (Exists(destination))
                     throw new IOException(UiText.Format("AFileWithTheSameNameExistsIn", destination));
 
                 string receiptPath = Path.Combine(history, $"{Guid.NewGuid():N}.json");
-                var receipt = new Receipt(image.Root.Id, image.CheckpointPath, image.FullPath, destination, resolvedOutput, file.Stamp, label);
+                var receipt = new Receipt(image.Root.Id, image.CheckpointPath, originalOutput, destination, resolvedOutput, file.Stamp, label);
                 WriteReceipt(receiptPath, receipt);
                 try
                 {
@@ -103,7 +121,13 @@ internal static partial class ArchiveHistory
                     throw;
                 }
                 result.Moved++;
-                sources.Add(new(Path.GetDirectoryName(image.FullPath)!, output, resolvedOutput));
+                sources.Add(new(Path.GetDirectoryName(image.FullPath)!, sourceRoot, sourceLocation,
+                    previousMove?.Receipt.CheckpointPath, previousMove?.Receipt.ArchiveLabel));
+                if (previousMove is not null)
+                {
+                    try { File.Delete(previousMove.ReceiptPath); }
+                    catch (Exception error) when (IsFileError(error)) { result.Report(error.Message); }
+                }
             }
             catch (Exception error) when (IsFileError(error))
             {

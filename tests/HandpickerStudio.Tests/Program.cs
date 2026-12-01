@@ -171,6 +171,7 @@ try
     TestUnassignedArchive(temporary.CreateSubdirectory("Unassigned").FullName);
     TestUnfilteredArchive(temporary.CreateSubdirectory("Unfiltered").FullName);
     TestArchiveLabels(temporary.CreateSubdirectory("ArchiveLabels").FullName);
+    TestRelabelDefaultArchive(temporary.CreateSubdirectory("RelabelDefaultArchive").FullName);
     TestArchiveFolderReuse(temporary.CreateSubdirectory("ArchiveFolderReuse").FullName);
     TestRestoreFolderReuse(temporary.CreateSubdirectory("RestoreFolderReuse").FullName);
 
@@ -245,6 +246,63 @@ static void TestUnfilteredArchive(string workspace)
         string directory = Directory.CreateDirectory(Path.Combine(output, folder)).FullName;
         string path = Path.Combine(directory, name);
         File.WriteAllBytes(path, name.EndsWith(".jpg", StringComparison.Ordinal) ? Jpeg(null) : [137, 80, 78, 71]);
+        File.SetLastWriteTimeUtc(path, new DateTime(2020, 1, 1, 12, 0, 0, DateTimeKind.Utc));
+        return path;
+    }
+}
+
+static void TestRelabelDefaultArchive(string workspace)
+{
+    string models = Directory.CreateDirectory(Path.Combine(workspace, "Models")).FullName;
+    File.WriteAllText(Path.Combine(models, "Known.safetensors"), "checkpoint");
+    string output = Directory.CreateDirectory(Path.Combine(workspace, "Output")).FullName;
+    string history = Path.Combine(workspace, "History");
+    var root = new ImageRoot(Guid.NewGuid(), "Root", output, Path.Combine(workspace, "Archive"), true);
+    var project = new Project(Guid.NewGuid(), "Relabel", models, "", "", [root]);
+    string matching = Save("image_Known_0001.jpg", "snow");
+    string other = Save("image_Known_0002.jpg", "rain");
+    string unassigned = Save("image_Unknown_0001.jpg", "snow");
+    ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null);
+    var unassignedPlan = ArchiveHistory.PlanUnassigned([project], project, [], default);
+    ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: unassignedPlan);
+    var initial = Scan();
+    string defaultMatch = ArchivedPath(initial, matching);
+    string defaultOther = ArchivedPath(initial, other);
+    string defaultUnassigned = ArchivedPath(initial, unassigned);
+    string unrecorded = Path.Combine(Path.GetDirectoryName(defaultMatch)!, "image_Known_unrecorded.jpg");
+    File.Copy(defaultMatch, unrecorded);
+    string newOutput = Save("image_Known_0003.jpg", "snow");
+    var plan = ArchiveHistory.PlanByComment([project], project, [], null, ["snow"], default, includeDefaultFromHistory: history);
+    Check(plan.Candidates.Select(item => item.Image.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase)
+        .SetEquals([defaultMatch, newOutput]), "including default finds matching Output and uniquely recorded default images only");
+    ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: plan, label: " DEFAULT ");
+    Check(File.Exists(defaultMatch) && !File.Exists(newOutput), "saving to default ignores candidates already in default");
+
+    ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: plan, label: "Snow");
+    string relabelled = ArchivedPath(Scan(), matching);
+    Check(!File.Exists(defaultMatch) && File.Exists(defaultOther) && File.Exists(defaultUnassigned) && File.Exists(unrecorded) &&
+        CatalogService.ReadImages(project, CatalogService.ReadCatalog([project], project, default), [], default)
+            .Images.Single(item => item.FullPath == relabelled).ArchiveLabel == "Snow",
+        "relabel moves the confirmed default image and leaves other labels, unmatched and unrecorded images alone");
+    var restore = ArchiveHistory.PlanLabelRestore(history, project, "Snow", default);
+    ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, null, restorePlan: restore);
+    Check(File.Exists(matching) && !File.Exists(relabelled), "relabelled image restores to its original Output path");
+
+    var unknown = ArchiveHistory.PlanUnassignedByComment([project], project, [], [], ["snow"], default,
+        includeDefaultFromHistory: history);
+    ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: unknown, label: "Unassigned");
+    restore = ArchiveHistory.PlanLabelRestore(history, project, "Unassigned", default);
+    ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, null, restorePlan: restore);
+    Check(File.Exists(unassigned) && !File.Exists(defaultUnassigned), "relabelled unassigned image also restores to its original Output path");
+
+    ImageEntry[] Scan() => CatalogService.ReadImages(project, CatalogService.ReadCatalog([project], project, default), [], default).Images;
+    static string ArchivedPath(ImageEntry[] images, string original) =>
+        images.Single(item => item.FromArchive && item.Name == Path.GetFileName(original)).FullPath;
+    string Save(string file, string comment)
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(output, "20200101")).FullName;
+        string path = Path.Combine(folder, file);
+        File.WriteAllBytes(path, Jpeg(comment));
         File.SetLastWriteTimeUtc(path, new DateTime(2020, 1, 1, 12, 0, 0, DateTimeKind.Utc));
         return path;
     }

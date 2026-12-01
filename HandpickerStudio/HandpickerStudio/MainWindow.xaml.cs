@@ -222,7 +222,7 @@ public partial class MainWindow : Window
         var copy = new Button { Content = UiText.Get("Copy"), Margin = new Thickness(0, 0, 8, 0) };
         copy.Click += (_, _) =>
         {
-            try { Clipboard.SetText(text); }
+            try { Clipboard.SetText(archiveLabel?.ConfirmationText ?? text); }
             catch (ExternalException) { MessageBox.Show(report, UiText.Get("CouldNotAccessTheClipboard"), title); }
         };
         actions.Children.Add(copy);
@@ -244,11 +244,15 @@ public partial class MainWindow : Window
             DockPanel.SetDock(field, Dock.Top);
             panel.Children.Add(field);
         }
-        panel.Children.Add(new TextBox
+        var reportText = new TextBox
         {
             Text = text, IsReadOnly = true, TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalContentAlignment = VerticalAlignment.Top
-        });
+        };
+        if (archiveLabel is not null)
+            reportText.SetBinding(TextBox.TextProperty, new System.Windows.Data.Binding(nameof(ArchiveLabelInput.ConfirmationText))
+                { Source = archiveLabel, Mode = System.Windows.Data.BindingMode.OneWay });
+        panel.Children.Add(reportText);
         report.Content = panel;
         return report.ShowDialog() == true;
     }

@@ -220,8 +220,9 @@ public partial class MainWindow
         ArchiveCommentMatchesProject.IsEnabled = ready;
         DateOnly today = DateOnly.FromDateTime(DateTime.Today);
         ArchiveCommentMatchesCheckpoint.IsEnabled = ready && (viewModel.IsShowingUnassigned
-            ? viewModel.Images.Any(image => ArchiveHistory.HasUnassignedArchiveDate(image, today))
-            : viewModel.SelectedCheckpoint is not null && viewModel.Images.Any(image => ArchiveHistory.HasArchiveDate(image, today)));
+            ? viewModel.Images.Any(image => ArchiveHistory.HasUnassignedArchiveDate(image, today) || ArchiveHistory.IsDefaultArchive(image))
+            : viewModel.SelectedCheckpoint is not null && viewModel.Images.Any(image =>
+                ArchiveHistory.HasArchiveDate(image, today) || ArchiveHistory.IsDefaultArchive(image)));
     }
 
     private async void ArchiveCommentMatchesForCheckpoint(object sender, RoutedEventArgs e) => await ArchiveCommentMatchesAsync(projectWide: false);
@@ -254,6 +255,9 @@ public partial class MainWindow
         var terms = viewModel.CommentTerms;
         bool hasFilter = terms.Length != 0;
         string label = ArchiveLabels.Default;
+        bool includeDefault = false;
+        bool hasDefault = viewModel.ArchiveLabelsInProject.Any(item =>
+            item.Name.Equals(ArchiveLabels.Default, StringComparison.OrdinalIgnoreCase) && item.Count != 0);
         var cache = viewModel.GalleryCache;
         var displayedImages = viewModel.Images;
         if (projectWide)
@@ -261,9 +265,12 @@ public partial class MainWindow
             string scope = UiText.Format(hasFilter ? "CommentArchiveProjectConfirmation" : "ArchiveAllProjectConfirmation", project.Name) +
                 Environment.NewLine +
                 UiText.Get("CommentArchiveIncludesOtherCheckpoints");
-            if (!ConfirmCommentArchive(title, WithUnfilteredNotice(scope), hasFilter, out label) || !StillApplicable())
+            string message = WithUnfilteredNotice(scope);
+            string? withDefault = hasDefault ? message + Environment.NewLine + UiText.Get("DefaultArchiveIncluded") : null;
+            if (!ConfirmCommentArchive(title, message, withDefault, hasOutput: true, out label, out includeDefault) || !StillApplicable())
                 return;
         }
+        string? history = (projectWide ? includeDefault : hasDefault) ? WorkspacePaths.ArchiveHistoryPath : null;
 
         using var preparation = CancellationTokenSource.CreateLinkedTokenSource(windowLifetime.Token);
         bool progressFinished = false;
@@ -280,8 +287,10 @@ public partial class MainWindow
             try
             {
                 plan = await Task.Run(() => unassigned
-                    ? ArchiveHistory.PlanUnassignedByComment(projects, project, holds, displayedImages, terms, preparation.Token, cache, reportProgress)
-                    : ArchiveHistory.PlanByComment(projects, project, holds, projectWide ? null : displayed, terms, preparation.Token, cache, reportProgress),
+                    ? ArchiveHistory.PlanUnassignedByComment(projects, project, holds, displayedImages, terms,
+                        preparation.Token, cache, reportProgress, history)
+                    : ArchiveHistory.PlanByComment(projects, project, holds, projectWide ? null : displayed, terms,
+                        preparation.Token, cache, reportProgress, history),
                     preparation.Token);
                 preparation.Token.ThrowIfCancellationRequested();
             }
@@ -311,14 +320,30 @@ public partial class MainWindow
             if (!projectWide)
             {
                 SetCommentArchiveProgress(null);
-                string message = unassigned
-                    ? UiText.Format("CommentArchiveUnassignedConfirmation", project.Name, plan.Candidates.Length) + Environment.NewLine +
-                        string.Join(Environment.NewLine, plan.Candidates.Select(candidate => candidate.Image.Root.OutputPath)
-                            .Distinct(StringComparer.OrdinalIgnoreCase))
-                    : UiText.Format("CommentArchiveConfirmation", project.Name, plan.CheckpointCount, plan.Candidates.Length) +
-                        Environment.NewLine + displayed;
-                if (!ConfirmCommentArchive(title, WithWarnings(WithUnfilteredNotice(message), plan.Warnings), hasFilter, out label) || !StillApplicable())
+                var outputPlan = plan with { Candidates = plan.Candidates.Where(item => item.PreviousMove is null).ToArray() };
+                int defaultCount = plan.Candidates.Length - outputPlan.Candidates.Length;
+                string message = ConfirmCandidates(outputPlan);
+                string? withDefault = defaultCount == 0 ? null :
+                    ConfirmCandidates(plan, defaultCount);
+                if (!ConfirmCommentArchive(title, message, withDefault, outputPlan.Candidates.Length != 0,
+                    out label, out includeDefault) || !StillApplicable())
                     return;
+                if (!includeDefault)
+                    plan = outputPlan;
+
+                string ConfirmCandidates(CommentArchivePlan candidates, int fromDefault = 0)
+                {
+                    string counts = unassigned
+                        ? UiText.Format("UnassignedArchiveCandidateCount", project.Name, candidates.Candidates.Length)
+                        : UiText.Format("CommentArchiveConfirmation", project.Name, candidates.CheckpointCount, candidates.Candidates.Length);
+                    if (fromDefault != 0)
+                        counts += Environment.NewLine + UiText.Format("DefaultArchiveIncludedCount", fromDefault);
+                    string scope = unassigned
+                        ? string.Join(Environment.NewLine, candidates.Candidates.Select(candidate => candidate.Image.Root.OutputPath)
+                            .Distinct(StringComparer.OrdinalIgnoreCase))
+                        : displayed!;
+                    return WithWarnings(WithUnfilteredNotice(counts + Environment.NewLine + scope), plan.Warnings);
+                }
             }
 
             moveInProgress = true;
@@ -385,7 +410,6 @@ public partial class MainWindow
             text + Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, warnings);
 
         string WithUnfilteredNotice(string text) => hasFilter ? text :
-            UiText.Get("ArchiveWithoutCommentFilter") + Environment.NewLine +
-            UiText.Get("DefaultArchiveDestination") + Environment.NewLine + Environment.NewLine + text;
+            UiText.Get("ArchiveWithoutCommentFilter") + Environment.NewLine + Environment.NewLine + text;
     }
 }

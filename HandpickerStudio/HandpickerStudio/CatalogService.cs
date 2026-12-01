@@ -279,7 +279,7 @@ internal static partial class CatalogService
     }
 
     public static ImageScan ReadImages(Project active, Catalog catalog, HeldLabel[] holds, CancellationToken token,
-        bool includeArchive = true)
+        bool includeArchive = true, string? archiveLabel = null)
     {
         List<ImageEntry> images = [];
         List<string> legacy = [];
@@ -309,8 +309,9 @@ internal static partial class CatalogService
                 warnings.Add(outputError);
             if (referenceRoots.ArchiveErrors.TryGetValue(root.Id, out var archiveError))
                 warnings.Add(archiveError);
-            else if (includeArchive)
-                ReadArchive(active.Id, root, catalog.Checkpoints, images, legacy, warnings, outputAvailable, token);
+            else if (includeArchive || outputAvailable && archiveLabel is not null)
+                ReadArchive(active.Id, root, catalog.Checkpoints, images, legacy, warnings,
+                    includeArchive && outputAvailable, token, archiveLabel);
             if (!outputAvailable || (!includeArchive && archiveError is not null))
             {
                 roots.Add(new(root, !outputAvailable ? UiText.Get("CouldNotVerifyOutput") : UiText.Get("CouldNotVerifyArchive")));
@@ -377,7 +378,8 @@ internal static partial class CatalogService
     }
 
     private static void ReadArchive(Guid projectId, ImageRoot root, Checkpoint[] checkpoints,
-        List<ImageEntry> images, List<string> legacy, List<string> warnings, bool prepare, CancellationToken token)
+        List<ImageEntry> images, List<string> legacy, List<string> warnings, bool prepare, CancellationToken token,
+        string? archiveLabel)
     {
         string archive = ArchiveDirectory.GetPath(projectId, root);
         try
@@ -416,7 +418,11 @@ internal static partial class CatalogService
 
         var owners = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         var labels = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-        foreach (var file in EnumerateFileInfo(archive, error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), token))
+        string scanRoot = archiveLabel is null ? archive : Path.Combine(archive, archiveLabel);
+        if (archiveLabel is not null && !DirectoryAvailable(scanRoot,
+            error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), allowMissing: true, rejectLink: true))
+            return;
+        foreach (var file in EnumerateFileInfo(scanRoot, error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), token))
         {
             string path = file.FullName;
             if (!IsImage(path))

@@ -69,10 +69,25 @@
     "en": "Leave blank to use default.",
     "zh-Hans": "留空将使用 default 标签。"
   },
-  "DefaultArchiveDestination": {
-    "ja": "保存先ラベルは default です。",
-    "en": "The destination label is default.",
-    "zh-Hans": "目标标签为 default。"
+  "IncludeDefaultArchiveImages": {
+    "ja": "defaultの画像も対象にする",
+    "en": "Include images in default",
+    "zh-Hans": "包含 default 中的图像"
+  },
+  "DefaultArchiveIncluded": {
+    "ja": "対象には default の画像も含め、指定したラベルへ移動します。",
+    "en": "Eligible images in default will also move to the selected label.",
+    "zh-Hans": "也会将 default 中符合条件的图像移到所选标签。"
+  },
+  "DefaultArchiveIncludedCount": {
+    "ja": "このうち default の {0:N0} 枚を、指定したラベルへ移動します。",
+    "en": "This includes {0:N0} images moving from default to the selected label.",
+    "zh-Hans": "其中 {0:N0} 张图像将从 default 移到所选标签。"
+  },
+  "UnassignedArchiveCandidateCount": {
+    "ja": "「{0}」の所属未確定画像 {1:N0} 枚をArchive化します。",
+    "en": "Archive {1:N0} unassigned images in “{0}”?",
+    "zh-Hans": "要归档“{0}”中 {1:N0} 张未归属的图像吗？"
   },
   "InvalidArchiveLabel": {
     "ja": "「{0}」は保存先ラベルに使用できません。フォルダー名として有効な別の名前を入力してください。",
