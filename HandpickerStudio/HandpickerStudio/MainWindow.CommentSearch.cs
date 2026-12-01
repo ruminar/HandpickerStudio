@@ -211,7 +211,7 @@ public partial class MainWindow
 
     private bool CanPrepareCommentArchive(Project project) => IsLoaded && CommentPaneToggle.IsChecked == true &&
         !operationRunning && commentArchivePreparation is null && !viewModel.IsLoading && !viewModel.IsSearchingComments &&
-        viewModel.CanSave && viewModel.ShowOutput && !viewModel.GetArchivePreference(project.Id).Automatic &&
+        viewModel.CanSave && viewModel.HasVisibleOutput && !viewModel.GetArchivePreference(project.Id).Automatic &&
         !commentConditions.Any(condition => condition.HasPendingEdit);
 
     private void RefreshCommentArchiveButtons()

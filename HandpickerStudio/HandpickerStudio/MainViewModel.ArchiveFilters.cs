@@ -26,10 +26,10 @@ internal sealed partial class MainViewModel
     private Guid? archiveFilterProject;
     private readonly HashSet<string> shownArchiveLabels = new(StringComparer.OrdinalIgnoreCase) { ArchiveLabels.Default };
     public GalleryArchiveLabel[] ArchiveLabelsInProject { get; private set; } = [new(ArchiveLabels.Default, 0, true, [])];
-    public bool ShowOutput { get; private set; } = true;
     public bool ShowTodayOutputImages { get; private set; } = true;
     public bool ShowPastOutputImages { get; private set; } = true;
-    private bool HasVisibleOutput => ShowOutput && (ShowTodayOutputImages || ShowPastOutputImages);
+    public bool? OutputSourcesChecked => ShowTodayOutputImages == ShowPastOutputImages ? ShowTodayOutputImages : null;
+    internal bool HasVisibleOutput => OutputSourcesChecked != false;
     public string OutputSourceCaption => UiText.Format("ArchiveSourceCount", "Output", allImages.Count(image => !image.FromArchive));
     public string ArchiveSourceCaption => UiText.Format("ArchiveSourceCount", "Archive", ArchiveLabelsInProject.Sum(label => label.Count));
     public bool? ArchiveSourcesChecked => shownArchiveLabels.Count == 0 ? false :
@@ -53,34 +53,30 @@ internal sealed partial class MainViewModel
                 _ when shownArchiveLabels.Count == 1 => $"Archive / {shownArchiveLabels.Single()}",
                 _ => UiText.Format("SelectedArchiveLabels", shownArchiveLabels.Count)
             };
-            if (!HasVisibleOutput || ShowTodayOutputImages && ShowPastOutputImages)
+            if (OutputSourcesChecked is not null)
                 return scope;
             return UiText.Format(ShowTodayOutputImages ? "GalleryScopeExcludingPast" : "GalleryScopeExcludingToday", scope);
         }
     }
 
-    internal void SetOutputSource(bool shown)
+    internal void ToggleOutputSources()
     {
-        ShowOutput = shown;
-        GallerySourcesChanged();
+        bool shown = OutputSourcesChecked != true;
+        SetOutputDates(shown, shown);
     }
 
-    internal void SetShowTodayOutputImages(bool shown)
+    internal void SetShowTodayOutputImages(bool shown) => SetOutputDates(shown, ShowPastOutputImages);
+
+    internal void SetShowPastOutputImages(bool shown) => SetOutputDates(ShowTodayOutputImages, shown);
+
+    private void SetOutputDates(bool showToday, bool showPast)
     {
-        if (shown == ShowTodayOutputImages)
+        if (ShowTodayOutputImages == showToday && ShowPastOutputImages == showPast)
             return;
 
-        ShowTodayOutputImages = shown;
+        ShowTodayOutputImages = showToday;
+        ShowPastOutputImages = showPast;
         Changed(nameof(ShowTodayOutputImages));
-        GallerySourcesChanged();
-    }
-
-    internal void SetShowPastOutputImages(bool shown)
-    {
-        if (shown == ShowPastOutputImages)
-            return;
-
-        ShowPastOutputImages = shown;
         Changed(nameof(ShowPastOutputImages));
         GallerySourcesChanged();
     }
@@ -122,9 +118,6 @@ internal sealed partial class MainViewModel
         bool reset = archiveFilterProject != selectedProject?.Id;
         archiveFilterProject = selectedProject?.Id;
         bool showNew = reset || ArchiveSourcesChecked == true;
-        if (reset)
-            ShowOutput = true;
-
         var labels = allImages.Where(image => image.ArchiveLabel is not null)
             .GroupBy(image => image.ArchiveLabel!, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => (Count: group.Count(), OutputPaths: group
@@ -151,7 +144,7 @@ internal sealed partial class MainViewModel
 
     private void NotifyArchiveSources()
     {
-        Changed(nameof(ShowOutput));
+        Changed(nameof(OutputSourcesChecked));
         Changed(nameof(ArchiveSourcesChecked));
         Changed(nameof(ShowArchiveMarks));
         Changed(nameof(GalleryScopeCaption));
@@ -162,7 +155,7 @@ internal sealed partial class MainViewModel
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         bool includeOutput = HasVisibleOutput;
-        bool includeAllOutput = ShowTodayOutputImages && ShowPastOutputImages;
+        bool includeAllOutput = OutputSourcesChecked == true;
         return images.Where(image => image.FromArchive
             ? image.ArchiveLabel is { } label && shownArchiveLabels.Contains(label)
             : includeOutput && (includeAllOutput || IsTodayOutput(image, today) == ShowTodayOutputImages)).ToArray();

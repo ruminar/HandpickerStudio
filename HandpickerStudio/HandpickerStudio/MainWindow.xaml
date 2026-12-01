@@ -519,12 +519,12 @@
                         <TabItem x:Name="ImageSourcesTab" Header="{loc:Text DisplayedImages}">
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                     <StackPanel Margin="4,6,4,0">
-                                        <CheckBox Content="{Binding OutputSourceCaption}" IsChecked="{Binding ShowOutput, Mode=OneWay}"
-                                                  Click="ToggleOutputSource" Margin="0,0,0,5" />
+                                        <CheckBox Content="{Binding OutputSourceCaption}" IsChecked="{Binding OutputSourcesChecked, Mode=OneWay}"
+                                                  Click="ToggleOutputSources" Margin="0,0,0,5" />
                                         <CheckBox Content="{loc:Text ShowTodayOutputImages}" IsChecked="{Binding ShowTodayOutputImages, Mode=OneWay}"
-                                                  IsEnabled="{Binding ShowOutput}" Click="ToggleTodayOutputImages" Margin="18,0,0,5" />
+                                                  Click="ToggleTodayOutputImages" Margin="18,0,0,5" />
                                         <CheckBox Content="{loc:Text ShowPastOutputImages}" IsChecked="{Binding ShowPastOutputImages, Mode=OneWay}"
-                                                  IsEnabled="{Binding ShowOutput}" Click="TogglePastOutputImages" Margin="18,0,0,5" />
+                                                  Click="TogglePastOutputImages" Margin="18,0,0,5" />
                                         <CheckBox Content="{Binding ArchiveSourceCaption}" IsChecked="{Binding ArchiveSourcesChecked, Mode=OneWay}"
                                                   Click="ToggleArchiveSources" Margin="0,0,0,4" />
                                         <ItemsControl ItemsSource="{Binding ArchiveLabelsInProject}" Margin="18,0,0,0">

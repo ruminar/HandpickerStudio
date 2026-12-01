@@ -15,8 +15,7 @@ public partial class MainWindow
         ImageFilterTabs.SelectedItem = ImageSourcesTab;
     }
 
-    private void ToggleOutputSource(object sender, RoutedEventArgs e) =>
-        viewModel.SetOutputSource(((CheckBox)sender).IsChecked == true);
+    private void ToggleOutputSources(object sender, RoutedEventArgs e) => viewModel.ToggleOutputSources();
 
     private void ToggleTodayOutputImages(object sender, RoutedEventArgs e) =>
         viewModel.SetShowTodayOutputImages(((CheckBox)sender).IsChecked == true);
