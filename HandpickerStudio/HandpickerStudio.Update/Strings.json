@@ -144,6 +144,41 @@
     "en": "Archive matches (entire project)",
     "zh-Hans": "归档匹配图像（整个项目）"
   },
+  "ArchiveAllInCheckpoint": {
+    "ja": "Archive化（このCheckpoint）",
+    "en": "Archive images (this checkpoint)",
+    "zh-Hans": "归档图像（此 Checkpoint）"
+  },
+  "ArchiveAllUnassigned": {
+    "ja": "Archive化（所属未確定）",
+    "en": "Archive images (unassigned)",
+    "zh-Hans": "归档图像（未归属）"
+  },
+  "ArchiveAllInProject": {
+    "ja": "Archive化（プロジェクト全体）",
+    "en": "Archive images (entire project)",
+    "zh-Hans": "归档图像（整个项目）"
+  },
+  "ArchiveWithoutCommentFilter": {
+    "ja": "絞り込み条件がないため、この範囲のArchive対象画像が全件Archive化されます。",
+    "en": "No filter is applied. All eligible images in this scope will be archived.",
+    "zh-Hans": "当前未应用筛选条件，此范围内所有可归档的图像都将被归档。"
+  },
+  "ArchiveAllProjectConfirmation": {
+    "ja": "「{0}」のプロジェクト全体を対象に画像をArchive化します。",
+    "en": "Archive eligible images across the entire “{0}” project?",
+    "zh-Hans": "要归档整个“{0}”项目中符合归档条件的图像吗？"
+  },
+  "NoEligibleArchiveImages": {
+    "ja": "Archive対象の画像がありません。",
+    "en": "No images are eligible for archiving.",
+    "zh-Hans": "没有可归档的图像。"
+  },
+  "ArchiveImagesUnreadable": {
+    "ja": "開けなかった画像 {0} 枚",
+    "en": "Images that could not be opened: {0}",
+    "zh-Hans": "无法打开的图像：{0} 张"
+  },
   "CommentArchiveChecking": {
     "ja": "対象を確認中…",
     "en": "Checking which images can be archived…",

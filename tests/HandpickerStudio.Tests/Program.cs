@@ -153,6 +153,7 @@ try
         "disabling the image cache removes comment sidecars");
 
     TestUnassignedArchive(temporary.CreateSubdirectory("Unassigned").FullName);
+    TestUnfilteredArchive(temporary.CreateSubdirectory("Unfiltered").FullName);
 
     string Save(string name, string date)
     {
@@ -172,6 +173,45 @@ static string? Read(byte[] jpeg)
 {
     using var stream = new MemoryStream(jpeg);
     return JpegComments.Read(stream, default);
+}
+
+static void TestUnfilteredArchive(string workspace)
+{
+    string output = Path.Combine(workspace, "Output");
+    string models = Directory.CreateDirectory(Path.Combine(workspace, "Models")).FullName;
+    string history = Path.Combine(workspace, "History");
+    File.WriteAllText(Path.Combine(models, "Cat.safetensors"), "checkpoint");
+    File.WriteAllText(Path.Combine(models, "Dog.safetensors"), "checkpoint");
+    var root = new ImageRoot(Guid.NewGuid(), "Images", output, Path.Combine(workspace, "Archive"), true);
+    var project = new Project(Guid.NewGuid(), "Unfiltered fixture", models, "", "", [root]);
+    string png = Save("20200101", "image_Cat_0001.png");
+    string noComment = Save("20200101", "image_Dog_0001.jpg");
+    string unassigned = Save("20200101", "image_Retired_0001.png");
+    string today = Save(DateTime.Today.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture), "image_Cat_0002.png");
+    var catalog = CatalogService.ReadCatalog([project], project, default);
+    var listing = CatalogService.ReadImages(project, catalog, [], default, includeArchive: false).Images;
+    var currentPlan = ArchiveHistory.PlanByComment([project], project, [], "Cat.safetensors", [], default);
+    var projectPlan = ArchiveHistory.PlanByComment([project], project, [], null, [], default);
+    var unassignedPlan = ArchiveHistory.PlanUnassignedByComment([project], project, [], listing, [], default);
+    Check(currentPlan.Candidates.Select(item => item.Image.FullPath).SequenceEqual([png]) &&
+        projectPlan.Candidates.Select(item => item.Image.FullPath).ToHashSet().SetEquals([png, noComment]) &&
+        unassignedPlan.Candidates.Select(item => item.Image.FullPath).SequenceEqual([unassigned]),
+        "Archive without a comment filter includes PNG and comment-less JPEG while still respecting scope and date");
+    Check(ArchiveHistory.PlanByComment([project], project, [], null, ["match"], default).Candidates.Length == 0,
+        "with a filter, non-JPEG and comment-less images remain excluded");
+    string added = Save("20200101", "image_Cat_0003.png");
+    ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: projectPlan);
+    Check(!File.Exists(png) && !File.Exists(noComment) && new[] { unassigned, today, added }.All(File.Exists),
+        "unfiltered execution moves the fixed eligible set only");
+
+    string Save(string folder, string name)
+    {
+        string directory = Directory.CreateDirectory(Path.Combine(output, folder)).FullName;
+        string path = Path.Combine(directory, name);
+        File.WriteAllBytes(path, name.EndsWith(".jpg", StringComparison.Ordinal) ? Jpeg(null) : [137, 80, 78, 71]);
+        File.SetLastWriteTimeUtc(path, new DateTime(2020, 1, 1, 12, 0, 0, DateTimeKind.Utc));
+        return path;
+    }
 }
 
 static void TestUnassignedArchive(string workspace)

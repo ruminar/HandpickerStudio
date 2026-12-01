@@ -123,6 +123,12 @@ public partial class MainWindow : Window
 
     private async void Reload(object sender, RoutedEventArgs e) => await viewModel.ReloadAsync();
 
+    private void SetGalleryPickerCursor(object sender, QueryCursorEventArgs e)
+    {
+        e.Cursor = ((ComboBox)sender).IsEnabled ? Cursors.Hand : Cursors.Arrow;
+        e.Handled = true;
+    }
+
     private void ChangeGalleryView(object sender, SelectionChangedEventArgs e)
     {
         if (sender is not ComboBox { SelectedIndex: >= 0 } picker)

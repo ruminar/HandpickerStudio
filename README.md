@@ -46,6 +46,7 @@ Archive化と解除では、作成済みのサムネイル・コメントキャ�
 - **Archiveを開く** からエクスプローラーで成果物を取り出せます。**Archiveを戻す** では、Archive化で移動した画像のうちArchiveに残っているものを元のOutputへ戻します。Checkpointを複数選択し、右クリックの **アーカイブ化**・**アーカイブ化解除** から対象を絞ることもできます。起動時の自動実行は既定でオフで、解除を実行するとオフになります。
 - 自動Archiveがオフのプロジェクトでは、JPEGコメントの検索結果から **一致画像をArchive化** を使えます。表示中のCheckpointを選ぶと、対象を集計して件数を確認できます。プロジェクト全体を選ぶと、現在表示していないCheckpointも含む旨を確認し、**Archive実行** を押してから対象を検索します。対象は通常のArchive化の条件を満たすOutput画像です。
 - **所属未確定** の一覧から **一致画像をArchive化（所属未確定）** を使うと、絞り込みに一致する前日以前の適格なOutput画像を、各参照ルートのArchive管理領域にある `_Unclassified` へ移動できます。確認画面に対象件数とOutputのパスが表示されます。移動後も **所属未確定** のArchive側に表示され、プロジェクト設定の **Archiveを戻す** で元のOutputへ戻せます。プロジェクト全体のArchive化や自動Archiveでは所属未確定画像を移動しません。
+- JPEGコメントの絞り込みを適用していない場合も、同じペインの **Archive化** ボタンを使えます。確認画面には、選んだ範囲のArchive対象画像が全件移動する旨を表示します。
 - Archiveを元に戻すための移動記録はポータブル版の `data/archive-history` に保存します。展開先を移す場合は、同じ `data` にある `settings.json` と合わせて引き継いでください。
 - Archive化や解除で空になった移動元フォルダーは自動で削除します。参照ルートと、他のファイルが残るフォルダーは保持します。
 - 評価の変更、評価の取り込み、Checkpoint廃棄を使う場合は、ComfyUI Managerで **Checkpoint Handpicker Suite**（`checkpoint-handpicker-suite`）の **0.3.4** を導入し、ComfyUIを再起動してください。Studioのプロジェクト設定で検出された評価JSONを選びます。Suite側で変更した評価をStudioに反映するには、メイン画面の **更新** を押します。 [Comfy RegistryのHandpickerSuite](https://registry.comfy.org/nodes/checkpoint-handpicker-suite)

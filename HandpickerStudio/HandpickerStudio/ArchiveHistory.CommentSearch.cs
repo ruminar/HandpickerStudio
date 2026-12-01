@@ -25,12 +25,13 @@ internal static partial class ArchiveHistory
         string? checkpointPath, HashSet<string>? displayedUnassigned, string[] terms, CancellationToken token, PreviewCache? cache)
     {
         bool unassignedOnly = displayedUnassigned is not null;
-        if (terms.Length == 0 || displayedUnassigned is { Count: 0 })
+        if (displayedUnassigned is { Count: 0 })
             return new(project.Id, [], [], unassignedOnly);
 
         var (catalog, scan) = ScanForArchive(projects, project, holds, token);
         var checkpoints = EligibleCheckpoints(catalog, checkpointPath is null ? null : new(StringComparer.Ordinal) { checkpointPath });
         var candidates = new List<ArchiveCandidate>();
+        bool filterByComment = terms.Length != 0;
         int unreadable = 0;
         var today = DateOnly.FromDateTime(DateTime.Today);
         foreach (var image in scan.Images)
@@ -40,7 +41,7 @@ internal static partial class ArchiveHistory
             bool eligible = displayedUnassigned is not null
                 ? displayedUnassigned.Contains(image.FullPath) && HasUnassignedArchiveDate(image, today)
                 : image.CheckpointPath is { } owner && checkpoints.TryGetValue(owner, out checkpoint) && HasArchiveDate(image, today);
-            if (!eligible || !JpegComments.IsJpeg(image.FullPath))
+            if (!eligible || (filterByComment && !JpegComments.IsJpeg(image.FullPath)))
                 continue;
 
             try
@@ -50,18 +51,22 @@ internal static partial class ArchiveHistory
                 var stamp = file.Stamp;
                 if (!HasArchiveWriteTime(stamp, today))
                     continue;
-                if (cache is null || image.ContentVersion is not { } version || !version.Matches(stamp) ||
-                    !cache.TryReadComment(image.FullPath, version, stamp, out string? comment))
-                    comment = JpegComments.Read(file, token);
-                if (JpegComments.Matches(comment, terms))
-                    candidates.Add(new(image, stamp, checkpoint?.FullPath, catalog.OutputFolders[output]));
+                if (filterByComment)
+                {
+                    if (cache is null || image.ContentVersion is not { } version || !version.Matches(stamp) ||
+                        !cache.TryReadComment(image.FullPath, version, stamp, out string? comment))
+                        comment = JpegComments.Read(file, token);
+                    if (!JpegComments.Matches(comment, terms))
+                        continue;
+                }
+                candidates.Add(new(image, stamp, checkpoint?.FullPath, catalog.OutputFolders[output]));
             }
             catch (Exception error) when (JpegComments.IsReadError(error)) { unreadable++; }
         }
 
         var warnings = catalog.Warnings.Concat(scan.Warnings).Distinct().ToList();
         if (unreadable > 0)
-            warnings.Add(UiText.Format("JpegCommentsUnreadable", unreadable));
+            warnings.Add(UiText.Format(filterByComment ? "JpegCommentsUnreadable" : "ArchiveImagesUnreadable", unreadable));
         return new(project.Id, candidates.ToArray(), warnings.ToArray(), unassignedOnly);
     }
 

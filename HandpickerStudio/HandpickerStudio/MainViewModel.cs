@@ -437,6 +437,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             selectedCheckpoint is { } checkpoint ? allImages.Where(item => item.CheckpointPath == checkpoint.RelativePath).ToArray() : [];
         Changed(nameof(SelectedCheckpoint));
         Changed(nameof(IsShowingUnassigned));
+        Changed(nameof(ArchiveCurrentViewLabel));
         Changed(nameof(GalleryTitle));
         Changed(nameof(GalleryContext));
         return ProjectGalleryAsync(preserveSelection: false);

@@ -207,7 +207,7 @@ public partial class MainWindow
 
     private bool CanPrepareCommentArchive(Project project) => IsLoaded && CommentPaneToggle.IsChecked == true &&
         !operationRunning && commentArchivePreparation is null && !viewModel.IsLoading && !viewModel.IsSearchingComments &&
-        viewModel.CanSave && viewModel.ShowOutput && viewModel.HasCommentFilter && !viewModel.GetArchivePreference(project.Id).Automatic &&
+        viewModel.CanSave && viewModel.ShowOutput && !viewModel.GetArchivePreference(project.Id).Automatic &&
         !commentConditions.Any(condition => condition.HasPendingEdit);
 
     private void RefreshCommentArchiveButtons()
@@ -236,18 +236,19 @@ public partial class MainWindow
         if (!projectWide && !unassigned && displayed is null)
             return;
 
-        string title = UiText.Get(projectWide ? "ArchiveCommentMatchesProject" :
-            unassigned ? "ArchiveCommentMatchesUnassigned" : "ArchiveCommentMatchesCheckpoint");
+        string title = projectWide ? viewModel.ArchiveProjectLabel : viewModel.ArchiveCurrentViewLabel;
         var projects = viewModel.Projects;
         var holds = viewModel.HeldLabels;
         var terms = viewModel.CommentTerms;
+        bool hasFilter = terms.Length != 0;
         var cache = viewModel.GalleryCache;
         var displayedImages = viewModel.Images;
         if (projectWide)
         {
-            string scope = UiText.Format("CommentArchiveProjectConfirmation", project.Name) + Environment.NewLine +
+            string scope = UiText.Format(hasFilter ? "CommentArchiveProjectConfirmation" : "ArchiveAllProjectConfirmation", project.Name) +
+                Environment.NewLine +
                 UiText.Get("CommentArchiveIncludesOtherCheckpoints");
-            if (!ShowReport(this, title, scope, UiText.Get("RunArchive")) || !StillApplicable())
+            if (!ShowReport(this, title, WithUnfilteredNotice(scope), UiText.Get("RunArchive")) || !StillApplicable())
                 return;
         }
 
@@ -284,7 +285,7 @@ public partial class MainWindow
 
         if (plan.Candidates.Length == 0)
         {
-            ShowReport(title, WithWarnings(UiText.Get("NoCommentArchiveMatches")));
+            ShowReport(title, WithWarnings(UiText.Get(hasFilter ? "NoCommentArchiveMatches" : "NoEligibleArchiveImages")));
             return;
         }
 
@@ -296,7 +297,7 @@ public partial class MainWindow
                         .Distinct(StringComparer.OrdinalIgnoreCase))
                 : UiText.Format("CommentArchiveConfirmation", project.Name, plan.CheckpointCount, plan.Candidates.Length) +
                     Environment.NewLine + displayed;
-            if (!ShowReport(this, title, WithWarnings(message), UiText.Get("RunArchive")) || !StillApplicable())
+            if (!ShowReport(this, title, WithWarnings(WithUnfilteredNotice(message)), UiText.Get("RunArchive")) || !StillApplicable())
                 return;
         }
 
@@ -311,5 +312,8 @@ public partial class MainWindow
 
         string WithWarnings(string text) => plan.Warnings.Length == 0 ? text :
             text + Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, plan.Warnings);
+
+        string WithUnfilteredNotice(string text) => hasFilter ? text :
+            UiText.Get("ArchiveWithoutCommentFilter") + Environment.NewLine + Environment.NewLine + text;
     }
 }

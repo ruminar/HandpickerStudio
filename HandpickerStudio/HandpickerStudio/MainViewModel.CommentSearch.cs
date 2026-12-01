@@ -30,6 +30,14 @@ internal sealed partial class MainViewModel
     public bool ShowArchiveMarks => galleryScope == GalleryImageScope.All;
     public bool HasConfiguredCommentFilter => configuredCommentTerms.Length > 0;
     public bool HasCommentFilter => HasConfiguredCommentFilter && !commentFilterPaused;
+    public string ArchiveCurrentViewLabel => UiText.Get((IsShowingUnassigned, HasCommentFilter) switch
+    {
+        (true, true) => "ArchiveCommentMatchesUnassigned",
+        (true, false) => "ArchiveAllUnassigned",
+        (false, true) => "ArchiveCommentMatchesCheckpoint",
+        _ => "ArchiveAllInCheckpoint"
+    });
+    public string ArchiveProjectLabel => UiText.Get(HasCommentFilter ? "ArchiveCommentMatchesProject" : "ArchiveAllInProject");
     public string CommentFilterAction => UiText.Get(HasCommentFilter ? "PauseJpegFilter" : "ResumeJpegFilter");
     public bool IsSearchingComments => commentSearch is not null;
     public bool CanInteractWithGallery => !IsSearchingComments;
@@ -78,6 +86,8 @@ internal sealed partial class MainViewModel
     {
         Changed(nameof(HasConfiguredCommentFilter));
         Changed(nameof(HasCommentFilter));
+        Changed(nameof(ArchiveCurrentViewLabel));
+        Changed(nameof(ArchiveProjectLabel));
         Changed(nameof(CommentFilterAction));
         if (!ReferenceEquals(previousTerms, CommentTerms))
             _ = ProjectGalleryAsync(preserveSelection: true);
