@@ -533,7 +533,10 @@
                                                               Margin="0,0,0,4" ToolTip="{Binding Caption}">
                                                         <CheckBox.ContextMenu>
                                                             <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                                                                <MenuItem Header="{loc:Text UndoLabelArchive}" Click="RestoreArchiveLabel"
+                                                                <MenuItem Header="{loc:Text ReturnLabelToDefault}" Click="ReturnArchiveLabelToDefault"
+                                                                          Visibility="{Binding CanReturnToDefault, Converter={StaticResource BooleanVisibility}}"
+                                                                          Tag="{Binding}" />
+                                                                <MenuItem Header="{loc:Text ReturnLabelToOutput}" Click="RestoreArchiveLabel"
                                                                           Tag="{Binding}" />
                                                             </ContextMenu>
                                                         </CheckBox.ContextMenu>

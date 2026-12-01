@@ -99,10 +99,45 @@
     "en": "An existing folder has this name. Choose a different label or restore the legacy Archive first. {0}",
     "zh-Hans": "已有同名文件夹。请更换标签，或先还原旧版 Archive。{0}"
   },
-  "UndoLabelArchive": {
-    "ja": "アーカイブ化解除…",
-    "en": "Undo archive…",
-    "zh-Hans": "撤销归档…"
+  "ReturnLabelToOutput": {
+    "ja": "Outputに戻す…",
+    "en": "Return to Output…",
+    "zh-Hans": "移回 Output…"
+  },
+  "ReturnLabelToDefault": {
+    "ja": "defaultに戻す…",
+    "en": "Return to default…",
+    "zh-Hans": "移回 default…"
+  },
+  "ReturnLabelToDefaultAction": {
+    "ja": "defaultに戻す",
+    "en": "Return to default",
+    "zh-Hans": "移回 default"
+  },
+  "ReturnLabelToDefaultConfirmation": {
+    "ja": "ラベル「{0}」の仕分けを取り消します（ツリーの画像数 {1:N0} 枚）。\n移動記録を照合し、対象画像を同じ参照ルートの default へ移します。",
+    "en": "Return images in “{0}” to default ({1:N0} images shown in the tree).\nMove records will be checked before eligible images are moved within their current reference roots.",
+    "zh-Hans": "将标签“{0}”中的图像移回 default（树中显示 {1:N0} 张图像）。\n核对移动记录后，将符合条件的图像移到同一引用根目录下的 default。"
+  },
+  "NoImagesToReturnToDefault": {
+    "ja": "defaultへ戻せる画像が見つかりませんでした。",
+    "en": "No images can be returned to default.",
+    "zh-Hans": "没有可移回 default 的图像。"
+  },
+  "ImagesReturnedToDefault": {
+    "ja": "defaultに戻した画像 {0:N0} 枚",
+    "en": "Images returned to default: {0:N0}",
+    "zh-Hans": "已移回 default 的图像 {0:N0} 张"
+  },
+  "ReturningImagesToDefault": {
+    "ja": "defaultへ移動中… {0:N0} / {1:N0} 件処理済み（{2:N0} 枚移動）",
+    "en": "Returning to default… {0:N0} / {1:N0} processed ({2:N0} moved)",
+    "zh-Hans": "正在移回 default… 已处理 {0:N0} / {1:N0} 项（已移动 {2:N0} 张）"
+  },
+  "AmbiguousArchiveMoveRecord": {
+    "ja": "画像に複数の移動記録があります。 {0}",
+    "en": "The image has multiple move records. {0}",
+    "zh-Hans": "该图像有多条移动记录。 {0}"
   },
   "LabelArchiveRestoreConfirmation": {
     "ja": "ラベル「{0}」のアーカイブ化を解除します（ツリーの画像数 {1:N0} 枚）。\n移動記録を照合し、復元できる画像を元のOutputへ戻します。",

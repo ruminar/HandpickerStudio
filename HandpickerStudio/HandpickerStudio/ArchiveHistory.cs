@@ -34,7 +34,9 @@ internal static partial class ArchiveHistory
             Restore(history, projects, project, selection, confirmCopy, cleanup, result, restorePlan, reportProgress);
         else
             Archive(history, projects, project, holds, selection, confirmCopy, cleanup, result, plan, ArchiveLabels.Normalize(label), reportProgress);
-        return quiet && !result.HasWarnings ? null : result.Format(restore, plan is not null || restorePlan is not null);
+        return quiet && !result.HasWarnings ? null : result.Format(
+            restorePlan?.ReturnToDefault == true ? "ImagesReturnedToDefault" : restore ? "ImagesRestoredToOutput" : "ImagesArchived",
+            plan is not null || restorePlan is not null);
     }
 
     private static void Archive(string history, Project[] projects, Project project, HeldLabel[] holds,
@@ -107,19 +109,8 @@ internal static partial class ArchiveHistory
                 if (Exists(destination))
                     throw new IOException(UiText.Format("AFileWithTheSameNameExistsIn", destination));
 
-                string receiptPath = Path.Combine(history, $"{Guid.NewGuid():N}.json");
                 var receipt = new Receipt(image.Root.Id, image.CheckpointPath, originalOutput, destination, resolvedOutput, file.Stamp, label);
-                WriteReceipt(receiptPath, receipt);
-                try
-                {
-                    MoveWithCache(cleanup, file, image.FullPath, destination, ArchiveDirectory.GetPath(project.Id, image.Root),
-                        confirmCopy, stamp => WriteReceipt(receiptPath, receipt with { ArchiveStamp = stamp }));
-                }
-                catch (Exception error) when (IsFileError(error))
-                {
-                    DropUnusedReceipt(receiptPath, image.FullPath, destination);
-                    throw;
-                }
+                MoveIntoArchive(history, cleanup, file, image.FullPath, ArchiveDirectory.GetPath(project.Id, image.Root), receipt, confirmCopy);
                 result.Moved++;
                 sources.Add(new(Path.GetDirectoryName(image.FullPath)!, sourceRoot, sourceLocation,
                     previousMove?.Receipt.CheckpointPath, previousMove?.Receipt.ArchiveLabel));
@@ -171,6 +162,8 @@ internal static partial class ArchiveHistory
         var reported = new HashSet<string>(StringComparer.Ordinal);
         var sources = new HashSet<CleanupSource>();
         var preparedOutputFolders = new Dictionary<(string Root, string Directory), string[]>();
+        var checkpointFolders = new Dictionary<(Guid RootId, string CheckpointPath), string>();
+        bool returnToDefault = plan?.ReturnToDefault == true;
         var approved = plan?.Candidates.ToDictionary(candidate => candidate.ReceiptPath, StringComparer.OrdinalIgnoreCase);
         foreach (string warning in plan?.Warnings ?? [])
             result.Report(warning);
@@ -215,13 +208,26 @@ internal static partial class ArchiveHistory
                     result.Missing++;
                     continue;
                 }
-                if (Exists(receipt.OutputPath))
-                    throw new IOException(UiText.Format("AFileWithTheSameNameExistsIn2", receipt.OutputPath));
-
                 using (var file = VerifiedFile.Open(receipt.ArchivePath, archive, receipt.ArchiveStamp, forMove: true))
                 {
-                    ImageOperations.CreateBelow(output, Path.GetDirectoryName(receipt.OutputPath)!, preparedOutputFolders);
-                    MoveWithCache(cleanup, file, receipt.ArchivePath, receipt.OutputPath, output, confirmCopy);
+                    if (returnToDefault)
+                    {
+                        if (receipt.ArchiveLabel is null || ArchiveLabels.Normalize(receipt.ArchiveLabel) == ArchiveLabels.Default)
+                            throw new IOException(UiText.Get("TheRecordedPathsDoNotMatchTheCurrent"));
+                        string destination = ImageOperations.PrepareReturnToDefault(archive, root, receipt.ArchivePath,
+                            receipt.OutputPath, receipt.CheckpointPath, checkpointFolders);
+                        if (Exists(destination))
+                            throw new IOException(UiText.Format("AFileWithTheSameNameExistsIn", destination));
+                        MoveIntoArchive(history, cleanup, file, receipt.ArchivePath, archive,
+                            receipt with { ArchivePath = destination, ArchiveLabel = ArchiveLabels.Default }, confirmCopy);
+                    }
+                    else
+                    {
+                        if (Exists(receipt.OutputPath))
+                            throw new IOException(UiText.Format("AFileWithTheSameNameExistsIn2", receipt.OutputPath));
+                        ImageOperations.CreateBelow(output, Path.GetDirectoryName(receipt.OutputPath)!, preparedOutputFolders);
+                        MoveWithCache(cleanup, file, receipt.ArchivePath, receipt.OutputPath, output, confirmCopy);
+                    }
                 }
                 result.Moved++;
                 sources.Add(new(Path.GetDirectoryName(receipt.ArchivePath)!, archive, archiveLocation, receipt.CheckpointPath, receipt.ArchiveLabel));
@@ -316,6 +322,23 @@ internal static partial class ArchiveHistory
         });
     }
 
+    private static void MoveIntoArchive(string history, PreviewCache.RemovalBatch? cleanup, VerifiedFile file,
+        string source, string archive, Receipt receipt, Func<string, string, bool> confirmCopy)
+    {
+        string path = Path.Combine(history, $"{Guid.NewGuid():N}.json");
+        WriteReceipt(path, receipt);
+        try
+        {
+            MoveWithCache(cleanup, file, source, receipt.ArchivePath, archive, confirmCopy,
+                stamp => WriteReceipt(path, receipt with { ArchiveStamp = stamp }));
+        }
+        catch (Exception error) when (IsFileError(error))
+        {
+            DropUnusedReceipt(path, source, receipt.ArchivePath);
+            throw;
+        }
+    }
+
     private static void WriteReceipt(string path, Receipt receipt)
     {
         string temporary = path + ".tmp";
@@ -363,9 +386,9 @@ internal static partial class ArchiveHistory
                 details.Add(detail);
         }
 
-        public string Format(bool restore, bool selective)
+        public string Format(string countText, bool selective)
         {
-            var lines = new List<string> { restore ? UiText.Format("ImagesRestoredToOutput", Moved) : UiText.Format("ImagesArchived", Moved) };
+            var lines = new List<string> { UiText.Format(countText, Moved) };
             if (selective)
                 lines.Add(UiText.Format("CommentArchiveSkippedAndFailed", Skipped, Failed));
             if (Missing > 0)

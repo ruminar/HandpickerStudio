@@ -3,14 +3,16 @@ namespace HandpickerStudio;
 internal sealed class ArchiveRestoreStatus
 {
     private readonly Action<string?> display;
+    private readonly bool returnToDefault;
     private string message = UiText.Get("RestoreReadingHistory");
     private string? waitingMessage;
     private bool reportsStopped;
     private bool finished;
 
-    internal ArchiveRestoreStatus(Action<string?> display)
+    internal ArchiveRestoreStatus(Action<string?> display, bool returnToDefault = false)
     {
         this.display = display;
+        this.returnToDefault = returnToDefault;
         Report = ArchiveProgress.CreateReporter(Update);
     }
 
@@ -56,7 +58,8 @@ internal sealed class ArchiveRestoreStatus
         message = progress.Stage switch
         {
             ArchiveProgressStage.CheckingRestoreHistory => UiText.Format("RestoreCheckingHistory", progress.Processed, progress.Total),
-            ArchiveProgressStage.Restoring => UiText.Format("RestoreMovingImages", progress.Processed, progress.Total, progress.Moved),
+            ArchiveProgressStage.Restoring => UiText.Format(returnToDefault ? "ReturningImagesToDefault" : "RestoreMovingImages",
+                progress.Processed, progress.Total, progress.Moved),
             ArchiveProgressStage.CleaningRestoreFolders => UiText.Get("RestoreCleaningArchiveFolders"),
             _ => UiText.Get("RestoreReadingHistory")
         };

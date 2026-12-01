@@ -6,6 +6,7 @@ internal sealed class GalleryArchiveLabel(string name, int count, bool isShown, 
 {
     public string Name => name;
     public int Count => count;
+    public bool CanReturnToDefault => !name.Equals(ArchiveLabels.Default, StringComparison.OrdinalIgnoreCase);
     internal string[] OutputPaths => outputPaths;
     public string Caption => UiText.Format("ArchiveSourceCount", name, count);
     public bool IsShown { get; private set; } = isShown;

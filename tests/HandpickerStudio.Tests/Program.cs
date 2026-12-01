@@ -284,14 +284,34 @@ static void TestRelabelDefaultArchive(string workspace)
         CatalogService.ReadImages(project, CatalogService.ReadCatalog([project], project, default), [], default)
             .Images.Single(item => item.FullPath == relabelled).ArchiveLabel == "Snow",
         "relabel moves the confirmed default image and leaves other labels, unmatched and unrecorded images alone");
-    var restore = ArchiveHistory.PlanLabelRestore(history, project, "Snow", default);
+    File.WriteAllText(defaultMatch, "existing image");
+    var revert = ArchiveHistory.PlanLabelRestore(history, project, "Snow", default, returnToDefault: true);
+    ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, null, restorePlan: revert);
+    Check(File.Exists(relabelled) && File.ReadAllText(defaultMatch) == "existing image", "returning to default protects conflicting files");
+    File.Delete(defaultMatch);
+    Directory.CreateDirectory(Path.GetDirectoryName(matching)!);
+    File.WriteAllText(matching, "existing Output image");
+    revert = ArchiveHistory.PlanLabelRestore(history, project, "Snow", default, returnToDefault: true);
+    ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, null, restorePlan: revert);
+    Check(!File.Exists(relabelled) && File.Exists(defaultMatch) && File.ReadAllText(matching) == "existing Output image" &&
+        Scan().Single(item => item.FullPath == defaultMatch).CheckpointPath == "Known.safetensors",
+        "returning to default keeps ownership and preserves a conflicting Output file");
+    File.Delete(matching);
+    var restore = ArchiveHistory.PlanLabelRestore(history, project, ArchiveLabels.Default, default);
+    restore = restore with { Candidates = restore.Candidates.Where(candidate => candidate.Receipt.OutputPath == matching).ToArray() };
     ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, null, restorePlan: restore);
-    Check(File.Exists(matching) && !File.Exists(relabelled), "relabelled image restores to its original Output path");
+    Check(File.Exists(matching) && !File.Exists(defaultMatch), "an image returned to default still restores to its original Output path");
 
     var unknown = ArchiveHistory.PlanUnassignedByComment([project], project, [], [], ["snow"], default,
         includeDefaultFromHistory: history);
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: unknown, label: "Unassigned");
-    restore = ArchiveHistory.PlanLabelRestore(history, project, "Unassigned", default);
+    revert = ArchiveHistory.PlanLabelRestore(history, project, "Unassigned", default, returnToDefault: true);
+    ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, null, restorePlan: revert);
+    Check(File.Exists(defaultUnassigned) && Scan().Single(item => item.FullPath == defaultUnassigned).CheckpointPath is null &&
+        ArchiveHistory.PlanLabelRestore(history, project, "DEFAULT", default, returnToDefault: true).Candidates.Length == 0,
+        "returning to default preserves unassigned status and cannot move the default label into itself");
+    restore = ArchiveHistory.PlanLabelRestore(history, project, ArchiveLabels.Default, default);
+    restore = restore with { Candidates = restore.Candidates.Where(candidate => candidate.Receipt.OutputPath == unassigned).ToArray() };
     ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, null, restorePlan: restore);
     Check(File.Exists(unassigned) && !File.Exists(defaultUnassigned), "relabelled unassigned image also restores to its original Output path");
 

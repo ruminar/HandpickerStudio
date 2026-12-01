@@ -17,9 +17,9 @@ public partial class MainWindow
     private bool CanRunUnassignedArchive => viewModel.SelectedProject is not null && viewModel.CanSave &&
         !viewModel.IsLoading && !operationRunning && commentArchivePreparation is null;
 
-    private ArchiveRestoreStatus BeginRestoreProgress()
+    private ArchiveRestoreStatus BeginRestoreProgress(bool returnToDefault = false)
     {
-        var progress = new ArchiveRestoreStatus(message => SetCommentArchiveProgress(message));
+        var progress = new ArchiveRestoreStatus(message => SetCommentArchiveProgress(message), returnToDefault);
         progress.Start();
         return progress;
     }
