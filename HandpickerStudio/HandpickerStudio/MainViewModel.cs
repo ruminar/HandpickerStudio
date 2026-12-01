@@ -56,7 +56,6 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     public bool IsShowingUnassigned => showingUnresolved;
     public string GalleryTitle => showingUnresolved ? UiText.Get("Unassigned2") : selectedCheckpoint?.Name ?? UiText.Get("Images");
     public string GalleryContext => selectedCheckpoint?.RelativePath ?? "";
-    public string StatusText => IsLoading ? UiText.Get("Scanning") : IsSearchingComments ? UiText.Get("JpegCommentSearching") : UiText.Format("Images2", Images.Length);
     public string Warnings => string.Join(Environment.NewLine,
         new[] { settingsNotice, cacheNotice }.Concat(scanWarnings).Where(value => value.Length != 0));
     public bool HasWarnings => Warnings.Length > 0;
@@ -290,6 +289,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         CollisionReport = "";
         scanWarnings = [];
         IsLoading = project is not null;
+        NotifyGalleryActivity();
         NotifyScan();
         if (!keepGallery)
             _ = UpdateGalleryAsync();
@@ -343,7 +343,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
                 IsLoading = false;
                 Changed(nameof(IsLoading));
                 Changed(nameof(CanRegisterMissingThumbnails));
-                Changed(nameof(StatusText));
+                NotifyGalleryActivity();
                 Changed(nameof(EmptyGalleryMessage));
             }
         }

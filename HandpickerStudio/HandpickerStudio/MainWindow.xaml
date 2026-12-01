@@ -134,9 +134,52 @@
         <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="0,1,0,0" Padding="18,7">
             <DockPanel>
+                <DockPanel x:Name="CommentArchiveProgress" DockPanel.Dock="Top" Visibility="Collapsed" Margin="0,0,0,7">
+                    <Button x:Name="CancelCommentArchiveButton" DockPanel.Dock="Right" Content="{loc:Text Cancel}"
+                            Click="CancelCommentArchivePreparation" Margin="8,0,0,0" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="CommentArchiveProgressText" TextWrapping="Wrap" />
+                        <ProgressBar x:Name="CommentArchiveProgressBar" Height="3" Margin="0,4,0,0"
+                                     AutomationProperties.Name="{Binding Text, ElementName=CommentArchiveProgressText}">
+                            <ProgressBar.Template>
+                                <ControlTemplate TargetType="ProgressBar">
+                                    <Border Background="{DynamicResource BorderBrush}" CornerRadius="2">
+                                        <Rectangle Fill="{DynamicResource SelectionBrush}" RadiusX="2" RadiusY="2">
+                                            <Rectangle.OpacityMask>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                    <LinearGradientBrush.RelativeTransform>
+                                                        <TranslateTransform x:Name="ArchiveProgressOffset" />
+                                                    </LinearGradientBrush.RelativeTransform>
+                                                    <GradientStop Color="Transparent" Offset="0" />
+                                                    <GradientStop Color="Black" Offset="0.14" />
+                                                    <GradientStop Color="Transparent" Offset="0.3" />
+                                                </LinearGradientBrush>
+                                            </Rectangle.OpacityMask>
+                                        </Rectangle>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsIndeterminate" Value="True">
+                                            <Trigger.EnterActions>
+                                                <BeginStoryboard Name="AnimateArchiveProgress">
+                                                    <Storyboard>
+                                                        <DoubleAnimation Storyboard.TargetName="ArchiveProgressOffset"
+                                                                         Storyboard.TargetProperty="X" From="-0.3" To="1"
+                                                                         Duration="0:0:1.25" RepeatBehavior="Forever" />
+                                                    </Storyboard>
+                                                </BeginStoryboard>
+                                            </Trigger.EnterActions>
+                                            <Trigger.ExitActions>
+                                                <RemoveStoryboard BeginStoryboardName="AnimateArchiveProgress" />
+                                            </Trigger.ExitActions>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ProgressBar.Template>
+                        </ProgressBar>
+                    </StackPanel>
+                </DockPanel>
                 <Button DockPanel.Dock="Right" Content="{loc:Text Cancel}" Click="CancelCommentSearch" Margin="8,0,0,0"
                         Visibility="{Binding IsSearchingComments, Converter={StaticResource BooleanVisibility}}" />
-                <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" />
                 <Button DockPanel.Dock="Left" Content="{loc:Text Warnings}" Click="ShowWarnings" Margin="0,0,8,0"
                         Visibility="{Binding HasWarnings, Converter={StaticResource BooleanVisibility}}" />
                 <Button DockPanel.Dock="Left" Content="{loc:Text NameConflicts}" Click="ShowCollisions" Foreground="{DynamicResource WarningBrush}"
@@ -144,7 +187,36 @@
                 <Button DockPanel.Dock="Left" Content="{Binding LegacyArchiveNotice}" Click="RestoreLegacyArchive" Margin="8,0,0,0"
                         Foreground="{DynamicResource WarningBrush}"
                         Visibility="{Binding HasLegacyArchiveImages, Converter={StaticResource BooleanVisibility}}" />
-                <TextBlock />
+                <Grid HorizontalAlignment="Right" VerticalAlignment="Center" TextElement.Foreground="{DynamicResource SecondaryTextBrush}">
+                    <TextBlock Text="{Binding GalleryActivityText}"
+                               Visibility="{Binding HasGalleryActivity, Converter={StaticResource BooleanVisibility}}" />
+                    <Grid>
+                        <Grid.Style>
+                            <Style TargetType="Grid">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasGalleryActivity}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Grid.Style>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding GallerySelectionText}" TextWrapping="NoWrap" />
+                        <TextBlock Grid.Column="1" Margin="12,0" Text="{Binding GallerySourceBreakdown}"
+                                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
+                            <TextBlock.ToolTip>
+                                <ToolTip DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                    <TextBlock Text="{Binding GallerySourceBreakdown}" MaxWidth="420" TextWrapping="Wrap" />
+                                </ToolTip>
+                            </TextBlock.ToolTip>
+                        </TextBlock>
+                        <TextBlock Grid.Column="2" Text="{Binding GalleryTotalText}" TextWrapping="NoWrap" />
+                    </Grid>
+                </Grid>
             </DockPanel>
         </Border>
 
@@ -475,13 +547,6 @@
                                                 Click="ArchiveCommentMatchesForProject" IsEnabled="False">
                                             <TextBlock Text="{Binding ArchiveProjectLabel}" TextWrapping="Wrap" TextAlignment="Center" />
                                         </Button>
-                                        <DockPanel x:Name="CommentArchiveProgress" Visibility="Collapsed" Margin="0,6,0,0">
-                                            <Button DockPanel.Dock="Right" Content="{loc:Text Cancel}" Click="CancelCommentArchivePreparation" Margin="5,0,0,0" />
-                                            <StackPanel>
-                                                <TextBlock Text="{loc:Text CommentArchiveChecking}" TextWrapping="Wrap" />
-                                                <ProgressBar IsIndeterminate="True" Height="3" Margin="0,4,0,0" />
-                                            </StackPanel>
-                                        </DockPanel>
                                     </StackPanel>
                                 </Grid>
                             </ScrollViewer>

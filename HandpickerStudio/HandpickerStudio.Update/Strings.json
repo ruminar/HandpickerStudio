@@ -19,6 +19,21 @@
     "en": "{0} ({1:N0})",
     "zh-Hans": "{0} ({1:N0})"
   },
+  "GallerySelectedImageCount": {
+    "ja": "選択中 {0:N0} 枚",
+    "en": "Selected {0:N0}",
+    "zh-Hans": "已选 {0:N0} 张"
+  },
+  "GallerySourceImageCount": {
+    "ja": "{0} {1:N0} 枚",
+    "en": "{0} {1:N0}",
+    "zh-Hans": "{0} {1:N0} 张"
+  },
+  "GalleryTotalImageCount": {
+    "ja": "合計 {0:N0} 枚",
+    "en": "Total {0:N0}",
+    "zh-Hans": "合计 {0:N0} 张"
+  },
   "OutputAndArchiveLabels": {
     "ja": "Output＋Archive {0}ラベル",
     "en": "Output + Archive ({0} selected)",
@@ -318,6 +333,11 @@
     "ja": "対象を確認中…",
     "en": "Checking which images can be archived…",
     "zh-Hans": "正在确认可归档的图像…"
+  },
+  "CommentArchiveMoving": {
+    "ja": "対象を再確認してArchive化しています…",
+    "en": "Rechecking and archiving images…",
+    "zh-Hans": "正在复核并归档图像…"
   },
   "NoCommentArchiveMatches": {
     "ja": "検索に一致するArchive対象の画像がありません。",

@@ -347,7 +347,7 @@ public partial class MainWindow
     }
 
     private async Task RunOperation(string title, Func<string?> action, bool shell = false, bool keepGallery = false, bool reload = true,
-        PreviewCache.RemovalBatch? cleanup = null)
+        PreviewCache.RemovalBatch? cleanup = null, Action? workFinished = null)
     {
         if (operationRunning || viewModel.IsLoading)
             return;
@@ -367,6 +367,7 @@ public partial class MainWindow
         {
             operationRunning = false;
             IsEnabled = true;
+            workFinished?.Invoke();
         }
 
         if (notice is not null)

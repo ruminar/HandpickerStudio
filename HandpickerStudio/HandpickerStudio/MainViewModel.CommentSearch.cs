@@ -7,6 +7,13 @@ internal sealed partial class MainViewModel
     private bool commentFilterPaused;
     private CancellationTokenSource? commentSearch;
     private GalleryImageOrder galleryOrder;
+    private int gallerySelectionCount;
+
+    public bool HasGalleryActivity => IsLoading || IsSearchingComments;
+    public string GalleryActivityText => IsLoading ? UiText.Get("Scanning") : UiText.Get("JpegCommentSearching");
+    public string GallerySelectionText => UiText.Format("GallerySelectedImageCount", gallerySelectionCount);
+    public string GalleryTotalText => UiText.Format("GalleryTotalImageCount", Images.Length);
+    public string GallerySourceBreakdown { get; private set; } = FormatGallerySources([]);
 
     public GalleryImageOrder GalleryOrder
     {
@@ -155,10 +162,12 @@ internal sealed partial class MainViewModel
         if (preserveSelection)
             BeforeFilteredGalleryChange?.Invoke();
         Images = CatalogService.OrderImages(images, galleryOrder);
+        GallerySourceBreakdown = FormatGallerySources(images);
         Changed(nameof(Images));
         Changed(nameof(IsGalleryEmpty));
         Changed(nameof(EmptyGalleryMessage));
-        Changed(nameof(StatusText));
+        Changed(nameof(GallerySourceBreakdown));
+        Changed(nameof(GalleryTotalText));
         if (preserveSelection)
             AfterFilteredGalleryChange?.Invoke();
     }
@@ -169,6 +178,49 @@ internal sealed partial class MainViewModel
         Changed(nameof(CanInteractWithGallery));
         Changed(nameof(CommentSearchStatus));
         Changed(nameof(EmptyGalleryMessage));
-        Changed(nameof(StatusText));
+        NotifyGalleryActivity();
+    }
+
+    private void NotifyGalleryActivity()
+    {
+        Changed(nameof(HasGalleryActivity));
+        Changed(nameof(GalleryActivityText));
+    }
+
+    internal void SetGallerySelectionCount(int count)
+    {
+        if (gallerySelectionCount == count)
+            return;
+        gallerySelectionCount = count;
+        Changed(nameof(GallerySelectionText));
+    }
+
+    private static string FormatGallerySources(ImageEntry[] images)
+    {
+        int outputCount = 0;
+        var archiveCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { [ArchiveLabels.Default] = 0 };
+        foreach (var image in images)
+        {
+            if (image.FromArchive)
+            {
+                string label = image.ArchiveLabel ?? "Archive";
+                archiveCounts[label] = archiveCounts.GetValueOrDefault(label) + 1;
+            }
+            else
+                outputCount++;
+        }
+
+        var counts = new List<string>
+        {
+            UiText.Format("GallerySourceImageCount", "Output", outputCount),
+            UiText.Format("GallerySourceImageCount", ArchiveLabels.Default, archiveCounts[ArchiveLabels.Default])
+        };
+        archiveCounts.Remove(ArchiveLabels.Default);
+        foreach (var label in archiveCounts.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            string name = label.Key.Equals("Output", StringComparison.OrdinalIgnoreCase) ? $"Archive / {label.Key}" : label.Key;
+            counts.Add(UiText.Format("GallerySourceImageCount", name, label.Value));
+        }
+        return string.Join("  ·  ", counts);
     }
 }

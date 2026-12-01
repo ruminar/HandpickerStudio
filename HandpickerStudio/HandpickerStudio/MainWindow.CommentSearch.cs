@@ -145,7 +145,11 @@ public partial class MainWindow
 
     private void CancelCommentSearch(object sender, RoutedEventArgs e) => SetCommentFilterPaused(true);
 
-    private void GalleryCommentSelectionChanged(object sender, SelectionChangedEventArgs e) => _ = ShowSelectedCommentAsync();
+    private void GalleryCommentSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        viewModel.SetGallerySelectionCount(Gallery.SelectedItems.Count);
+        _ = ShowSelectedCommentAsync();
+    }
 
     private async Task ShowSelectedCommentAsync()
     {
@@ -226,6 +230,14 @@ public partial class MainWindow
 
     private void CancelCommentArchivePreparation(object sender, RoutedEventArgs e) => commentArchivePreparation?.Cancel();
 
+    private void SetCommentArchiveProgress(string? messageKey, bool canCancel = false)
+    {
+        CommentArchiveProgressText.Text = messageKey is null ? "" : UiText.Get(messageKey);
+        CancelCommentArchiveButton.Visibility = canCancel ? Visibility.Visible : Visibility.Collapsed;
+        CommentArchiveProgressBar.IsIndeterminate = messageKey is not null;
+        CommentArchiveProgress.Visibility = messageKey is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private async Task ArchiveCommentMatchesAsync(bool projectWide)
     {
         if (viewModel.SelectedProject is not { } project || !CanPrepareCommentArchive(project))
@@ -254,65 +266,79 @@ public partial class MainWindow
         }
 
         using var preparation = CancellationTokenSource.CreateLinkedTokenSource(windowLifetime.Token);
-        commentArchivePreparation = preparation;
-        CommentArchiveProgress.Visibility = Visibility.Visible;
-        CommentPaneScroll.ScrollToBottom();
-        RefreshCommentArchiveButtons();
-        CommentArchivePlan plan;
+        bool progressFinished = false;
+        SetCommentArchiveProgress("CommentArchiveChecking", canCancel: true);
         try
         {
-            plan = await Task.Run(() => unassigned
-                ? ArchiveHistory.PlanUnassignedByComment(projects, project, holds, displayedImages, terms, preparation.Token, cache)
-                : ArchiveHistory.PlanByComment(projects, project, holds, projectWide ? null : displayed, terms, preparation.Token, cache),
-                preparation.Token);
-            preparation.Token.ThrowIfCancellationRequested();
-        }
-        catch (OperationCanceledException) when (preparation.IsCancellationRequested) { return; }
-        catch (Exception error) when (IsOperationError(error))
-        {
-            if (!preparation.IsCancellationRequested && IsLoaded)
-                ShowReport(title, error.Message);
-            return;
-        }
-        finally
-        {
-            commentArchivePreparation = null;
-            CommentArchiveProgress.Visibility = Visibility.Collapsed;
+            commentArchivePreparation = preparation;
             RefreshCommentArchiveButtons();
-        }
-
-        if (!StillApplicable() || OwnedWindows.OfType<Window>().Any(window => window.IsVisible))
-            return;
-
-        if (plan.Candidates.Length == 0)
-        {
-            ShowReport(title, WithWarnings(UiText.Get(hasFilter ? "NoCommentArchiveMatches" : "NoEligibleArchiveImages")));
-            return;
-        }
-
-        if (!projectWide)
-        {
-            string message = unassigned
-                ? UiText.Format("CommentArchiveUnassignedConfirmation", project.Name, plan.Candidates.Length) + Environment.NewLine +
-                    string.Join(Environment.NewLine, plan.Candidates.Select(candidate => candidate.Image.Root.OutputPath)
-                        .Distinct(StringComparer.OrdinalIgnoreCase))
-                : UiText.Format("CommentArchiveConfirmation", project.Name, plan.CheckpointCount, plan.Candidates.Length) +
-                    Environment.NewLine + displayed;
-            if (!ConfirmCommentArchive(title, WithWarnings(WithUnfilteredNotice(message)), hasFilter, out label) || !StillApplicable())
+            CommentArchivePlan plan;
+            try
+            {
+                plan = await Task.Run(() => unassigned
+                    ? ArchiveHistory.PlanUnassignedByComment(projects, project, holds, displayedImages, terms, preparation.Token, cache)
+                    : ArchiveHistory.PlanByComment(projects, project, holds, projectWide ? null : displayed, terms, preparation.Token, cache),
+                    preparation.Token);
+                preparation.Token.ThrowIfCancellationRequested();
+            }
+            catch (OperationCanceledException) when (preparation.IsCancellationRequested) { return; }
+            catch (Exception error) when (IsOperationError(error))
+            {
+                SetCommentArchiveProgress(null);
+                if (!preparation.IsCancellationRequested && IsLoaded)
+                    ShowReport(title, error.Message);
                 return;
-        }
+            }
+            finally
+            {
+                commentArchivePreparation = null;
+                RefreshCommentArchiveButtons();
+            }
 
-        var cleanup = BeginCacheCleanup();
-        await RunOperation(title, CreateArchiveOperation(this, viewModel, project, selection: null, restore: false,
-            cleanup, plan: plan, label: label), keepGallery: true, cleanup: cleanup);
+            if (!StillApplicable() || OwnedWindows.OfType<Window>().Any(window => window.IsVisible))
+                return;
+            if (plan.Candidates.Length == 0)
+            {
+                SetCommentArchiveProgress(null);
+                ShowReport(title, WithWarnings(UiText.Get(hasFilter ? "NoCommentArchiveMatches" : "NoEligibleArchiveImages"), plan.Warnings));
+                return;
+            }
+
+            if (!projectWide)
+            {
+                SetCommentArchiveProgress(null);
+                string message = unassigned
+                    ? UiText.Format("CommentArchiveUnassignedConfirmation", project.Name, plan.Candidates.Length) + Environment.NewLine +
+                        string.Join(Environment.NewLine, plan.Candidates.Select(candidate => candidate.Image.Root.OutputPath)
+                            .Distinct(StringComparer.OrdinalIgnoreCase))
+                    : UiText.Format("CommentArchiveConfirmation", project.Name, plan.CheckpointCount, plan.Candidates.Length) +
+                        Environment.NewLine + displayed;
+                if (!ConfirmCommentArchive(title, WithWarnings(WithUnfilteredNotice(message), plan.Warnings), hasFilter, out label) || !StillApplicable())
+                    return;
+            }
+
+            SetCommentArchiveProgress("CommentArchiveMoving");
+            var cleanup = BeginCacheCleanup();
+            await RunOperation(title, CreateArchiveOperation(this, viewModel, project, selection: null, restore: false,
+                cleanup, plan: plan, label: label), keepGallery: true, cleanup: cleanup, workFinished: FinishProgress);
+        }
+        finally { FinishProgress(); }
+
+        void FinishProgress()
+        {
+            if (progressFinished)
+                return;
+            progressFinished = true;
+            SetCommentArchiveProgress(null);
+        }
 
         bool StillApplicable() => ReferenceEquals(viewModel.SelectedProject, project) &&
             displayed == viewModel.SelectedCheckpoint?.RelativePath && showingUnassigned == viewModel.IsShowingUnassigned &&
             ReferenceEquals(viewModel.CommentTerms, terms) &&
             CanPrepareCommentArchive(project);
 
-        string WithWarnings(string text) => plan.Warnings.Length == 0 ? text :
-            text + Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, plan.Warnings);
+        static string WithWarnings(string text, string[] warnings) => warnings.Length == 0 ? text :
+            text + Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, warnings);
 
         string WithUnfilteredNotice(string text) => hasFilter ? text :
             UiText.Get("ArchiveWithoutCommentFilter") + Environment.NewLine +
