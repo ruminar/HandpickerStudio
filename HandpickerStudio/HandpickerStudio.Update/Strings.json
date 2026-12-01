@@ -24,6 +24,16 @@
     "en": "Today's Output hidden · {0}",
     "zh-Hans": "已隐藏今日 Output · {0}"
   },
+  "ShowPastOutputImages": {
+    "ja": "過去のOutput画像を表示",
+    "en": "Show older Output images",
+    "zh-Hans": "显示以往的 Output 图像"
+  },
+  "GalleryScopeExcludingPast": {
+    "ja": "過去分を除外中 · {0}",
+    "en": "Older Output hidden · {0}",
+    "zh-Hans": "已隐藏以往的 Output · {0}"
+  },
   "ArchiveSourceCount": {
     "ja": "{0} ({1:N0})",
     "en": "{0} ({1:N0})",

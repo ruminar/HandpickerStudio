@@ -62,7 +62,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     public bool IsGalleryEmpty => Images.Length == 0;
     public string EmptyGalleryMessage => SelectedProject is null ? UiText.Get("AddAProjectToGetStarted") : IsLoading ? UiText.Get("Scanning") :
         IsSearchingComments ? UiText.Get("JpegCommentSearching") :
-        !ShowOutput && ArchiveSourcesChecked == false ? UiText.Get("NoGallerySourcesSelected") :
+        !HasVisibleOutput && ArchiveSourcesChecked == false ? UiText.Get("NoGallerySourcesSelected") :
         selectedCheckpoint is null && !showingUnresolved ? UiText.Get("SelectACheckpointFromTheListOnThe") : UiText.Get("NoImagesToDisplay");
 
     public Project? SelectedProject

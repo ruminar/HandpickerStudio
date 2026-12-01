@@ -21,6 +21,9 @@ public partial class MainWindow
     private void ToggleTodayOutputImages(object sender, RoutedEventArgs e) =>
         viewModel.SetShowTodayOutputImages(((CheckBox)sender).IsChecked == true);
 
+    private void TogglePastOutputImages(object sender, RoutedEventArgs e) =>
+        viewModel.SetShowPastOutputImages(((CheckBox)sender).IsChecked == true);
+
     private void ToggleArchiveSources(object sender, RoutedEventArgs e) => viewModel.ToggleArchiveSources();
 
     private void ToggleArchiveSource(object sender, RoutedEventArgs e)

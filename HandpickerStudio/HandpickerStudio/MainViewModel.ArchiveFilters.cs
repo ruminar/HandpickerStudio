@@ -28,11 +28,13 @@ internal sealed partial class MainViewModel
     public GalleryArchiveLabel[] ArchiveLabelsInProject { get; private set; } = [new(ArchiveLabels.Default, 0, true, [])];
     public bool ShowOutput { get; private set; } = true;
     public bool ShowTodayOutputImages { get; private set; } = true;
+    public bool ShowPastOutputImages { get; private set; } = true;
+    private bool HasVisibleOutput => ShowOutput && (ShowTodayOutputImages || ShowPastOutputImages);
     public string OutputSourceCaption => UiText.Format("ArchiveSourceCount", "Output", allImages.Count(image => !image.FromArchive));
     public string ArchiveSourceCaption => UiText.Format("ArchiveSourceCount", "Archive", ArchiveLabelsInProject.Sum(label => label.Count));
     public bool? ArchiveSourcesChecked => shownArchiveLabels.Count == 0 ? false :
         shownArchiveLabels.Count == ArchiveLabelsInProject.Length ? true : null;
-    public bool ShowArchiveMarks => ShowOutput && shownArchiveLabels.Count != 0;
+    public bool ShowArchiveMarks => HasVisibleOutput && shownArchiveLabels.Count != 0;
     internal string[] LegacyArchiveImages { get; private set; } = [];
     public bool HasLegacyArchiveImages => LegacyArchiveImages.Length != 0;
     public string LegacyArchiveNotice => UiText.Format("LegacyArchiveNotice", LegacyArchiveImages.Length);
@@ -41,7 +43,7 @@ internal sealed partial class MainViewModel
     {
         get
         {
-            string scope = (ShowOutput, ArchiveSourcesChecked) switch
+            string scope = (HasVisibleOutput, ArchiveSourcesChecked) switch
             {
                 (true, true) => UiText.Get("AllGalleryImages"),
                 (true, false) => "Output",
@@ -51,7 +53,9 @@ internal sealed partial class MainViewModel
                 _ when shownArchiveLabels.Count == 1 => $"Archive / {shownArchiveLabels.Single()}",
                 _ => UiText.Format("SelectedArchiveLabels", shownArchiveLabels.Count)
             };
-            return ShowOutput && !ShowTodayOutputImages ? UiText.Format("GalleryScopeExcludingToday", scope) : scope;
+            if (!HasVisibleOutput || ShowTodayOutputImages && ShowPastOutputImages)
+                return scope;
+            return UiText.Format(ShowTodayOutputImages ? "GalleryScopeExcludingPast" : "GalleryScopeExcludingToday", scope);
         }
     }
 
@@ -68,6 +72,16 @@ internal sealed partial class MainViewModel
 
         ShowTodayOutputImages = shown;
         Changed(nameof(ShowTodayOutputImages));
+        GallerySourcesChanged();
+    }
+
+    internal void SetShowPastOutputImages(bool shown)
+    {
+        if (shown == ShowPastOutputImages)
+            return;
+
+        ShowPastOutputImages = shown;
+        Changed(nameof(ShowPastOutputImages));
         GallerySourcesChanged();
     }
 
@@ -147,9 +161,11 @@ internal sealed partial class MainViewModel
     private ImageEntry[] FilterGallerySources(ImageEntry[] images)
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
+        bool includeOutput = HasVisibleOutput;
+        bool includeAllOutput = ShowTodayOutputImages && ShowPastOutputImages;
         return images.Where(image => image.FromArchive
             ? image.ArchiveLabel is { } label && shownArchiveLabels.Contains(label)
-            : ShowOutput && (ShowTodayOutputImages || !IsTodayOutput(image, today))).ToArray();
+            : includeOutput && (includeAllOutput || IsTodayOutput(image, today) == ShowTodayOutputImages)).ToArray();
     }
 
     private static bool IsTodayOutput(ImageEntry image, DateOnly today) =>
