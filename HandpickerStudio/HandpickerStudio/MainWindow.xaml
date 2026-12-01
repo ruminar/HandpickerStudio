@@ -104,7 +104,14 @@
                     <Button Content="{loc:Text Add}" Click="AddProject" IsEnabled="{Binding CanSave}" Margin="0,0,6,0" />
                     <Button Content="{loc:Text Settings}" Click="EditProject" IsEnabled="{Binding CanEditProject}" Margin="0,0,6,0" />
                     <Button Content="{loc:Text RemoveProject}" Click="RemoveProject" IsEnabled="{Binding CanEditProject}" Margin="0,0,6,0" />
-                    <Button Content="{loc:Text Refresh}" Click="Reload" Margin="0,0,6,0" />
+                    <Button Content="{loc:Text Refresh}" Click="Reload" Margin="0,0,6,0">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="{loc:Text Refresh}" Click="Reload" />
+                                <MenuItem Header="{loc:Text ResumeRetirementCleanup}" Click="ResumeDisposal" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
                     <Button x:Name="AppUpdateButton" Content="{loc:Text CheckForUpdates}" Click="CheckForAppUpdate" Margin="0,0,6,0" />
                     <Button Content="{loc:Text AppSettings}" Click="EditAppearance" IsEnabled="{Binding CanSave}" Margin="0,0,6,0" />
                     <ToggleButton x:Name="CommentPaneToggle" Content="{loc:Text JpegComments}" Click="ToggleCommentPane" />
@@ -157,7 +164,6 @@
                                     <MenuItem x:Name="ArchiveMenu" Header="{loc:Text ArchiveImages}" Click="ArchiveSelectedCheckpoints" />
                                     <MenuItem x:Name="RestoreArchiveMenu" Header="{loc:Text UndoArchive}" Click="RestoreSelectedCheckpoints" />
                                     <MenuItem x:Name="DisposeMenu" Header="{loc:Text RetireCheckpoint2}" Click="DisposeCheckpoint" />
-                                    <MenuItem Header="{loc:Text ResumeRetirementCleanup}" Click="ResumeDisposal" />
                                 </ContextMenu>
                             </StackPanel.ContextMenu>
                         </StackPanel>

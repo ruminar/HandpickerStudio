@@ -52,6 +52,7 @@ Archive化と解除では、作成済みのサムネイル・コメントキャ�
 - Archive化や解除で空になった移動元フォルダーは自動で削除します。参照ルートと、他のファイルが残るフォルダーは保持します。
 - 評価の変更、評価の取り込み、Checkpoint廃棄を使う場合は、ComfyUI Managerで **Checkpoint Handpicker Suite**（`checkpoint-handpicker-suite`）の **0.3.4** を導入し、ComfyUIを再起動してください。Studioのプロジェクト設定で検出された評価JSONを選びます。Suite側で変更した評価をStudioに反映するには、メイン画面の **更新** を押します。 [Comfy RegistryのHandpickerSuite](https://registry.comfy.org/nodes/checkpoint-handpicker-suite)
 - Checkpointを目的の評価の見出しや一覧へドラッグするか、一覧の右クリックから評価を変更できます。折りたたんだ評価も見出しで受け付けます。廃棄は `delete` 評価を付けてから右クリックで実行します。対象の画像生成を停止してから実行すると、画像をArchiveへ退避し、Checkpoint本体をごみ箱へ送ります。
+- Checkpointの廃棄が途中で止まった場合は、上段の **更新** を右クリックして **廃棄後処理を再開** を選びます。現在のプロジェクトに残っている未完了の記録を処理します。
 - Suiteの連携対応版へ切り替える際は、旧版のSuiteと古い削除スクリプトを終了し、連携対応版が出力するスクリプトを使ってください。
 
 ## アプリの更新

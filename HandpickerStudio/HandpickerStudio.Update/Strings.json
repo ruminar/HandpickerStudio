@@ -1825,9 +1825,9 @@
     "zh-Hans": "评分记录格式无效。"
   },
   "TheRatingWasSavedAfterRetirementUseResume": {
-    "ja": "廃棄後の評価は保存しました。削除予約の取消は「廃棄後処理を再開」から再試行できます。{0}{1}",
-    "en": "The rating was saved after retirement. Use “Resume retirement cleanup” to retry canceling the deletion reservation. {0}{1}",
-    "zh-Hans": "淘汰后的评分已保存。可通过“继续淘汰后的清理”重试取消删除预留记录。{0}{1}"
+    "ja": "廃棄後の評価は保存しました。「更新」を右クリックし、「廃棄後処理を再開」から削除予約の取消を再試行できます。{0}{1}",
+    "en": "The rating was saved after retirement. Right-click “Refresh” and select “Resume retirement cleanup” to retry canceling the deletion reservation. {0}{1}",
+    "zh-Hans": "淘汰后的评分已保存。右键点击“刷新”，然后选择“继续淘汰后的清理”以重试取消删除预留记录。{0}{1}"
   },
   "TheRatingsJSONContainsDuplicateKeys": {
     "ja": "評価JSONに重複したキーがあります。",
