@@ -3,8 +3,7 @@ using System.Text.Json;
 
 namespace HandpickerStudio;
 
-internal sealed record ArchiveRule(Guid Id, string Name, bool Enabled, string[] Terms, bool MatchAll,
-    string Label, bool IncludeDefault)
+internal sealed record ArchiveRule(Guid Id, string Name, bool Enabled, string[] Terms, bool MatchAll, string Label)
 {
     internal ArchiveRule Normalize()
     {
@@ -15,7 +14,7 @@ internal sealed record ArchiveRule(Guid Id, string Name, bool Enabled, string[] 
         if (Enabled && !MatchAll && terms.Length == 0)
             throw new ArgumentException(UiText.Get("ArchiveRuleNeedsConditions"));
         string label = ArchiveLabels.Normalize(Label);
-        return this with { Name = Name.Trim(), Terms = terms, Label = label, IncludeDefault = IncludeDefault && label != ArchiveLabels.Default };
+        return this with { Name = Name.Trim(), Terms = terms, Label = label };
     }
 }
 

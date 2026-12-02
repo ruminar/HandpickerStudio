@@ -119,6 +119,16 @@
     "en": "“{0}” / {1}\n{2:N0} to move, {3:N0} unmatched",
     "zh-Hans": "“{0}”／{1}\n计划移动 {2:N0} 张，未匹配 {3:N0} 张"
   },
+  "ArchiveRulesSourceOutput": {
+    "ja": "対象の保存場所：Outputのみ",
+    "en": "Source folders: Output only",
+    "zh-Hans": "来源文件夹：仅 Output"
+  },
+  "ArchiveRulesSourceOutputAndDefault": {
+    "ja": "対象の保存場所：OutputとArchive/default",
+    "en": "Source folders: Output and Archive/default",
+    "zh-Hans": "来源文件夹：Output 和 Archive/default"
+  },
   "ArchiveRulePreviewRow": {
     "ja": "{0} → {1}　Output {2:N0} 枚、default {3:N0} 枚",
     "en": "{0} → {1}: Output {2:N0}, default {3:N0}",

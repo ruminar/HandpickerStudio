@@ -364,8 +364,9 @@ static void TestObsoleteArchiveRecords(string workspace)
 
 static void TestArchiveRules(string workspace)
 {
-    var snow = new ArchiveRule(Guid.NewGuid(), "Snow", true, ["snow"], false, "Snow", false);
-    var portrait = new ArchiveRule(Guid.NewGuid(), "Portrait", true, ["portrait"], false, "Portrait", false);
+    var snow = new ArchiveRule(Guid.NewGuid(), "Snow", true, ["snow"], false, "Snow");
+    var portrait = new ArchiveRule(Guid.NewGuid(), "Portrait", true, ["portrait"], false, "Portrait");
+    var toDefault = new ArchiveRule(Guid.NewGuid(), "Default", true, ["seed"], false, ArchiveLabels.Default);
     int reads = 0;
     Check(ArchiveHistory.FirstMatchingRule([portrait, snow], false, true, () =>
     {
@@ -374,8 +375,6 @@ static void TestArchiveRules(string workspace)
     }) == snow && reads == 1, "multiple rules use a single JPEG comment read for an image");
     Check(ArchiveHistory.FirstMatchingRule([snow, portrait], false, true, () => "portrait, snow") == snow,
         "the first matching rule takes priority");
-    Check(ArchiveHistory.FirstMatchingRule([snow, portrait], true, true,
-        () => throw new InvalidOperationException("default is not eligible")) is null, "default images only consider rules that opt in");
 
     string models = Directory.CreateDirectory(Path.Combine(workspace, "Models")).FullName;
     File.WriteAllText(Path.Combine(models, "Known.safetensors"), "checkpoint");
@@ -404,11 +403,31 @@ static void TestArchiveRules(string workspace)
     string added = Save("image_Known_0004.jpg", "snow");
     string replacement = Save("replacement.jpg", "portrait");
     File.Move(replacement, replaced, overwrite: true);
-    ArchiveHistory.Run(Path.Combine(workspace, "History"), [project], project, [], null, false, (_, _) => true, null, plan: plan);
+    string history = Path.Combine(workspace, "History");
+    ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: plan);
     string snowFolder = Path.Combine(ArchiveDirectory.GetPath(project.Id, root), "Snow");
     Check(!File.Exists(both) && Directory.GetFiles(snowFolder, Path.GetFileName(both), SearchOption.AllDirectories).Length == 1 &&
         new[] { replaced, untouched, added }.All(File.Exists),
         "confirmed rule execution moves to the planned label and skips replaced or newly added images");
+
+    string seed = Save("image_Known_0005.jpg", "seed, snow");
+    var runRules = new[] { toDefault, snow, portrait };
+    var firstRun = ArchiveHistory.PlanByRules([project], project, [], null, runRules, default, includeDefault: true);
+    Check(firstRun.Candidates.Single(candidate => candidate.Image.FullPath == seed).Rule?.Id == toDefault.Id,
+        "including default still allows an Output image to be sent to default");
+    ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: firstRun);
+    string defaultPath = Directory.GetFiles(Path.Combine(ArchiveDirectory.GetPath(project.Id, root), ArchiveLabels.Default),
+        Path.GetFileName(seed), SearchOption.AllDirectories).Single();
+    var withoutDefault = ArchiveHistory.PlanByRules([project], project, [], null, runRules, default);
+    Check(withoutDefault.Candidates.All(candidate => candidate.SourceArchive is null) && File.Exists(defaultPath),
+        "default images are excluded unless the run opts in");
+    var withDefault = ArchiveHistory.PlanByRules([project], project, [], null, runRules, default, includeDefault: true);
+    var fromDefault = withDefault.Candidates.Single(candidate => candidate.Image.FullPath == defaultPath);
+    Check(fromDefault.SourceArchive is not null && fromDefault.Rule?.Id == snow.Id,
+        "default images can match lower-priority rules that move them to a different label");
+    ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: withDefault);
+    Check(!File.Exists(defaultPath) && Directory.GetFiles(snowFolder, Path.GetFileName(seed), SearchOption.AllDirectories).Length == 1,
+        "an approved run can move a default image directly to its new label");
 
     string Save(string name, string comment)
     {

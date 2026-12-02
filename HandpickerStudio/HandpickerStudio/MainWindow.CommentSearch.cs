@@ -216,6 +216,7 @@ public partial class MainWindow
 
     private void RefreshCommentArchiveButtons()
     {
+        RefreshArchiveRuleRunOptions();
         bool ready = viewModel.SelectedProject is { } project && CanPrepareCommentArchive(project);
         ArchiveCommentMatchesProject.IsEnabled = ready;
         DateOnly today = DateOnly.FromDateTime(DateTime.Today);

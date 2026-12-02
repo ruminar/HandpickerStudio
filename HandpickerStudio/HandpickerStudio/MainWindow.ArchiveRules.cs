@@ -35,6 +35,7 @@ public partial class MainWindow
         {
             if (e.PropertyName == nameof(MainViewModel.SelectedProject))
             {
+                ArchiveRuleIncludeDefault.IsChecked = false;
                 HideArchiveRuleEditor();
                 if (ArchiveRulesTab.IsSelected)
                     RefreshArchiveRulesTab();
@@ -72,7 +73,7 @@ public partial class MainWindow
     {
         if (archiveRuleDraft is null)
             return;
-        BeginArchiveRuleEdit(new(Guid.NewGuid(), "", true, [], false, "", false), adding: true);
+        BeginArchiveRuleEdit(new(Guid.NewGuid(), "", true, [], false, ""), adding: true);
     }
 
     private void EditArchiveRule(object sender, RoutedEventArgs e)
@@ -94,9 +95,8 @@ public partial class MainWindow
         ArchiveRuleTermsInput.Text = string.Join(Environment.NewLine, rule.Terms);
         ArchiveRuleMatchAll.IsChecked = rule.MatchAll;
         ArchiveRuleLabelInput.Text = adding ? "" : rule.Label;
-        UpdateArchiveRuleLabelOption();
-        ArchiveRuleIncludeDefault.IsChecked = ArchiveRuleIncludeDefault.IsEnabled && rule.IncludeDefault;
         ArchiveRuleEditor.Visibility = Visibility.Visible;
+        RefreshArchiveRuleRunOptions();
         ArchiveRuleNameInput.Focus();
     }
 
@@ -104,20 +104,6 @@ public partial class MainWindow
     {
         if (ArchiveRuleTermsInput is not null)
             ArchiveRuleTermsInput.IsEnabled = ((CheckBox)sender).IsChecked != true;
-    }
-
-    private void ArchiveRuleLabelChanged(object sender, TextChangedEventArgs e)
-    {
-        if (ArchiveRuleIncludeDefault is not null)
-            UpdateArchiveRuleLabelOption();
-    }
-
-    private void UpdateArchiveRuleLabelOption()
-    {
-        try { ArchiveRuleIncludeDefault.IsEnabled = ArchiveLabels.Normalize(ArchiveRuleLabelInput.Text) != ArchiveLabels.Default; }
-        catch (ArgumentException) { ArchiveRuleIncludeDefault.IsEnabled = false; }
-        if (!ArchiveRuleIncludeDefault.IsEnabled)
-            ArchiveRuleIncludeDefault.IsChecked = false;
     }
 
     private void ApplyArchiveRule(object sender, RoutedEventArgs e)
@@ -135,7 +121,7 @@ public partial class MainWindow
         {
             var rule = new ArchiveRule(id, ArchiveRuleNameInput.Text, existing?.Enabled ?? true,
                 ArchiveRuleTermsInput.Text.Split(RuleLineBreaks, StringSplitOptions.RemoveEmptyEntries),
-                ArchiveRuleMatchAll.IsChecked == true, ArchiveRuleLabelInput.Text, ArchiveRuleIncludeDefault.IsChecked == true).Normalize();
+                ArchiveRuleMatchAll.IsChecked == true, ArchiveRuleLabelInput.Text).Normalize();
             if (existing is null)
                 draft.Rules.Add(rule);
             else
@@ -158,7 +144,11 @@ public partial class MainWindow
         editingArchiveRule = null;
         editingNewArchiveRule = false;
         ArchiveRuleEditor.Visibility = Visibility.Collapsed;
+        RefreshArchiveRuleRunOptions();
     }
+
+    private void RefreshArchiveRuleRunOptions() =>
+        ArchiveRuleRunOptions.IsEnabled = editingArchiveRule is null && commentArchivePreparation is null;
 
     private void ToggleArchiveRule(object sender, RoutedEventArgs e)
     {
@@ -288,6 +278,7 @@ public partial class MainWindow
         var holds = viewModel.HeldLabels;
         var cache = viewModel.GalleryCache;
         var rules = draft.Saved.Rules;
+        bool includeDefault = ArchiveRuleIncludeDefault.IsChecked == true;
         bool progressActive = true;
         bool showingCopy = false;
         string progressText = UiText.Get("CommentArchiveScanning");
@@ -296,12 +287,11 @@ public partial class MainWindow
         commentArchivePreparation = operation;
         try
         {
-            ArchiveRuleRunButtons.IsEnabled = false;
             RefreshCommentArchiveButtons();
             SetCommentArchiveProgress(progressText, canCancel: true);
 
             var plan = await Task.Run(() => ArchiveHistory.PlanByRules(projects, project, holds, checkpoint?.RelativePath,
-                rules, operation.Token, cache, reportProgress), operation.Token);
+                rules, operation.Token, cache, reportProgress, includeDefault), operation.Token);
             operation.Token.ThrowIfCancellationRequested();
             progressActive = false;
             SetCommentArchiveProgress(null);
@@ -310,6 +300,7 @@ public partial class MainWindow
                 return;
             string scope = checkpoint?.RelativePath ?? UiText.Get("ArchiveRulesAllCheckpoints");
             var lines = new List<string> { UiText.Format("ArchiveRulesPreviewSummary", project.Name, scope, plan.Candidates.Length, plan.Unmatched) };
+            lines.Add(UiText.Get(includeDefault ? "ArchiveRulesSourceOutputAndDefault" : "ArchiveRulesSourceOutput"));
             var byRule = plan.Candidates.ToLookup(candidate => candidate.Rule?.Id);
             foreach (var rule in plan.Rules ?? [])
             {
@@ -358,7 +349,6 @@ public partial class MainWindow
         finally
         {
             commentArchivePreparation = null;
-            ArchiveRuleRunButtons.IsEnabled = true;
             FinishProgress();
             RefreshCommentArchiveButtons();
         }
