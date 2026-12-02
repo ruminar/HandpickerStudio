@@ -84,16 +84,6 @@
     "en": "Run for all checkpoints",
     "zh-Hans": "对所有 Checkpoint 执行"
   },
-  "PreviewSpecifiedCheckpointRules": {
-    "ja": "指定してプレビュー",
-    "en": "Preview selection",
-    "zh-Hans": "预览选中的 Checkpoint"
-  },
-  "ArchiveRuleCheckpoint": {
-    "ja": "対象Checkpoint",
-    "en": "Target checkpoint",
-    "zh-Hans": "目标 Checkpoint"
-  },
   "ArchiveRulesAllCheckpoints": {
     "ja": "すべてのCheckpoint",
     "en": "All checkpoints",

@@ -39,8 +39,6 @@ public partial class MainWindow
                 if (ArchiveRulesTab.IsSelected)
                     RefreshArchiveRulesTab();
             }
-            else if (e.PropertyName == nameof(MainViewModel.Groups) && ArchiveRulesTab.IsSelected)
-                RefreshArchiveRuleCheckpoints();
         };
     }
 
@@ -68,16 +66,6 @@ public partial class MainWindow
 
         ArchiveRulesList.ItemsSource = archiveRuleDraft?.Rules;
         SaveArchiveRulesButton.IsEnabled = archiveRuleDraft?.Dirty == true;
-        RefreshArchiveRuleCheckpoints();
-    }
-
-    private void RefreshArchiveRuleCheckpoints()
-    {
-        string? selected = (ArchiveRuleCheckpointPicker.SelectedItem as Checkpoint)?.RelativePath;
-        var checkpoints = viewModel.Groups.SelectMany(group => group.Items).Where(item => !item.SharedRelativePath)
-            .OrderBy(item => item.RelativePath, StringComparer.Ordinal).ToArray();
-        ArchiveRuleCheckpointPicker.ItemsSource = checkpoints;
-        ArchiveRuleCheckpointPicker.SelectedItem = checkpoints.FirstOrDefault(item => item.RelativePath == selected);
     }
 
     private void AddArchiveRule(object sender, RoutedEventArgs e)
@@ -274,14 +262,6 @@ public partial class MainWindow
             ArchiveRulesNotice.Text = UiText.Get("ArchiveRuleCheckpointUnavailable");
     }
 
-    private async void PreviewSpecifiedCheckpointRules(object sender, RoutedEventArgs e)
-    {
-        if (ArchiveRuleCheckpointPicker.SelectedItem is Checkpoint checkpoint)
-            await PreviewArchiveRulesAsync(checkpoint);
-        else
-            ArchiveRulesNotice.Text = UiText.Get("ArchiveRuleCheckpointUnavailable");
-    }
-
     private async Task PreviewArchiveRulesAsync(Checkpoint? checkpoint)
     {
         if (operationRunning || commentArchivePreparation is not null || viewModel.IsLoading || !viewModel.CanSave ||
@@ -314,10 +294,12 @@ public partial class MainWindow
         var reportProgress = ArchiveProgress.CreateReporter(ShowProgress);
         string title = UiText.Get("ArchiveRulesPreview");
         commentArchivePreparation = operation;
-        RefreshCommentArchiveButtons();
-        SetCommentArchiveProgress(progressText, canCancel: true);
         try
         {
+            ArchiveRuleRunButtons.IsEnabled = false;
+            RefreshCommentArchiveButtons();
+            SetCommentArchiveProgress(progressText, canCancel: true);
+
             var plan = await Task.Run(() => ArchiveHistory.PlanByRules(projects, project, holds, checkpoint?.RelativePath,
                 rules, operation.Token, cache, reportProgress), operation.Token);
             operation.Token.ThrowIfCancellationRequested();
@@ -376,6 +358,7 @@ public partial class MainWindow
         finally
         {
             commentArchivePreparation = null;
+            ArchiveRuleRunButtons.IsEnabled = true;
             FinishProgress();
             RefreshCommentArchiveButtons();
         }

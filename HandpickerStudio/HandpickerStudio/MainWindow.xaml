@@ -614,16 +614,10 @@
                                             <Button Content="{loc:Text Cancel}" Click="CancelArchiveRuleEdit" Margin="0,0,0,3" />
                                         </WrapPanel>
                                     </StackPanel>
-                                    <WrapPanel Margin="0,10,0,4">
+                                    <WrapPanel x:Name="ArchiveRuleRunButtons" Margin="0,10,0,4">
                                         <Button Content="{loc:Text RunCurrentCheckpointRules}" Click="PreviewCurrentCheckpointRules" Margin="0,0,6,4" />
                                         <Button Content="{loc:Text RunAllCheckpointRules}" Click="PreviewAllCheckpointRules" Margin="0,0,0,4" />
                                     </WrapPanel>
-                                    <DockPanel>
-                                        <Button DockPanel.Dock="Right" Content="{loc:Text PreviewSpecifiedCheckpointRules}"
-                                                Click="PreviewSpecifiedCheckpointRules" Margin="6,0,0,0" />
-                                        <ComboBox x:Name="ArchiveRuleCheckpointPicker" DisplayMemberPath="RelativePath"
-                                                  AutomationProperties.Name="{loc:Text ArchiveRuleCheckpoint}" />
-                                    </DockPanel>
                                 </StackPanel>
                             </ScrollViewer>
                         </TabItem>
