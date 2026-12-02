@@ -172,6 +172,7 @@ try
     TestUnassignedArchive(temporary.CreateSubdirectory("Unassigned").FullName);
     TestUnfilteredArchive(temporary.CreateSubdirectory("Unfiltered").FullName);
     TestArchiveLabels(temporary.CreateSubdirectory("ArchiveLabels").FullName);
+    TestArchiveRules(temporary.CreateSubdirectory("ArchiveRules").FullName);
     TestObsoleteArchiveRecords(temporary.CreateSubdirectory("ObsoleteArchiveRecords").FullName);
     TestRelabelDefaultArchive(temporary.CreateSubdirectory("RelabelDefaultArchive").FullName);
     TestArchiveFolderReuse(temporary.CreateSubdirectory("ArchiveFolderReuse").FullName);
@@ -359,6 +360,64 @@ static void TestObsoleteArchiveRecords(string workspace)
         !File.Exists(plain) && !File.Exists(labelled) && File.Exists(unrelated) && File.ReadAllText(archive) == "image remains" &&
         ArchiveHistory.RemoveObsoleteMoveRecords(history, default).Length == 0,
         "obsolete move record cleanup preserves unrelated JSON and Archive files and can run again");
+}
+
+static void TestArchiveRules(string workspace)
+{
+    var snow = new ArchiveRule(Guid.NewGuid(), "Snow", true, ["snow"], false, "Snow", false);
+    var portrait = new ArchiveRule(Guid.NewGuid(), "Portrait", true, ["portrait"], false, "Portrait", false);
+    int reads = 0;
+    Check(ArchiveHistory.FirstMatchingRule([portrait, snow], false, true, () =>
+    {
+        reads++;
+        return "snow";
+    }) == snow && reads == 1, "multiple rules use a single JPEG comment read for an image");
+    Check(ArchiveHistory.FirstMatchingRule([snow, portrait], false, true, () => "portrait, snow") == snow,
+        "the first matching rule takes priority");
+    Check(ArchiveHistory.FirstMatchingRule([snow, portrait], true, true,
+        () => throw new InvalidOperationException("default is not eligible")) is null, "default images only consider rules that opt in");
+
+    string models = Directory.CreateDirectory(Path.Combine(workspace, "Models")).FullName;
+    File.WriteAllText(Path.Combine(models, "Known.safetensors"), "checkpoint");
+    string output = Directory.CreateDirectory(Path.Combine(workspace, "Output")).FullName;
+    var root = new ImageRoot(Guid.NewGuid(), "Output", output, Path.Combine(workspace, "Archive"), true);
+    var project = new Project(Guid.NewGuid(), "Rules", models, "", "", [root]);
+    var store = new ArchiveRulesStore(Path.Combine(workspace, "archive-rules.json"));
+    var first = store.Load();
+    var stale = store.Load();
+    store.Save(first, new(project.Id, [snow, portrait]));
+    var saved = store.Load().Document.ForProject(project.Id);
+    Check(saved.Rules.Select(rule => rule.Id).SequenceEqual([snow.Id, portrait.Id]),
+        "rules can be registered and ordered when no matching images exist");
+    bool conflictDetected = false;
+    try { store.Save(stale, new(project.Id, [portrait])); }
+    catch (IOException) { conflictDetected = true; }
+    Check(conflictDetected && store.Load().Document.ForProject(project.Id).Rules.Length == 2,
+        "concurrent rule changes preserve the saved settings");
+
+    string both = Save("image_Known_0001.jpg", "snow, portrait");
+    string replaced = Save("image_Known_0002.jpg", "portrait");
+    string untouched = Save("image_Known_0003.jpg", "rain");
+    var plan = ArchiveHistory.PlanByRules([project], project, [], "Known.safetensors", saved.Rules, default);
+    Check(plan.Candidates.Length == 2 && plan.Unmatched == 1 && plan.Candidates.Any(item => item.Rule?.Id == portrait.Id) &&
+        !Directory.Exists(root.ArchivePath), "rule preview fixes each destination and performs no Archive writes");
+    string added = Save("image_Known_0004.jpg", "snow");
+    string replacement = Save("replacement.jpg", "portrait");
+    File.Move(replacement, replaced, overwrite: true);
+    ArchiveHistory.Run(Path.Combine(workspace, "History"), [project], project, [], null, false, (_, _) => true, null, plan: plan);
+    string snowFolder = Path.Combine(ArchiveDirectory.GetPath(project.Id, root), "Snow");
+    Check(!File.Exists(both) && Directory.GetFiles(snowFolder, Path.GetFileName(both), SearchOption.AllDirectories).Length == 1 &&
+        new[] { replaced, untouched, added }.All(File.Exists),
+        "confirmed rule execution moves to the planned label and skips replaced or newly added images");
+
+    string Save(string name, string comment)
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(output, "20200101")).FullName;
+        string path = Path.Combine(folder, name);
+        File.WriteAllBytes(path, Jpeg(comment));
+        File.SetLastWriteTimeUtc(path, new DateTime(2020, 1, 1, 12, 0, 0, DateTimeKind.Utc));
+        return path;
+    }
 }
 
 static void TestArchiveLabels(string workspace)

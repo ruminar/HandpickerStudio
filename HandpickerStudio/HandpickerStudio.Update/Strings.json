@@ -1,4 +1,144 @@
 {
+  "ArchiveRulesTab": {
+    "ja": "振り分け設定",
+    "en": "Sorting rules",
+    "zh-Hans": "分类规则"
+  },
+  "AddArchiveRule": {
+    "ja": "＋ ルールを追加",
+    "en": "+ Add rule",
+    "zh-Hans": "+ 添加规则"
+  },
+  "ArchiveRuleName": {
+    "ja": "ルール名",
+    "en": "Rule name",
+    "zh-Hans": "规则名称"
+  },
+  "ArchiveRuleConditions": {
+    "ja": "JPEGコメント条件（1行に1条件）",
+    "en": "JPEG comment conditions (one per line)",
+    "zh-Hans": "JPEG 注释条件（每行一个）"
+  },
+  "ArchiveRuleMatchAll": {
+    "ja": "コメント条件なし（すべての画像が対象となります）",
+    "en": "No comment conditions (all eligible images are included)",
+    "zh-Hans": "不限注释（所有符合条件的图像均纳入）"
+  },
+  "ArchiveRuleNeedsName": {
+    "ja": "ルール名を入力してください。",
+    "en": "Enter a rule name.",
+    "zh-Hans": "请输入规则名称。"
+  },
+  "ArchiveRuleNeedsConditions": {
+    "ja": "JPEGコメント条件を入力するか、「コメント条件なし」にチェックを入れてください。",
+    "en": "Enter a JPEG comment condition or select “No comment conditions.”",
+    "zh-Hans": "请输入 JPEG 注释条件，或勾选“不限注释”。"
+  },
+  "ArchiveRulesInvalid": {
+    "ja": "振り分け設定の形式を読み込めません。",
+    "en": "The sorting rules format could not be read.",
+    "zh-Hans": "无法读取分类规则格式。"
+  },
+  "ArchiveRuleCheckpointUnavailable": {
+    "ja": "対象のCheckpointを選び直してください。",
+    "en": "Select an available checkpoint.",
+    "zh-Hans": "请重新选择可用的 Checkpoint。"
+  },
+  "ArchiveRuleExecutionResult": {
+    "ja": "{0}　一致 {1:N0} 枚 / 移動 {2:N0} 枚 / スキップ {3:N0} 枚 / 失敗 {4:N0} 枚",
+    "en": "{0} — Matched {1:N0} / Moved {2:N0} / Skipped {3:N0} / Failed {4:N0}",
+    "zh-Hans": "{0}　匹配 {1:N0} 张 / 移动 {2:N0} 张 / 跳过 {3:N0} 张 / 失败 {4:N0} 张"
+  },
+  "RemoveArchiveRule": {
+    "ja": "ルールを削除",
+    "en": "Remove rule",
+    "zh-Hans": "删除规则"
+  },
+  "ReorderArchiveRule": {
+    "ja": "ドラッグしてルールの順序を変更",
+    "en": "Drag to reorder this rule",
+    "zh-Hans": "拖动以调整规则顺序"
+  },
+  "EditArchiveRule": {
+    "ja": "編集",
+    "en": "Edit",
+    "zh-Hans": "编辑"
+  },
+  "ApplyArchiveRule": {
+    "ja": "ルールに反映",
+    "en": "Apply rule",
+    "zh-Hans": "应用规则"
+  },
+  "ArchiveRuleFinishEditing": {
+    "ja": "編集中のルールを反映するか、編集をキャンセルしてください。",
+    "en": "Apply or cancel the rule you are editing.",
+    "zh-Hans": "请应用或取消正在编辑的规则。"
+  },
+  "RunCurrentCheckpointRules": {
+    "ja": "このCheckpointで実行",
+    "en": "Run for this checkpoint",
+    "zh-Hans": "对当前 Checkpoint 执行"
+  },
+  "RunAllCheckpointRules": {
+    "ja": "すべてのCheckpointで実行",
+    "en": "Run for all checkpoints",
+    "zh-Hans": "对所有 Checkpoint 执行"
+  },
+  "PreviewSpecifiedCheckpointRules": {
+    "ja": "指定してプレビュー",
+    "en": "Preview selection",
+    "zh-Hans": "预览选中的 Checkpoint"
+  },
+  "ArchiveRuleCheckpoint": {
+    "ja": "対象Checkpoint",
+    "en": "Target checkpoint",
+    "zh-Hans": "目标 Checkpoint"
+  },
+  "ArchiveRulesAllCheckpoints": {
+    "ja": "すべてのCheckpoint",
+    "en": "All checkpoints",
+    "zh-Hans": "所有 Checkpoint"
+  },
+  "ArchiveRulesUnsaved": {
+    "ja": "振り分け設定に未保存の変更があります。",
+    "en": "Sorting rules have unsaved changes.",
+    "zh-Hans": "分类规则有未保存的更改。"
+  },
+  "ArchiveRulesSaved": {
+    "ja": "振り分け設定を保存しました。",
+    "en": "Sorting rules saved.",
+    "zh-Hans": "分类规则已保存。"
+  },
+  "ArchiveRulesSaveBeforePreview": {
+    "ja": "実行する前に振り分け設定を保存してください。",
+    "en": "Save the sorting rules before running them.",
+    "zh-Hans": "请先保存分类规则再执行。"
+  },
+  "ArchiveRulesNoneEnabled": {
+    "ja": "実行できる有効なルールがありません。",
+    "en": "There are no enabled sorting rules.",
+    "zh-Hans": "没有已启用的分类规则。"
+  },
+  "ArchiveRulesPreview": {
+    "ja": "振り分けのプレビュー",
+    "en": "Sorting preview",
+    "zh-Hans": "分类预览"
+  },
+  "ArchiveRulesPreviewSummary": {
+    "ja": "「{0}」／{1}\n移動予定 {2:N0} 枚、条件に一致しない画像 {3:N0} 枚",
+    "en": "“{0}” / {1}\n{2:N0} to move, {3:N0} unmatched",
+    "zh-Hans": "“{0}”／{1}\n计划移动 {2:N0} 张，未匹配 {3:N0} 张"
+  },
+  "ArchiveRulePreviewRow": {
+    "ja": "{0} → {1}　Output {2:N0} 枚、default {3:N0} 枚",
+    "en": "{0} → {1}: Output {2:N0}, default {3:N0}",
+    "zh-Hans": "{0} → {1}　Output {2:N0} 张，default {3:N0} 张"
+  },
+  "ArchiveRulesChangedBeforeRun": {
+    "ja": "振り分け設定が変更されました。設定を読み直してプレビューしてください。",
+    "en": "The sorting rules have changed. Reload them and preview again.",
+    "zh-Hans": "分类规则已更改。请重新载入后再预览。"
+  },
   "ArchiveImageOutsideManagedFolders": {
     "ja": "画像は管理対象のArchiveフォルダーの外にあります。",
     "en": "The image is outside the managed Archive folders.",

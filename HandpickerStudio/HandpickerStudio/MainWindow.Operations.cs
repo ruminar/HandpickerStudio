@@ -354,14 +354,15 @@ public partial class MainWindow
     }
 
     private async Task RunOperation(string title, Func<string?> action, bool shell = false, bool keepGallery = false, bool reload = true,
-        PreviewCache.RemovalBatch? cleanup = null, Action? workFinished = null, Action? cacheCleanupStarted = null)
+        PreviewCache.RemovalBatch? cleanup = null, Action? workFinished = null, Action? cacheCleanupStarted = null,
+        bool allowProgressCancel = false)
     {
         if (operationRunning || viewModel.IsLoading)
             return;
 
         string? notice;
         operationRunning = true;
-        IsEnabled = false;
+        SetInteraction(false);
         try
         {
             try { notice = shell ? await RecycleBin.RunOnSta(action) : await Task.Run(action); }
@@ -377,7 +378,7 @@ public partial class MainWindow
         finally
         {
             operationRunning = false;
-            IsEnabled = true;
+            SetInteraction(true);
             workFinished?.Invoke();
         }
 
@@ -385,5 +386,13 @@ public partial class MainWindow
             ShowReport(title, notice);
         if (reload)
             await viewModel.ReloadAsync(keepGallery);
+
+        void SetInteraction(bool enabled)
+        {
+            if (allowProgressCancel)
+                MainToolbar.IsEnabled = MainWorkspace.IsEnabled = enabled;
+            else
+                IsEnabled = enabled;
+        }
     }
 }

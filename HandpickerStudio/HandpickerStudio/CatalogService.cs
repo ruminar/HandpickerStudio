@@ -279,7 +279,7 @@ internal static partial class CatalogService
     }
 
     public static ImageScan ReadImages(Project active, Catalog catalog, HeldLabel[] holds, CancellationToken token,
-        bool includeArchive = true, string? archiveLabel = null)
+        bool includeArchive = true, string? archiveLabel = null, ILookup<Guid, ImageEntry>? candidates = null)
     {
         List<ImageEntry> images = [];
         List<RootStatus> roots = [];
@@ -291,6 +291,9 @@ internal static partial class CatalogService
         foreach (ImageRoot root in active.Roots)
         {
             token.ThrowIfCancellationRequested();
+            var selected = candidates?[root.Id];
+            if (selected is not null && !selected.Any())
+                continue;
             if (!root.Enabled)
             {
                 roots.Add(new(root, UiText.Get("DisabledConnectionUnchecked")));
@@ -310,7 +313,7 @@ internal static partial class CatalogService
                 warnings.Add(archiveError);
             else if (includeArchive || outputAvailable && archiveLabel is not null)
                 ReadArchive(active.Id, root, catalog.Checkpoints, images, warnings,
-                    includeArchive && outputAvailable, token, archiveLabel);
+                    candidates is null && includeArchive && outputAvailable, token, archiveLabel, selected);
             if (!outputAvailable || (!includeArchive && archiveError is not null))
             {
                 roots.Add(new(root, !outputAvailable ? UiText.Get("CouldNotVerifyOutput") : UiText.Get("CouldNotVerifyArchive")));
@@ -321,8 +324,12 @@ internal static partial class CatalogService
             var held = holds.Where(item => WorkspacePaths.Overlap(holdPaths[item.OutputPath], outputPath))
                 .ToLookup(item => item.Label, StringComparer.OrdinalIgnoreCase);
             var unconfirmed = catalog.UnconfirmedOutputs.Where(path => WorkspacePaths.Overlap(path, outputPath)).ToArray();
-            foreach (var file in EnumerateFileInfo(root.OutputPath, error => warnings.Add(UiText.Format("OutputFor", root.Name, error)), token))
+            var outputFiles = selected is null
+                ? EnumerateFileInfo(root.OutputPath, error => warnings.Add(UiText.Format("OutputFor", root.Name, error)), token)
+                : selected.Where(image => !image.FromArchive).Select(image => new FileInfo(image.FullPath));
+            foreach (var file in outputFiles)
             {
+                token.ThrowIfCancellationRequested();
                 string path = file.FullName;
                 if (!IsImage(path))
                     continue;
@@ -378,7 +385,7 @@ internal static partial class CatalogService
 
     private static void ReadArchive(Guid projectId, ImageRoot root, Checkpoint[] checkpoints,
         List<ImageEntry> images, List<string> warnings, bool prepare, CancellationToken token,
-        string? archiveLabel)
+        string? archiveLabel, IEnumerable<ImageEntry>? candidates)
     {
         string archive = ArchiveDirectory.GetPath(projectId, root);
         try
@@ -421,8 +428,12 @@ internal static partial class CatalogService
         if (archiveLabel is not null && !DirectoryAvailable(scanRoot,
             error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), allowMissing: true, rejectLink: true))
             return;
-        foreach (var file in EnumerateFileInfo(scanRoot, error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), token))
+        var archiveFiles = candidates is null
+            ? EnumerateFileInfo(scanRoot, error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), token)
+            : candidates.Where(image => image.FromArchive).Select(image => new FileInfo(image.FullPath));
+        foreach (var file in archiveFiles)
         {
+            token.ThrowIfCancellationRequested();
             string path = file.FullName;
             if (!IsImage(path))
                 continue;

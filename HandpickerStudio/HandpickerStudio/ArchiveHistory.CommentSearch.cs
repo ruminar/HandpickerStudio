@@ -3,9 +3,10 @@ using System.IO;
 namespace HandpickerStudio;
 
 internal sealed record ArchiveCandidate(ImageEntry Image, FileStamp Stamp, string? CheckpointFile, OutputFolder Output,
-    ArchiveHistory.ArchiveSource? SourceArchive = null);
+    ArchiveHistory.ArchiveSource? SourceArchive = null, ArchiveRule? Rule = null, string? DestinationRootLocation = null);
 
-internal sealed record CommentArchivePlan(Guid ProjectId, ArchiveCandidate[] Candidates, string[] Warnings, bool UnassignedOnly)
+internal sealed record CommentArchivePlan(Guid ProjectId, ArchiveCandidate[] Candidates, string[] Warnings, bool UnassignedOnly,
+    ArchiveRule[]? Rules = null, int Unmatched = 0)
 {
     public int CheckpointCount => Candidates.Select(candidate => candidate.Image.CheckpointPath).OfType<string>()
         .Distinct(StringComparer.Ordinal).Count();
@@ -29,9 +30,18 @@ internal static partial class ArchiveHistory
     internal static CommentArchivePlan PlanUnassigned(Project[] projects, Project project, HeldLabel[] holds, CancellationToken token) =>
         PlanArchive(projects, project, holds, checkpointPath: null, true, displayedUnassigned: null, [], token, cache: null, reportProgress: null);
 
+    internal static CommentArchivePlan PlanByRules(Project[] projects, Project project, HeldLabel[] holds,
+        string? checkpointPath, ArchiveRule[] rules, CancellationToken token, PreviewCache? cache = null,
+        Action<ArchiveProgress>? reportProgress = null)
+    {
+        var active = rules.Where(rule => rule.Enabled).Select(rule => rule.Normalize()).ToArray();
+        return PlanArchive(projects, project, holds, checkpointPath, false, displayedUnassigned: null, [], token, cache,
+            reportProgress, active.Any(rule => rule.IncludeDefault), active);
+    }
+
     private static CommentArchivePlan PlanArchive(Project[] projects, Project project, HeldLabel[] holds,
         string? checkpointPath, bool unassignedOnly, HashSet<string>? displayedUnassigned, string[] terms, CancellationToken token,
-        PreviewCache? cache, Action<ArchiveProgress>? reportProgress, bool includeDefault = false)
+        PreviewCache? cache, Action<ArchiveProgress>? reportProgress, bool includeDefault = false, ArchiveRule[]? rules = null)
     {
         if (displayedUnassigned is { Count: 0 } && !includeDefault)
             return new(project.Id, [], [], unassignedOnly);
@@ -39,10 +49,14 @@ internal static partial class ArchiveHistory
         reportProgress?.Invoke(new(ArchiveProgressStage.Scanning));
         var (catalog, scan) = ScanForArchive(projects, project, holds, token, includeDefault);
         var checkpoints = EligibleCheckpoints(catalog, checkpointPath is null ? null : new(StringComparer.Ordinal) { checkpointPath });
+        if (rules is not null && checkpointPath is not null && !checkpoints.ContainsKey(checkpointPath))
+            throw new IOException(UiText.Get("ArchiveRuleCheckpointUnavailable"));
         var candidates = new List<ArchiveCandidate>();
+        var archiveLocations = new Dictionary<Guid, string>();
         var warnings = catalog.Warnings.Concat(scan.Warnings).Distinct().ToList();
         bool filterByComment = terms.Length != 0;
         int unreadable = 0;
+        int unmatched = 0;
         var today = DateOnly.FromDateTime(DateTime.Today);
         for (int index = 0; index < scan.Images.Length; index++)
         {
@@ -78,34 +92,75 @@ internal static partial class ArchiveHistory
                 var stamp = file.Stamp;
                 if (!fromDefault && !HasArchiveWriteTime(stamp, today))
                     continue;
-                if (filterByComment)
+                ArchiveRule? rule = null;
+                if (rules is not null)
                 {
-                    if (cache is null || image.ContentVersion is not { } version || !version.Matches(stamp) ||
-                        !cache.TryReadComment(image.FullPath, version, stamp, out string? comment))
-                        comment = JpegComments.Read(file, token);
-                    if (!JpegComments.Matches(comment, terms))
+                    rule = FirstMatchingRule(rules, fromDefault, JpegComments.IsJpeg(image.FullPath), ReadComment);
+                    if (rule is null)
+                    {
+                        unmatched++;
                         continue;
+                    }
                 }
-                candidates.Add(new(image, stamp, checkpoint?.FullPath, catalog.OutputFolders[output], sourceArchive));
+                else if (filterByComment && !JpegComments.Matches(ReadComment(), terms))
+                    continue;
+                string? archiveLocation = null;
+                if (rule is not null && !archiveLocations.TryGetValue(image.Root.Id, out archiveLocation))
+                {
+                    archiveLocation = ArchiveDirectory.ResolvePhysicalPath(image.Root.ArchivePath, token, allowMissing: true);
+                    archiveLocations.Add(image.Root.Id, archiveLocation);
+                }
+                candidates.Add(new(image, stamp, checkpoint?.FullPath, catalog.OutputFolders[output], sourceArchive, rule, archiveLocation));
+
+                string? ReadComment()
+                {
+                    if (cache is not null && image.ContentVersion is { } version && version.Matches(stamp) &&
+                        cache.TryReadComment(image.FullPath, version, stamp, out string? cached))
+                        return cached;
+                    return JpegComments.Read(file, token);
+                }
             }
             catch (Exception error) when (IsFileError(error) || JpegComments.IsReadError(error)) { unreadable++; }
         }
 
         reportProgress?.Invoke(new(ArchiveProgressStage.Checking, scan.Images.Length, scan.Images.Length));
         if (unreadable > 0)
-            warnings.Add(UiText.Format(filterByComment ? "JpegCommentsUnreadable" : "ArchiveImagesUnreadable", unreadable));
-        return new(project.Id, candidates.ToArray(), warnings.ToArray(), unassignedOnly);
+            warnings.Add(UiText.Format(filterByComment || rules is not null ? "JpegCommentsUnreadable" : "ArchiveImagesUnreadable", unreadable));
+        return new(project.Id, candidates.ToArray(), warnings.ToArray(), unassignedOnly, rules, unmatched);
+    }
+
+    internal static ArchiveRule? FirstMatchingRule(ArchiveRule[] rules, bool fromDefault, bool isJpeg, Func<string?> readComment)
+    {
+        bool read = false;
+        string? comment = null;
+        foreach (var rule in rules)
+        {
+            if (fromDefault && !rule.IncludeDefault)
+                continue;
+            if (rule.MatchAll)
+                return rule;
+            if (!isJpeg)
+                continue;
+            if (!read)
+            {
+                comment = readComment();
+                read = true;
+            }
+            if (JpegComments.Matches(comment, rule.Terms))
+                return rule;
+        }
+        return null;
     }
 
     internal static bool IsDefaultArchive(ImageEntry image) => image.FromArchive &&
         string.Equals(image.ArchiveLabel, ArchiveLabels.Default, StringComparison.OrdinalIgnoreCase);
 
     private static (Catalog Catalog, ImageScan Scan) ScanForArchive(Project[] projects, Project project, HeldLabel[] holds,
-        CancellationToken token, bool includeDefault = false)
+        CancellationToken token, bool includeDefault = false, ILookup<Guid, ImageEntry>? candidates = null)
     {
         var catalog = CatalogService.ReadCatalog(projects, project, token, includeRatings: false);
         return (catalog, CatalogService.ReadImages(project, catalog, [.. holds, .. catalog.ObservedHolds], token,
-            includeArchive: false, archiveLabel: includeDefault ? ArchiveLabels.Default : null));
+            includeArchive: false, archiveLabel: includeDefault ? ArchiveLabels.Default : null, candidates: candidates));
     }
 
     private static Dictionary<string, Checkpoint> EligibleCheckpoints(Catalog catalog, HashSet<string>? selection) =>

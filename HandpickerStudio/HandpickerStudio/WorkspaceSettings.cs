@@ -74,6 +74,7 @@ internal static class WorkspacePaths
     }
 
     internal static string ArchiveHistoryPath => Path.Combine(App.Installation?.Data ?? AppContext.BaseDirectory, "archive-history");
+    internal static string ArchiveRulesPath => Path.Combine(App.Installation?.Data ?? AppContext.BaseDirectory, "archive-rules.json");
 
     public static string CacheBase(Project project) => project.CachePath.Length == 0 ? DefaultCachePath : project.CachePath;
 
@@ -137,7 +138,7 @@ internal sealed class SettingsStore(string path, bool readOnly = false)
 
     public WorkspaceSettings Load()
     {
-        byte[]? bytes = ReadBytes();
+        byte[]? bytes = ReadBytes(path);
         if (bytes is null)
         {
             savedBytes = null;
@@ -165,13 +166,19 @@ internal sealed class SettingsStore(string path, bool readOnly = false)
     {
         if (readOnly)
             throw new IOException(UiText.Get("SettingsCannotBeSavedDuringStartupVerification"));
+        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(settings, JsonOptions);
+        SaveAtomic(path, savedBytes, bytes);
+        savedBytes = bytes;
+    }
+
+    internal static void SaveAtomic(string path, byte[]? expected, byte[] bytes)
+    {
         using var writeLock = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        byte[]? currentBytes = ReadBytes();
-        if ((savedBytes is null) != (currentBytes is null) ||
-            (savedBytes is not null && !savedBytes.AsSpan().SequenceEqual(currentBytes)))
+        byte[]? currentBytes = ReadBytes(path);
+        if ((expected is null) != (currentBytes is null) ||
+            (expected is not null && !expected.AsSpan().SequenceEqual(currentBytes)))
             throw new IOException(UiText.Get("SettingsChangedInAnotherWindowOrAppRestart"));
 
-        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(settings, JsonOptions);
         string temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
@@ -182,7 +189,6 @@ internal sealed class SettingsStore(string path, bool readOnly = false)
             }
 
             File.Move(temporaryPath, path, overwrite: true);
-            savedBytes = bytes;
         }
         finally
         {
@@ -195,7 +201,7 @@ internal sealed class SettingsStore(string path, bool readOnly = false)
         }
     }
 
-    private byte[]? ReadBytes()
+    internal static byte[]? ReadBytes(string path)
     {
         try { return File.ReadAllBytes(path); }
         catch (FileNotFoundException) { return null; }
