@@ -256,8 +256,6 @@ public partial class MainWindow
         bool hasFilter = terms.Length != 0;
         string label = ArchiveLabels.Default;
         bool includeDefault = false;
-        bool hasDefault = viewModel.ArchiveLabelsInProject.Any(item =>
-            item.Name.Equals(ArchiveLabels.Default, StringComparison.OrdinalIgnoreCase) && item.Count != 0);
         var cache = viewModel.GalleryCache;
         var displayedImages = viewModel.Images;
         if (projectWide)
@@ -266,11 +264,12 @@ public partial class MainWindow
                 Environment.NewLine +
                 UiText.Get("CommentArchiveIncludesOtherCheckpoints");
             string message = WithUnfilteredNotice(scope);
-            string? withDefault = hasDefault ? message + Environment.NewLine + UiText.Get("DefaultArchiveIncluded") : null;
+            string withDefault = message + Environment.NewLine + UiText.Get("DefaultArchiveIncluded");
             if (!ConfirmCommentArchive(title, message, withDefault, hasOutput: true, out label, out includeDefault) || !StillApplicable())
                 return;
         }
-        bool scanDefault = projectWide ? includeDefault : hasDefault;
+        bool scanDefault = projectWide ? includeDefault : viewModel.ArchiveLabelsInProject.Any(item =>
+            item.Name.Equals(ArchiveLabels.Default, StringComparison.OrdinalIgnoreCase) && item.Count != 0);
 
         using var preparation = CancellationTokenSource.CreateLinkedTokenSource(windowLifetime.Token);
         bool progressFinished = false;
@@ -323,21 +322,20 @@ public partial class MainWindow
                 var outputPlan = plan with { Candidates = plan.Candidates.Where(item => item.SourceArchive is null).ToArray() };
                 int defaultCount = plan.Candidates.Length - outputPlan.Candidates.Length;
                 string message = ConfirmCandidates(outputPlan);
-                string? withDefault = defaultCount == 0 ? null :
-                    ConfirmCandidates(plan, defaultCount);
+                string withDefault = ConfirmCandidates(plan, defaultCount);
                 if (!ConfirmCommentArchive(title, message, withDefault, outputPlan.Candidates.Length != 0,
                     out label, out includeDefault) || !StillApplicable())
                     return;
                 if (!includeDefault)
                     plan = outputPlan;
 
-                string ConfirmCandidates(CommentArchivePlan candidates, int fromDefault = 0)
+                string ConfirmCandidates(CommentArchivePlan candidates, int? fromDefault = null)
                 {
                     string counts = unassigned
                         ? UiText.Format("UnassignedArchiveCandidateCount", project.Name, candidates.Candidates.Length)
                         : UiText.Format("CommentArchiveConfirmation", project.Name, candidates.CheckpointCount, candidates.Candidates.Length);
-                    if (fromDefault != 0)
-                        counts += Environment.NewLine + UiText.Format("DefaultArchiveIncludedCount", fromDefault);
+                    if (fromDefault is { } count)
+                        counts += Environment.NewLine + UiText.Format("DefaultArchiveIncludedCount", count);
                     string scope = unassigned
                         ? string.Join(Environment.NewLine, candidates.Candidates.Select(candidate => candidate.Image.Root.OutputPath)
                             .Distinct(StringComparer.OrdinalIgnoreCase))

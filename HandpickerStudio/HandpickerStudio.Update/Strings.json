@@ -120,9 +120,9 @@
     "zh-Hans": "也会将 default 中符合条件的图像移到所选标签。"
   },
   "DefaultArchiveIncludedCount": {
-    "ja": "このうち default の {0:N0} 枚を、指定したラベルへ移動します。",
-    "en": "This includes {0:N0} images moving from default to the selected label.",
-    "zh-Hans": "其中 {0:N0} 张图像将从 default 移到所选标签。"
+    "ja": "うち default の対象画像 {0:N0} 枚",
+    "en": "Eligible images in default: {0:N0}",
+    "zh-Hans": "default 中符合条件的图像 {0:N0} 张"
   },
   "UnassignedArchiveCandidateCount": {
     "ja": "「{0}」の所属未確定画像 {1:N0} 枚をArchive化します。",

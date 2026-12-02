@@ -105,7 +105,7 @@ public partial class MainWindow
 
     }
 
-    private bool ConfirmCommentArchive(string title, string message, string? withDefaultMessage, bool hasOutput,
+    private bool ConfirmCommentArchive(string title, string message, string withDefaultMessage, bool hasOutput,
         out string label, out bool includeDefault)
     {
         var input = new ArchiveLabelInput(viewModel.ArchiveLabelsInProject.Select(item => item.Name).ToArray(),
@@ -116,15 +116,15 @@ public partial class MainWindow
         return confirmed;
     }
 
-    private sealed class ArchiveLabelInput(string[] choices, string message, string? withDefaultMessage, bool hasOutput) : INotifyPropertyChanged
+    private sealed class ArchiveLabelInput(string[] choices, string message, string withDefaultMessage, bool hasOutput) : INotifyPropertyChanged
     {
         private string text = "";
         private bool includeDefault;
         public string Label { get; private set; } = ArchiveLabels.Default;
         public string Error { get; private set; } = "";
-        public bool CanIncludeDefault => Error.Length == 0 && Label != ArchiveLabels.Default && withDefaultMessage is not null;
+        public bool CanIncludeDefault => Error.Length == 0 && Label != ArchiveLabels.Default;
         public bool IsValid => Error.Length == 0 && (hasOutput || IncludeDefault);
-        public string ConfirmationText => IncludeDefault ? withDefaultMessage! : message;
+        public string ConfirmationText => IncludeDefault ? withDefaultMessage : message;
         public bool IncludeDefault
         {
             get => CanIncludeDefault && includeDefault;

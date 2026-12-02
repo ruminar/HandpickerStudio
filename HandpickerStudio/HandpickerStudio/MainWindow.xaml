@@ -6,6 +6,18 @@
         Style="{StaticResource StudioWindowStyle}" Title="HandpickerStudio" Width="1130" Height="760" MinWidth="790" MinHeight="510"
         SourceInitialized="RestorePlacement" Loaded="OnLoaded" StateChanged="RememberWindowState" Closing="OnClosing" Closed="OnClosed">
     <Window.Resources>
+        <DataTemplate x:Key="PaneTabHeaderTemplate">
+            <StackPanel>
+                <TextBlock x:Name="Label" Text="{Binding}" HorizontalAlignment="Center" />
+                <Border x:Name="SelectionLine" Height="3" Margin="0,3,0,0" CornerRadius="1.5" Background="Transparent" />
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TabItem}}" Value="True">
+                    <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
+                    <Setter TargetName="SelectionLine" Property="Background" Value="{DynamicResource SelectionBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
         <Style x:Key="PaneWidthSplitterStyle" TargetType="GridSplitter">
             <Setter Property="Width" Value="8" />
             <Setter Property="HorizontalAlignment" Value="Center" />
@@ -190,7 +202,7 @@
             </Grid.ColumnDefinitions>
 
             <TabControl BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource PanelBrush}">
-                <TabItem Header="Checkpoint">
+                <TabItem Header="Checkpoint" HeaderTemplate="{StaticResource PaneTabHeaderTemplate}">
                     <DockPanel Margin="8">
                         <Button DockPanel.Dock="Bottom" Content="{Binding UnresolvedLabel}" Click="ShowUnresolved"
                                 HorizontalContentAlignment="Left" Margin="0,8,0,0" ContextMenuOpening="PrepareUnassignedArchiveMenu">
@@ -218,7 +230,7 @@
                         </StackPanel>
                     </DockPanel>
                 </TabItem>
-                <TabItem Header="{loc:Text ReferenceRoots}">
+                <TabItem Header="{loc:Text ReferenceRoots}" HeaderTemplate="{StaticResource PaneTabHeaderTemplate}">
                     <DockPanel Margin="8">
                         <Button DockPanel.Dock="Bottom" Content="{loc:Text EditReferenceRoots}" Click="EditRoots"
                                 IsEnabled="{Binding CanEditProject}" Margin="0,8,0,0" />
@@ -436,7 +448,7 @@
                 <Border x:Name="CommentPane" Grid.Column="2" Padding="12" Visibility="Collapsed"
                         Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
                     <TabControl x:Name="ImageFilterTabs" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                        <TabItem Header="{loc:Text JpegCommentSearch}">
+                        <TabItem Header="{loc:Text JpegCommentSearch}" HeaderTemplate="{StaticResource PaneTabHeaderTemplate}">
                             <ScrollViewer x:Name="CommentPaneScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <Grid MinHeight="{Binding ViewportHeight, ElementName=CommentPaneScroll}">
                                     <Grid.RowDefinitions>
@@ -513,7 +525,7 @@
                                 </Grid>
                             </ScrollViewer>
                         </TabItem>
-                        <TabItem x:Name="ImageSourcesTab" Header="{loc:Text DisplayedImages}">
+                        <TabItem x:Name="ImageSourcesTab" Header="{loc:Text DisplayedImages}" HeaderTemplate="{StaticResource PaneTabHeaderTemplate}">
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                     <StackPanel Margin="4,6,4,0">
                                         <CheckBox Content="{Binding OutputSourceCaption}" IsChecked="{Binding OutputSourcesChecked, Mode=OneWay}"
