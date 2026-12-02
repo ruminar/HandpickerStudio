@@ -57,6 +57,7 @@ internal sealed class ArchiveRestoreStatus
             return;
         message = progress.Stage switch
         {
+            ArchiveProgressStage.IndexingRestoreHistory => UiText.Format("RestoreIndexingHistory", progress.Processed, progress.Total),
             ArchiveProgressStage.CheckingRestoreHistory => UiText.Format("RestoreCheckingHistory", progress.Processed, progress.Total),
             ArchiveProgressStage.Restoring => UiText.Format(returnToDefault ? "ReturningImagesToDefault" : "RestoreMovingImages",
                 progress.Processed, progress.Total, progress.Moved),

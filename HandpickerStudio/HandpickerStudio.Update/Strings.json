@@ -1664,6 +1664,11 @@
     "en": "Reading archive move records…",
     "zh-Hans": "正在读取归档移动记录…"
   },
+  "RestoreIndexingHistory": {
+    "ja": "既存の移動記録をラベル別に整理中… {0:N0} / {1:N0} 件",
+    "en": "Organizing existing move records by label… {0:N0} / {1:N0}",
+    "zh-Hans": "正在按标签整理现有移动记录… {0:N0} / {1:N0} 条"
+  },
   "RestoreCheckingHistory": {
     "ja": "復元できる画像を確認中… {0:N0} / {1:N0} 件",
     "en": "Checking which images can be restored… {0:N0} / {1:N0} records",

@@ -18,7 +18,7 @@ internal static partial class ArchiveHistory
         if (returnToDefault && ArchiveLabels.Normalize(label) == ArchiveLabels.Default)
             return new(project.Id, [], [], ReturnToDefault: true);
         return PlanRestore(historyBase, project, receipt => string.Equals(receipt.ArchiveLabel, label, StringComparison.OrdinalIgnoreCase),
-            token, reportProgress, returnToDefault);
+            token, reportProgress, returnToDefault, label);
     }
 
     internal static ArchiveRestorePlan PlanLegacyRestore(string historyBase, Project project, string[] images, CancellationToken token,
@@ -31,7 +31,7 @@ internal static partial class ArchiveHistory
     }
 
     private static ArchiveRestorePlan PlanRestore(string historyBase, Project project, Func<Receipt, bool> matches, CancellationToken token,
-        Action<ArchiveProgress>? reportProgress, bool returnToDefault = false)
+        Action<ArchiveProgress>? reportProgress, bool returnToDefault = false, string? label = null)
     {
         reportProgress?.Invoke(new(ArchiveProgressStage.ReadingRestoreHistory));
         string history = Path.Combine(historyBase, project.Id.ToString("N"));
@@ -45,7 +45,8 @@ internal static partial class ArchiveHistory
         var selected = new Dictionary<string, RestoreCandidate>(StringComparer.OrdinalIgnoreCase);
         var ambiguous = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var warnings = new HashSet<string>(StringComparer.Ordinal);
-        string[] paths = Directory.GetFiles(history, "*.json");
+        string[] paths = label is null ? Directory.GetFiles(history, "*.json") :
+            FindLabelReceipts(historyBase, history, label, warnings, token, reportProgress);
         for (int index = 0; index < paths.Length; index++)
         {
             token.ThrowIfCancellationRequested();

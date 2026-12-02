@@ -24,7 +24,7 @@ internal static partial class ArchiveHistory
 
         ArchiveDirectory.RequireManagedDirectory(historyBase);
         Directory.CreateDirectory(historyBase);
-        using var writeLock = new FileStream(Path.Combine(historyBase, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        using var writeLock = LockHistory(historyBase);
         string history = Path.Combine(historyBase, project.Id.ToString("N"));
         ArchiveDirectory.RequireManagedDirectory(history);
         Directory.CreateDirectory(history);
@@ -325,7 +325,7 @@ internal static partial class ArchiveHistory
     private static void MoveIntoArchive(string history, PreviewCache.RemovalBatch? cleanup, VerifiedFile file,
         string source, string archive, Receipt receipt, Func<string, string, bool> confirmCopy)
     {
-        string path = Path.Combine(history, $"{Guid.NewGuid():N}.json");
+        string path = Path.Combine(history, $"{ReceiptPrefix(receipt.ArchiveLabel)}{Guid.NewGuid():N}.json");
         WriteReceipt(path, receipt);
         try
         {
@@ -338,6 +338,9 @@ internal static partial class ArchiveHistory
             throw;
         }
     }
+
+    private static FileStream LockHistory(string historyBase) =>
+        new(Path.Combine(historyBase, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
 
     private static void WriteReceipt(string path, Receipt receipt)
     {

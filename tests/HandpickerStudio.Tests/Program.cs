@@ -379,12 +379,28 @@ static void TestArchiveLabels(string workspace)
         File.Exists(Path.Combine(secondary.OutputPath, "20200101", "image_Unknown_0001.jpg")) &&
         !File.Exists(fantasy) && !File.Exists(secondFantasy), "legacy restore returns old images to Output without touching labelled or retired images");
 
+    string[] flatReceipts = Directory.GetFiles(receiptDirectory, "*.json").Select(path =>
+    {
+        string oldPath = Path.Combine(receiptDirectory, $"{Guid.NewGuid():N}.json");
+        File.Move(path, oldPath);
+        return oldPath;
+    }).ToArray();
     var checkingRestore = new List<ArchiveProgress>();
     var labelRestore = ArchiveHistory.PlanLabelRestore(history, project, "FANTASY", default, checkingRestore.Add);
     Check(labelRestore.Candidates.Length == 3, "label restore counts assigned and unassigned records across all roots");
-    Check(checkingRestore[0].Stage == ArchiveProgressStage.ReadingRestoreHistory &&
-        checkingRestore[^1] == new ArchiveProgress(ArchiveProgressStage.CheckingRestoreHistory, 4, 4),
-        "label restore preview reports progress across all records before applying its scope");
+    Check(checkingRestore.Contains(new ArchiveProgress(ArchiveProgressStage.IndexingRestoreHistory, 4, 4)) &&
+        flatReceipts.All(path => !File.Exists(path)) && Directory.GetFiles(receiptDirectory, "*.json").Length == 4,
+        "existing receipts are organized once and stay readable by older versions");
+    string unrelated = Directory.GetFiles(receiptDirectory, "*.json").Single(path => !labelRestore.Candidates.Any(candidate => candidate.ReceiptPath == path));
+    using (File.Open(unrelated, FileMode.Open, FileAccess.Read, FileShare.None))
+    {
+        checkingRestore.Clear();
+        labelRestore = ArchiveHistory.PlanLabelRestore(history, project, "Fantasy", default, checkingRestore.Add);
+        Check(labelRestore.Candidates.Length == 3 && labelRestore.Warnings.Length == 0 &&
+            checkingRestore.All(progress => progress.Stage != ArchiveProgressStage.IndexingRestoreHistory) &&
+            checkingRestore[^1] == new ArchiveProgress(ArchiveProgressStage.CheckingRestoreHistory, 3, 3),
+            "label restore checks only the requested label without opening unrelated receipts");
+    }
     string late = Save(primary, "image_Known_0004.jpg", "fantasy");
     plan = ArchiveHistory.PlanByComment([project], project, [], null, ["fantasy"], default);
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: plan, label: "Fantasy");

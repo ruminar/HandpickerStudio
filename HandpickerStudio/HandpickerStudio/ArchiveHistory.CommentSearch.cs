@@ -111,9 +111,12 @@ internal static partial class ArchiveHistory
         string history = Path.Combine(historyBase, projectId.ToString("N"));
         if (!ArchiveDirectory.RequireManagedDirectory(historyBase) || !ArchiveDirectory.RequireManagedDirectory(history))
             return moves;
+        string prefix = ReceiptPrefix(ArchiveLabels.Default);
         foreach (string path in Directory.EnumerateFiles(history, "*.json"))
         {
             token.ThrowIfCancellationRequested();
+            if (HasReceiptPrefix(path) && !Path.GetFileName(path).StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                continue;
             try
             {
                 var receipt = ReadReceipt(path, history);
