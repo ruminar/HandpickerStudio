@@ -9,12 +9,15 @@ internal static partial class ArchiveHistory
     internal static string? Run(string historyBase, Project[] projects, Project project, HeldLabel[] holds,
         HashSet<string>? selection, bool restore, Func<string, string, bool> confirmCopy, PreviewCache.RemovalBatch? cleanup,
         bool quiet = false, CommentArchivePlan? plan = null, ArchiveRestorePlan? restorePlan = null,
-        string label = ArchiveLabels.Default, Action<ArchiveProgress>? reportProgress = null, CancellationToken token = default)
+        string label = ArchiveLabels.Default, Action<ArchiveProgress>? reportProgress = null, CancellationToken token = default,
+        ProjectArchiveRules? automaticRules = null, PreviewCache? cache = null)
     {
         if (plan is not null && (restore || plan.ProjectId != project.Id || plan.Candidates.Length == 0 ||
             plan.UnassignedOnly && selection is not null))
             throw new ArgumentException(UiText.Get("CommentArchivePlanInvalid"));
         if (restorePlan is not null && (!restore || selection is not null || restorePlan.ProjectId != project.Id || restorePlan.Candidates.Length == 0))
+            throw new ArgumentException(UiText.Get("CommentArchivePlanInvalid"));
+        if (automaticRules is not null && (restore || selection is not null || plan is not null || automaticRules.ProjectId != project.Id))
             throw new ArgumentException(UiText.Get("CommentArchivePlanInvalid"));
 
         ArchiveDirectory.RequireManagedDirectory(historyBase);
@@ -25,23 +28,27 @@ internal static partial class ArchiveHistory
         if (restore)
             Restore(projects, project, selection, confirmCopy, cleanup, result, restorePlan, reportProgress);
         else
-            Archive(projects, project, holds, selection, confirmCopy, cleanup, result, plan, ArchiveLabels.Normalize(label), reportProgress, token);
+            Archive(projects, project, holds, selection, confirmCopy, cleanup, result, plan, ArchiveLabels.Normalize(label), reportProgress, token,
+                automaticRules, cache);
         return quiet && !result.HasWarnings ? null : result.Format(
             restorePlan?.ReturnToDefault == true ? "ImagesReturnedToDefault" : restore ? "ImagesRestoredToOutput" : "ImagesArchived",
-            plan is not null || restorePlan is not null);
+            plan is not null || restorePlan is not null || automaticRules is not null);
     }
 
     private static void Archive(Project[] projects, Project project, HeldLabel[] holds,
         HashSet<string>? selection, Func<string, string, bool> confirmCopy, PreviewCache.RemovalBatch? cleanup, Result result,
-        CommentArchivePlan? plan, string label, Action<ArchiveProgress>? reportProgress, CancellationToken token)
+        CommentArchivePlan? plan, string label, Action<ArchiveProgress>? reportProgress, CancellationToken token,
+        ProjectArchiveRules? automaticRules, PreviewCache? cache)
     {
-        reportProgress?.Invoke(new(ArchiveProgressStage.Rescanning));
+        var activeRules = automaticRules?.Rules.Where(rule => rule.Enabled).Select(rule => rule.Normalize()).ToArray();
+        reportProgress?.Invoke(new(automaticRules is null ? ArchiveProgressStage.Rescanning : ArchiveProgressStage.Scanning));
         var pending = plan?.Candidates
             .Where(item => item.SourceArchive is null || (item.Rule?.Label ?? label) != ArchiveLabels.Default)
             .ToDictionary(item => item.Image.FullPath, StringComparer.OrdinalIgnoreCase);
         bool includeDefault = pending?.Values.Any(item => item.SourceArchive is not null) == true;
         var selected = plan?.Rules is null ? null : pending?.Values.Select(item => item.Image).ToLookup(image => image.Root.Id);
-        var (catalog, scan) = ScanForArchive(projects, project, holds, CancellationToken.None, includeDefault, selected);
+        var (catalog, scan) = ScanForArchive(projects, project, holds, automaticRules is null ? CancellationToken.None : token, includeDefault, selected);
+        var matchedByRule = new Dictionary<Guid, int>();
         var movedByRule = new Dictionary<Guid, int>();
         var failedByRule = new Dictionary<Guid, int>();
         foreach (string warning in (plan?.Warnings ?? []).Concat(catalog.Warnings).Concat(scan.Warnings).Distinct())
@@ -50,6 +57,16 @@ internal static partial class ArchiveHistory
         var checkpoints = EligibleCheckpoints(catalog, selection);
         var checkpointFolders = new Dictionary<(Guid RootId, string CheckpointPath), string>();
         var sources = new HashSet<CleanupSource>();
+        var archiveLocations = new Dictionary<Guid, string>();
+        if (automaticRules is not null)
+        {
+            foreach (var root in scan.Images.Select(image => image.Root).DistinctBy(root => root.Id))
+            {
+                try { archiveLocations.Add(root.Id, ArchiveDirectory.ResolvePhysicalPath(root.ArchivePath, token, allowMissing: true)); }
+                catch (Exception error) when (IsFileError(error)) { result.Report($"{root.ArchivePath}{Environment.NewLine}{error.Message}"); }
+            }
+        }
+        int unmatched = 0;
         int total = pending?.Count ?? scan.Images.Length;
         int processed = 0;
         foreach (var image in scan.Images)
@@ -64,7 +81,8 @@ internal static partial class ArchiveHistory
                 continue;
             var sourceArchive = approved?.SourceArchive;
             bool fromDefault = sourceArchive is not null && IsDefaultArchive(image);
-            reportProgress?.Invoke(new(ArchiveProgressStage.Moving, processed, total, result.Moved));
+            if (automaticRules is null)
+                reportProgress?.Invoke(new(ArchiveProgressStage.Moving, processed, total, result.Moved));
             processed++;
             DateOnly today = DateOnly.FromDateTime(DateTime.Today);
             Checkpoint? checkpoint = null;
@@ -81,15 +99,18 @@ internal static partial class ArchiveHistory
                 catalog.OutputFolders[output] != approved.Output))
                 continue;
 
+            ArchiveRule? rule = approved?.Rule;
             try
             {
                 string resolvedOutput = CatalogService.ResolveExistingDirectory(output);
                 if (!resolvedOutput.Equals(catalog.OutputFolders[output].Location, StringComparison.OrdinalIgnoreCase))
                     throw new IOException(UiText.Get("TheOutputLocationChangedAfterScanning"));
-                if (approved?.DestinationRootLocation is { } archiveLocation &&
-                    !archiveLocation.Equals(ArchiveDirectory.ResolvePhysicalPath(image.Root.ArchivePath, token, allowMissing: true),
-                        StringComparison.OrdinalIgnoreCase))
-                    throw new IOException(UiText.Format("TheOutputOrArchiveLocationChanged", output));
+                string? archiveLocation = approved?.DestinationRootLocation;
+                if (automaticRules is not null && !archiveLocations.TryGetValue(image.Root.Id, out archiveLocation))
+                {
+                    result.Skipped++;
+                    continue;
+                }
                 string sourceRoot = output;
                 string sourceLocation = resolvedOutput;
                 if (sourceArchive is not null)
@@ -99,13 +120,37 @@ internal static partial class ArchiveHistory
                     sourceRoot = sourceArchive.ArchiveRoot;
                     sourceLocation = sourceArchive.ArchiveLocation;
                 }
-                using var file = VerifiedFile.Open(image.FullPath, sourceRoot, forMove: true);
+                FileStamp? expected = null;
+                if (automaticRules is not null)
+                {
+                    reportProgress?.Invoke(new(ArchiveProgressStage.Checking, processed - 1, total, result.Moved));
+                    using var candidate = VerifiedFile.Open(image.FullPath, sourceRoot);
+                    expected = candidate.Stamp;
+                    if (!HasArchiveWriteTime(expected.Value, today))
+                        continue;
+                    rule = FirstMatchingRule(activeRules!, false, JpegComments.IsJpeg(image.FullPath),
+                        () => ReadArchiveComment(image, candidate, cache, token));
+                    if (rule is not null)
+                        matchedByRule[rule.Id] = matchedByRule.GetValueOrDefault(rule.Id) + 1;
+                    else
+                    {
+                        unmatched++;
+                        if (automaticRules.KeepUnmatchedOutput)
+                            continue;
+                    }
+                }
+                token.ThrowIfCancellationRequested();
+                if (archiveLocation is not null &&
+                    !archiveLocation.Equals(ArchiveDirectory.ResolvePhysicalPath(image.Root.ArchivePath, token, allowMissing: true),
+                        StringComparison.OrdinalIgnoreCase))
+                    throw new IOException(UiText.Format("TheOutputOrArchiveLocationChanged", output));
+                using var file = VerifiedFile.Open(image.FullPath, sourceRoot, expected, forMove: true);
                 if ((!fromDefault && !HasArchiveWriteTime(file.Stamp, today)) ||
                     (approved is not null && file.Stamp != approved.Stamp))
                     continue;
 
                 pending?.Remove(image.FullPath);
-                string destinationLabel = approved?.Rule?.Label ?? label;
+                string destinationLabel = rule?.Label ?? label;
                 string originalOutput = sourceArchive?.OutputPath ?? image.FullPath;
                 string destination = checkpoint is null ? ImageOperations.PrepareUnassignedArchiveDestination(project,
                     image with { RelativePath = Path.GetRelativePath(output, originalOutput) }, destinationLabel) :
@@ -113,10 +158,13 @@ internal static partial class ArchiveHistory
                 if (Exists(destination))
                     throw new IOException(UiText.Format("AFileWithTheSameNameExistsIn", destination));
 
+                token.ThrowIfCancellationRequested();
+                if (automaticRules is not null)
+                    reportProgress?.Invoke(new(ArchiveProgressStage.Moving, processed - 1, total, result.Moved));
                 MoveWithCache(cleanup, file, image.FullPath, destination, ArchiveDirectory.GetPath(project.Id, image.Root), confirmCopy);
                 result.Moved++;
-                if (approved?.Rule is { } movedRule)
-                    movedByRule[movedRule.Id] = movedByRule.GetValueOrDefault(movedRule.Id) + 1;
+                if (rule is not null)
+                    movedByRule[rule.Id] = movedByRule.GetValueOrDefault(rule.Id) + 1;
                 sources.Add(new(Path.GetDirectoryName(image.FullPath)!, sourceRoot, sourceLocation,
                     sourceArchive?.CheckpointPath, sourceArchive?.Label));
             }
@@ -125,32 +173,38 @@ internal static partial class ArchiveHistory
                 result.Report(UiText.Get("Canceled"));
                 break;
             }
-            catch (Exception error) when (IsFileError(error))
+            catch (Exception error) when (IsFileError(error) || automaticRules is not null && JpegComments.IsReadError(error))
             {
-                if (pending is not null)
+                if (pending is not null || automaticRules is not null)
                 {
-                    pending.Remove(image.FullPath);
+                    pending?.Remove(image.FullPath);
                     result.Failed++;
-                    if (approved?.Rule is { } failedRule)
-                        failedByRule[failedRule.Id] = failedByRule.GetValueOrDefault(failedRule.Id) + 1;
+                    if (rule is not null)
+                        failedByRule[rule.Id] = failedByRule.GetValueOrDefault(rule.Id) + 1;
                 }
                 result.Report($"{image.FullPath}{Environment.NewLine}{error.Message}");
             }
         }
         result.Skipped += pending?.Count ?? 0;
+        if (automaticRules is not null && token.IsCancellationRequested)
+            result.Skipped += Math.Max(0, total - processed);
         if (!token.IsCancellationRequested)
             reportProgress?.Invoke(new(ArchiveProgressStage.Moving, total, total, result.Moved));
-        if (plan?.Rules is { } rules)
+        if ((plan?.Rules ?? activeRules) is { } rules)
         {
-            var counts = plan.Candidates.ToLookup(item => item.Rule?.Id);
+            if (plan is not null)
+                foreach (var group in plan.Candidates.Where(item => item.Rule is not null).GroupBy(item => item.Rule!.Id))
+                    matchedByRule[group.Key] = group.Count();
             foreach (var rule in rules)
             {
-                int matched = counts[rule.Id].Count();
+                int matched = matchedByRule.GetValueOrDefault(rule.Id);
                 int moved = movedByRule.GetValueOrDefault(rule.Id);
                 int failed = failedByRule.GetValueOrDefault(rule.Id);
                 result.RuleResults.Add(UiText.Format("ArchiveRuleExecutionResult", rule.Name, matched, moved, matched - moved - failed, failed));
             }
         }
+        if (automaticRules is not null && unmatched > 0)
+            result.RuleResults.Add(UiText.Format(automaticRules.KeepUnmatchedOutput ? "ArchiveRulesUnmatchedKept" : "ArchiveRulesUnmatchedDefault", unmatched));
         if (sources.Count > 0)
             reportProgress?.Invoke(new(ArchiveProgressStage.CleaningFolders));
         PruneEmptyDirectories(sources, catalog.OutputFolders.Values, result);

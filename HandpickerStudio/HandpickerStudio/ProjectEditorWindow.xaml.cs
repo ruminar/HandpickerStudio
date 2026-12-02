@@ -36,6 +36,8 @@ public partial class ProjectEditorWindow : Window
         ThumbnailTab.Visibility = project is null ? Visibility.Collapsed : Visibility.Visible;
         ArchiveTab.Visibility = project is null ? Visibility.Collapsed : Visibility.Visible;
         AutoArchiveCheckBox.IsChecked = viewModel.GetArchivePreference(projectId).Automatic;
+        if (project is not null)
+            LoadUnmatchedOutput();
         ArchiveRootPicker.ItemsSource = project?.Roots.Where(root => root.Enabled).ToArray();
         ArchiveRootPicker.SelectedIndex = 0;
         RatingTransferTab.Visibility = project is null ? Visibility.Collapsed : Visibility.Visible;

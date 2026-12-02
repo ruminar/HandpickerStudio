@@ -429,6 +429,42 @@ static void TestArchiveRules(string workspace)
     Check(!File.Exists(defaultPath) && Directory.GetFiles(snowFolder, Path.GetFileName(seed), SearchOption.AllDirectories).Length == 1,
         "an approved run can move a default image directly to its new label");
 
+    string archived = Save("image_Known_0006.jpg", "seed, snow");
+    var seedPlan = ArchiveHistory.PlanByComment([project], project, [], null, ["seed"], default);
+    ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: seedPlan);
+    string archivedPath = Directory.GetFiles(Path.Combine(ArchiveDirectory.GetPath(project.Id, root), ArchiveLabels.Default),
+        Path.GetFileName(archived), SearchOption.AllDirectories).Single();
+    string autoSnow = Save("image_Known_0010.jpg", "snow, portrait");
+    string autoPortrait = Save("image_Known_0011.jpg", "portrait");
+    string autoUnmatched = Save("image_Known_0012.jpg", "rain");
+    string unreadable = Save("image_Known_0013.jpg", "snow");
+    File.WriteAllBytes(unreadable, [1, 2, 3]);
+    File.SetLastWriteTimeUtc(unreadable, new DateTime(2020, 1, 1, 12, 0, 0, DateTimeKind.Utc));
+    string today = Save("image_Known_0014.jpg", "snow");
+    File.SetLastWriteTime(today, DateTime.Now);
+    string unassigned = Save("image_Unknown_0015.jpg", "snow");
+    bool movedBeforeNextCheck = false;
+    var enabled = new ProjectArchiveRules(project.Id, [snow, portrait], KeepUnmatchedOutput: true);
+    var response = ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null,
+        automaticRules: enabled, reportProgress: progress =>
+        {
+            if (progress.Stage == ArchiveProgressStage.Checking && !File.Exists(autoSnow) && File.Exists(autoPortrait))
+                movedBeforeNextCheck = true;
+        });
+    string portraitFolder = Path.Combine(ArchiveDirectory.GetPath(project.Id, root), "Portrait");
+    Check(movedBeforeNextCheck && !File.Exists(autoSnow) && !File.Exists(autoPortrait) &&
+        Directory.GetFiles(snowFolder, Path.GetFileName(autoSnow), SearchOption.AllDirectories).Length == 1 &&
+        Directory.GetFiles(portraitFolder, Path.GetFileName(autoPortrait), SearchOption.AllDirectories).Length == 1,
+        "automatic rules move each image before evaluating the next and honor per-image priority");
+    Check(response is not null && response.Contains(unreadable) &&
+        new[] { archivedPath, autoUnmatched, unreadable, today, unassigned }.All(File.Exists),
+        "automatic sorting preserves default Archive, unmatched, unreadable, today's and unassigned images");
+    ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null,
+        automaticRules: enabled with { KeepUnmatchedOutput = false });
+    Check(!File.Exists(autoUnmatched) && Directory.GetFiles(Path.Combine(ArchiveDirectory.GetPath(project.Id, root), ArchiveLabels.Default),
+        Path.GetFileName(autoUnmatched), SearchOption.AllDirectories).Length == 1 && File.Exists(unreadable),
+        "automatic sorting can archive unmatched Output to default without moving unreadable comments");
+
     string Save(string name, string comment)
     {
         string folder = Directory.CreateDirectory(Path.Combine(output, "20200101")).FullName;

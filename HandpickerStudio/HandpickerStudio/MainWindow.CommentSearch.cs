@@ -209,15 +209,15 @@ public partial class MainWindow
         RefreshCommentArchiveButtons();
     }
 
-    private bool CanPrepareCommentArchive(Project project) => IsLoaded && CommentPaneToggle.IsChecked == true &&
+    private bool CanPrepareCommentArchive() => IsLoaded && CommentPaneToggle.IsChecked == true &&
         !operationRunning && commentArchivePreparation is null && !viewModel.IsLoading && !viewModel.IsSearchingComments &&
-        viewModel.CanSave && viewModel.HasVisibleOutput && !viewModel.GetArchivePreference(project.Id).Automatic &&
+        viewModel.CanSave && viewModel.HasVisibleOutput &&
         !commentConditions.Any(condition => condition.HasPendingEdit);
 
     private void RefreshCommentArchiveButtons()
     {
         RefreshArchiveRuleRunOptions();
-        bool ready = viewModel.SelectedProject is { } project && CanPrepareCommentArchive(project);
+        bool ready = viewModel.SelectedProject is not null && CanPrepareCommentArchive();
         ArchiveCommentMatchesProject.IsEnabled = ready;
         DateOnly today = DateOnly.FromDateTime(DateTime.Today);
         ArchiveCommentMatchesCheckpoint.IsEnabled = ready && (viewModel.IsShowingUnassigned
@@ -242,7 +242,7 @@ public partial class MainWindow
 
     private async Task ArchiveCommentMatchesAsync(bool projectWide)
     {
-        if (viewModel.SelectedProject is not { } project || !CanPrepareCommentArchive(project))
+        if (viewModel.SelectedProject is not { } project || !CanPrepareCommentArchive())
             return;
         string? displayed = viewModel.SelectedCheckpoint?.RelativePath;
         bool showingUnassigned = viewModel.IsShowingUnassigned;
@@ -268,6 +268,7 @@ public partial class MainWindow
             string withDefault = message + Environment.NewLine + UiText.Get("DefaultArchiveIncluded");
             if (!ConfirmCommentArchive(title, message, withDefault, hasOutput: true, out label, out includeDefault) || !StillApplicable())
                 return;
+            RecordArchiveRule(project, terms, label);
         }
         bool scanDefault = projectWide ? includeDefault : viewModel.ArchiveLabelsInProject.Any(item =>
             item.Name.Equals(ArchiveLabels.Default, StringComparison.OrdinalIgnoreCase) && item.Count != 0);
@@ -327,6 +328,8 @@ public partial class MainWindow
                 if (!ConfirmCommentArchive(title, message, withDefault, outputPlan.Candidates.Length != 0,
                     out label, out includeDefault) || !StillApplicable())
                     return;
+                if (!unassigned)
+                    RecordArchiveRule(project, terms, label);
                 if (!includeDefault)
                     plan = outputPlan;
 
@@ -403,7 +406,7 @@ public partial class MainWindow
         bool StillApplicable() => ReferenceEquals(viewModel.SelectedProject, project) &&
             displayed == viewModel.SelectedCheckpoint?.RelativePath && showingUnassigned == viewModel.IsShowingUnassigned &&
             ReferenceEquals(viewModel.CommentTerms, terms) &&
-            CanPrepareCommentArchive(project);
+            CanPrepareCommentArchive();
 
         static string WithWarnings(string text, string[] warnings) => warnings.Length == 0 ? text :
             text + Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, warnings);

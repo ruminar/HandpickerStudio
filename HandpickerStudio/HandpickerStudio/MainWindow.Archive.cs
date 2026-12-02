@@ -107,7 +107,7 @@ public partial class MainWindow
         return selection.Count == 0 ? Task.CompletedTask : RunArchiveAsync(project, selection, restore);
     }
 
-    private async Task RunArchiveAsync(Project project, HashSet<string>? selection, bool restore, bool automatic = false)
+    private async Task RunArchiveAsync(Project project, HashSet<string>? selection, bool restore)
     {
         if (operationRunning || viewModel.IsLoading || !viewModel.CanSave)
             return;
@@ -126,12 +126,93 @@ public partial class MainWindow
         try
         {
             await RunOperation(restore ? UiText.Get("UndoArchive") : UiText.Get("ArchiveImages"),
-                CreateArchiveOperation(this, viewModel, project, selection, restore, cleanup, quiet: automatic,
+                CreateArchiveOperation(this, viewModel, project, selection, restore, cleanup,
                     reportProgress: progress?.Report, copyConfirmation: progress is null ? null : progress.ShowCopyConfirmation),
                 keepGallery: true, cleanup: cleanup, workFinished: progress is null ? null : progress.Finish,
                 cacheCleanupStarted: progress is null ? null : progress.ShowCacheCleanup);
         }
         finally { progress?.Finish(); }
+    }
+
+    private async Task RunStartupArchiveAsync(Project project)
+    {
+        if (operationRunning || commentArchivePreparation is not null || viewModel.IsLoading || !viewModel.CanSave)
+            return;
+
+        string title = UiText.Get("ArchiveImagesAutomaticallyAtAppStartup");
+        ProjectArchiveRules rules;
+        try
+        {
+            rules = archiveRulesStore.Load().Document.ForProject(project.Id);
+            if (!ConfirmArchive(this, viewModel, project, restore: false))
+                return;
+        }
+        catch (Exception error) when (IsOperationError(error))
+        {
+            ShowReport(title, error.Message);
+            return;
+        }
+
+        using var operation = CancellationTokenSource.CreateLinkedTokenSource(windowLifetime.Token);
+        var projects = viewModel.Projects;
+        var holds = viewModel.HeldLabels;
+        var cache = viewModel.GalleryCache;
+        var cleanup = BeginCacheCleanup();
+        bool quiet = !rules.KeepUnmatchedOutput && rules.Rules.All(rule => !rule.Enabled);
+        bool showProgress = true;
+        bool waitingForCopy = false;
+        string status = UiText.Get("CommentArchiveScanning");
+        var reportProgress = ArchiveProgress.CreateReporter(update =>
+        {
+            if (!showProgress || waitingForCopy)
+                return;
+            status = update.Stage switch
+            {
+                ArchiveProgressStage.Checking => UiText.Format("CommentArchiveCheckingComments", update.Processed, update.Total),
+                ArchiveProgressStage.Moving => UiText.Format("CommentArchiveMoving", update.Processed, update.Total, update.Moved),
+                ArchiveProgressStage.CleaningFolders => UiText.Get("CommentArchiveCleaningFolders"),
+                _ => UiText.Get("CommentArchiveScanning")
+            };
+            SetCommentArchiveProgress(status, update.Stage != ArchiveProgressStage.CleaningFolders && !operation.IsCancellationRequested);
+        }, interleaved: true);
+        var confirmCopy = ConfirmCopyOnce(this, waiting =>
+        {
+            waitingForCopy = waiting;
+            SetCommentArchiveProgress(waiting ? UiText.Get("CommentArchiveWaitingForCopy") : status, !waiting);
+        });
+        string history = WorkspacePaths.ArchiveHistoryPath;
+        commentArchivePreparation = operation;
+        try
+        {
+            RefreshCommentArchiveButtons();
+            SetCommentArchiveProgress(status, canCancel: true);
+            await RunOperation(title, () =>
+            {
+                try
+                {
+                    return ArchiveHistory.Run(history, projects, project, holds, null, false, confirmCopy, cleanup, quiet,
+                        reportProgress: reportProgress, token: operation.Token, automaticRules: quiet ? null : rules, cache: cache);
+                }
+                catch (OperationCanceledException) when (operation.IsCancellationRequested) { return UiText.Get("Canceled"); }
+            }, keepGallery: true, cleanup: cleanup, workFinished: FinishProgress,
+            cacheCleanupStarted: () =>
+            {
+                showProgress = false;
+                SetCommentArchiveProgress(UiText.Get("CommentArchiveCleaningCache"));
+            }, allowProgressCancel: true);
+        }
+        finally
+        {
+            commentArchivePreparation = null;
+            FinishProgress();
+            RefreshCommentArchiveButtons();
+        }
+
+        void FinishProgress()
+        {
+            showProgress = false;
+            SetCommentArchiveProgress(null);
+        }
     }
 
     internal static bool ConfirmArchive(Window owner, MainViewModel viewModel, Project project, bool restore)
@@ -164,14 +245,14 @@ public partial class MainWindow
     }
 
     internal static Func<string?> CreateArchiveOperation(Window owner, MainViewModel viewModel, Project project,
-        HashSet<string>? selection, bool restore, PreviewCache.RemovalBatch? cleanup, bool quiet = false, CommentArchivePlan? plan = null,
+        HashSet<string>? selection, bool restore, PreviewCache.RemovalBatch? cleanup, CommentArchivePlan? plan = null,
         string label = ArchiveLabels.Default, Action<ArchiveProgress>? reportProgress = null, Action<bool>? copyConfirmation = null)
     {
         var projects = viewModel.Projects;
         var holds = viewModel.HeldLabels;
         var confirmCopy = ConfirmCopyOnce(owner, copyConfirmation);
         string history = WorkspacePaths.ArchiveHistoryPath;
-        return () => ArchiveHistory.Run(history, projects, project, holds, selection, restore, confirmCopy, cleanup, quiet, plan,
+        return () => ArchiveHistory.Run(history, projects, project, holds, selection, restore, confirmCopy, cleanup, plan: plan,
             label: label, reportProgress: reportProgress);
     }
 }

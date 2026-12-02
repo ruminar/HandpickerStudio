@@ -95,14 +95,15 @@ internal static partial class ArchiveHistory
                 ArchiveRule? rule = null;
                 if (rules is not null)
                 {
-                    rule = FirstMatchingRule(rules, fromDefault, JpegComments.IsJpeg(image.FullPath), ReadComment);
+                    rule = FirstMatchingRule(rules, fromDefault, JpegComments.IsJpeg(image.FullPath),
+                        () => ReadArchiveComment(image, file, cache, token));
                     if (rule is null)
                     {
                         unmatched++;
                         continue;
                     }
                 }
-                else if (filterByComment && !JpegComments.Matches(ReadComment(), terms))
+                else if (filterByComment && !JpegComments.Matches(ReadArchiveComment(image, file, cache, token), terms))
                     continue;
                 string? archiveLocation = null;
                 if (rule is not null && !archiveLocations.TryGetValue(image.Root.Id, out archiveLocation))
@@ -112,13 +113,6 @@ internal static partial class ArchiveHistory
                 }
                 candidates.Add(new(image, stamp, checkpoint?.FullPath, catalog.OutputFolders[output], sourceArchive, rule, archiveLocation));
 
-                string? ReadComment()
-                {
-                    if (cache is not null && image.ContentVersion is { } version && version.Matches(stamp) &&
-                        cache.TryReadComment(image.FullPath, version, stamp, out string? cached))
-                        return cached;
-                    return JpegComments.Read(file, token);
-                }
             }
             catch (Exception error) when (IsFileError(error) || JpegComments.IsReadError(error)) { unreadable++; }
         }
@@ -127,6 +121,14 @@ internal static partial class ArchiveHistory
         if (unreadable > 0)
             warnings.Add(UiText.Format(filterByComment || rules is not null ? "JpegCommentsUnreadable" : "ArchiveImagesUnreadable", unreadable));
         return new(project.Id, candidates.ToArray(), warnings.ToArray(), unassignedOnly, rules, unmatched);
+    }
+
+    private static string? ReadArchiveComment(ImageEntry image, VerifiedFile file, PreviewCache? cache, CancellationToken token)
+    {
+        if (cache is not null && image.ContentVersion is { } version && version.Matches(file.Stamp) &&
+            cache.TryReadComment(image.FullPath, version, file.Stamp, out string? cached))
+            return cached;
+        return JpegComments.Read(file, token);
     }
 
     internal static ArchiveRule? FirstMatchingRule(ArchiveRule[] rules, bool fromDefault, bool isJpeg, Func<string?> readComment)

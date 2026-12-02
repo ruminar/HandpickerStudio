@@ -138,7 +138,13 @@
                     </Button>
                     <Button x:Name="AppUpdateButton" Content="{loc:Text CheckForUpdates}" Click="CheckForAppUpdate" Margin="0,0,6,0" />
                     <Button Content="{loc:Text AppSettings}" Click="EditAppearance" IsEnabled="{Binding CanSave}" Margin="0,0,6,0" />
-                    <ToggleButton x:Name="CommentPaneToggle" Content="{loc:Text ImageFilterPane}" Click="ToggleCommentPane" />
+                    <ToggleButton x:Name="CommentPaneToggle" Click="ToggleCommentPane" AutomationProperties.Name="{loc:Text ImageFilterPane}">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse x:Name="ArchiveRuleRecordingDot" Fill="#D63846" Width="9" Height="9"
+                                     Margin="0,0,5,0" VerticalAlignment="Center" Visibility="Collapsed" />
+                            <TextBlock Text="{loc:Text ImageFilterPane}" />
+                        </StackPanel>
+                    </ToggleButton>
                 </WrapPanel>
             </DockPanel>
         </Border>
@@ -562,6 +568,14 @@
                                  Loaded="LoadArchiveRulesTab">
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Margin="8" IsEnabled="{Binding CanEditProject}">
+                                    <WrapPanel Margin="0,0,0,4">
+                                        <Button x:Name="ArchiveRuleRecordButton" Content="{loc:Text StartArchiveRuleRecording}"
+                                                Click="ToggleArchiveRuleRecording" Margin="0,0,6,3" IsEnabled="False" />
+                                        <Button x:Name="DiscardArchiveRuleRecordingButton" Content="{loc:Text DiscardArchiveRuleRecording}"
+                                                Click="DiscardArchiveRuleRecording" Visibility="Collapsed" Margin="0,0,0,3" />
+                                    </WrapPanel>
+                                    <TextBlock x:Name="ArchiveRuleRecordingStatus" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"
+                                               Visibility="Collapsed" Margin="0,0,0,6" />
                                     <WrapPanel Margin="0,0,0,6">
                                         <Button Content="{loc:Text AddArchiveRule}" Click="AddArchiveRule" Margin="0,0,6,3" />
                                         <Button x:Name="SaveArchiveRulesButton" Content="{loc:Text Save}" Click="SaveArchiveRules" IsEnabled="False" Margin="0,0,0,3" />

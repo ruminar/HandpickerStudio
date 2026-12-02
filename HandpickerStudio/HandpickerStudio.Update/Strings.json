@@ -1,4 +1,64 @@
 {
+  "ArchiveRulesUnmatchedOutput": {
+    "ja": "自動Archiveでルールに一致しなかった画像",
+    "en": "Images that match no rule during automatic archiving",
+    "zh-Hans": "自动归档时未匹配规则的图像"
+  },
+  "ArchiveRulesSaveUnmatchedToDefault": {
+    "ja": "defaultに保存",
+    "en": "Archive to default",
+    "zh-Hans": "归档到 default"
+  },
+  "ArchiveRulesKeepUnmatchedInOutput": {
+    "ja": "Outputに残す",
+    "en": "Keep in Output",
+    "zh-Hans": "留在 Output"
+  },
+  "ArchiveRulesPreferenceApplied": {
+    "ja": "自動Archiveの扱いを保存しました。",
+    "en": "Automatic archive preference saved.",
+    "zh-Hans": "自动归档设置已保存。"
+  },
+  "ArchiveRulesChangedBeforeSave": {
+    "ja": "振り分け設定が別の操作で変更されました。設定を開き直してください。",
+    "en": "Sorting settings changed elsewhere. Reopen the settings.",
+    "zh-Hans": "分类设置已在其他操作中更改。请重新打开设置。"
+  },
+  "ArchiveRulesUnmatchedKept": {
+    "ja": "一致なし {0:N0} 枚（Outputに残す設定）",
+    "en": "{0:N0} unmatched (set to stay in Output)",
+    "zh-Hans": "未匹配 {0:N0} 张（设置为留在 Output）"
+  },
+  "ArchiveRulesUnmatchedDefault": {
+    "ja": "一致なし {0:N0} 枚（保存先はdefault）",
+    "en": "{0:N0} unmatched (destination: default)",
+    "zh-Hans": "未匹配 {0:N0} 张（目标为 default）"
+  },
+  "StartArchiveRuleRecording": {
+    "ja": "記録開始",
+    "en": "Start recording",
+    "zh-Hans": "开始录制"
+  },
+  "StopArchiveRuleRecording": {
+    "ja": "記録終了",
+    "en": "Stop recording",
+    "zh-Hans": "结束录制"
+  },
+  "DiscardArchiveRuleRecording": {
+    "ja": "記録を破棄",
+    "en": "Discard recording",
+    "zh-Hans": "丢弃录制"
+  },
+  "ArchiveRuleRecordingStatus": {
+    "ja": "「{0}」に記録中（{1:N0} 件）",
+    "en": "Recording for “{0}” ({1:N0})",
+    "zh-Hans": "正在为“{0}”录制（{1:N0} 条）"
+  },
+  "ArchiveRuleRecordingOtherProject": {
+    "ja": "「{0}」に記録中（{1:N0} 件）。記録を続けるには元のプロジェクトに戻ってください。",
+    "en": "Recording for “{0}” ({1:N0}). Return to that project to continue recording.",
+    "zh-Hans": "正在为“{0}”录制（{1:N0} 条）。请返回该项目以继续录制。"
+  },
   "ArchiveRulesTab": {
     "ja": "振り分け設定",
     "en": "Sorting rules",

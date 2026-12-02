@@ -51,7 +51,7 @@ public partial class MainWindow : Window
                 ShowReport(UiText.Get("CouldNotRemoveObsoleteArchiveRecord"), string.Join(Environment.NewLine, obsoleteRecords));
             if (IsLoaded && viewModel.SelectedProject is { } project && project.Id == startupProject &&
                 viewModel.GetArchivePreference(project.Id).Automatic)
-                await RunArchiveAsync(project, selection: null, restore: false, automatic: true);
+                await RunStartupArchiveAsync(project);
         }
         catch (OperationCanceledException) when (windowLifetime.IsCancellationRequested) { return; }
         finally { startupRunning = false; }

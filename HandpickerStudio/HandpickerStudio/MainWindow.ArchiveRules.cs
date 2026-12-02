@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -11,11 +12,16 @@ public partial class MainWindow
     private static readonly char[] RuleLineBreaks = ['\r', '\n'];
     private readonly ArchiveRulesStore archiveRulesStore = new(WorkspacePaths.ArchiveRulesPath, readOnly: App.IsProbe);
     private readonly Dictionary<Guid, RuleDraft> archiveRuleDrafts = [];
-    private ArchiveRulesStore.Snapshot? archiveRulesSnapshot;
     private RuleDraft? archiveRuleDraft;
     private Guid? editingArchiveRule;
     private bool editingNewArchiveRule;
     private Point ruleDragStart;
+    private RuleRecording? archiveRuleRecording;
+
+    private sealed record RuleRecording(Guid ProjectId, string ProjectName)
+    {
+        internal List<ArchiveRule> Rules { get; } = [];
+    }
 
     private sealed class RuleDraft(ProjectArchiveRules saved)
     {
@@ -35,6 +41,8 @@ public partial class MainWindow
         {
             if (e.PropertyName == nameof(MainViewModel.SelectedProject))
             {
+                if (archiveRuleRecording is { } recording && viewModel.Projects.All(project => project.Id != recording.ProjectId))
+                    archiveRuleRecording = null;
                 ArchiveRuleIncludeDefault.IsChecked = false;
                 HideArchiveRuleEditor();
                 if (ArchiveRulesTab.IsSelected)
@@ -56,9 +64,8 @@ public partial class MainWindow
         {
             if (viewModel.SelectedProject is { } project)
             {
-                archiveRulesSnapshot ??= archiveRulesStore.Load();
-                if (!archiveRuleDrafts.TryGetValue(project.Id, out var draft))
-                    archiveRuleDrafts.Add(project.Id, draft = new(archiveRulesSnapshot.Document.ForProject(project.Id)));
+                if (!archiveRuleDrafts.TryGetValue(project.Id, out var draft) || !draft.Dirty && editingArchiveRule is null)
+                    archiveRuleDrafts[project.Id] = draft = new(archiveRulesStore.Load().Document.ForProject(project.Id));
                 archiveRuleDraft = draft;
             }
             ArchiveRulesNotice.Text = archiveRuleDraft?.Dirty == true ? UiText.Get("ArchiveRulesUnsaved") : "";
@@ -67,6 +74,60 @@ public partial class MainWindow
 
         ArchiveRulesList.ItemsSource = archiveRuleDraft?.Rules;
         SaveArchiveRulesButton.IsEnabled = archiveRuleDraft?.Dirty == true;
+        RefreshArchiveRuleRunOptions();
+    }
+
+    private void ToggleArchiveRuleRecording(object sender, RoutedEventArgs e)
+    {
+        if (archiveRuleDraft is not { } draft || viewModel.SelectedProject is not { } project ||
+            project.Id != draft.Saved.ProjectId || !ArchiveRuleRecordButton.IsEnabled)
+            return;
+
+        if (archiveRuleRecording is not { } recording)
+            archiveRuleRecording = new(project.Id, project.Name);
+        else if (recording.ProjectId == project.Id)
+        {
+            archiveRuleRecording = null;
+            foreach (var rule in recording.Rules)
+                draft.Rules.Add(rule);
+            if (recording.Rules.Count > 0)
+            {
+                ArchiveRulesList.SelectedItem = recording.Rules[0];
+                MarkArchiveRulesDirty(draft);
+            }
+        }
+        RefreshArchiveRuleRecording();
+    }
+
+    private void DiscardArchiveRuleRecording(object sender, RoutedEventArgs e)
+    {
+        archiveRuleRecording = null;
+        RefreshArchiveRuleRecording();
+    }
+
+    private void RecordArchiveRule(Project project, string[] terms, string label)
+    {
+        if (archiveRuleRecording is not { } recording || recording.ProjectId != project.Id)
+            return;
+        recording.Rules.Add(new ArchiveRule(Guid.NewGuid(), label, terms.Length != 0, terms, false, label).Normalize());
+        RefreshArchiveRuleRecording();
+    }
+
+    private void RefreshArchiveRuleRecording()
+    {
+        var recording = archiveRuleRecording;
+        bool matchesProject = recording is null || recording.ProjectId == viewModel.SelectedProject?.Id;
+        string status = recording is null ? "" : UiText.Format(matchesProject ? "ArchiveRuleRecordingStatus" :
+            "ArchiveRuleRecordingOtherProject", recording.ProjectName, recording.Rules.Count);
+        ArchiveRuleRecordingStatus.Text = status;
+        ArchiveRuleRecordingStatus.Visibility = ArchiveRuleRecordingDot.Visibility =
+            recording is null ? Visibility.Collapsed : Visibility.Visible;
+        CommentPaneToggle.ToolTip = recording is null ? null : status;
+        AutomationProperties.SetHelpText(CommentPaneToggle, status);
+        ArchiveRuleRecordButton.Content = UiText.Get(recording is null ? "StartArchiveRuleRecording" : "StopArchiveRuleRecording");
+        ArchiveRuleRecordButton.IsEnabled = archiveRuleDraft is not null && matchesProject &&
+            editingArchiveRule is null && commentArchivePreparation is null;
+        DiscardArchiveRuleRecordingButton.Visibility = ArchiveRuleRecordingStatus.Visibility;
     }
 
     private void AddArchiveRule(object sender, RoutedEventArgs e)
@@ -147,8 +208,11 @@ public partial class MainWindow
         RefreshArchiveRuleRunOptions();
     }
 
-    private void RefreshArchiveRuleRunOptions() =>
+    private void RefreshArchiveRuleRunOptions()
+    {
         ArchiveRuleRunOptions.IsEnabled = editingArchiveRule is null && commentArchivePreparation is null;
+        RefreshArchiveRuleRecording();
+    }
 
     private void ToggleArchiveRule(object sender, RoutedEventArgs e)
     {
@@ -223,7 +287,7 @@ public partial class MainWindow
 
     private void SaveArchiveRules(object sender, RoutedEventArgs e)
     {
-        if (archiveRuleDraft is not { } draft || archiveRulesSnapshot is not { } snapshot || !viewModel.CanSave)
+        if (archiveRuleDraft is not { } draft || !draft.Dirty || !viewModel.CanSave)
             return;
         if (editingArchiveRule is not null)
         {
@@ -233,8 +297,12 @@ public partial class MainWindow
 
         try
         {
-            archiveRulesSnapshot = archiveRulesStore.Save(snapshot, draft.Saved with { Rules = draft.Rules.ToArray() });
-            draft.Saved = archiveRulesSnapshot.Document.ForProject(draft.Saved.ProjectId);
+            var snapshot = archiveRulesStore.Load();
+            var current = snapshot.Document.ForProject(draft.Saved.ProjectId);
+            if (!SameRuleSet(draft.Saved.Rules, current.Rules))
+                throw new InvalidOperationException(UiText.Get("ArchiveRulesChangedBeforeSave"));
+            var saved = archiveRulesStore.Save(snapshot, current with { Rules = draft.Rules.ToArray() });
+            draft.Saved = saved.Document.ForProject(draft.Saved.ProjectId);
             draft.Dirty = false;
             SaveArchiveRulesButton.IsEnabled = false;
             ArchiveRulesNotice.Text = UiText.Get("ArchiveRulesSaved");

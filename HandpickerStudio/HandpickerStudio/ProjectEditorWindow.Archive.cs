@@ -2,11 +2,52 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 
 namespace HandpickerStudio;
 
 public partial class ProjectEditorWindow
 {
+    private readonly ArchiveRulesStore archiveRulesStore = new(WorkspacePaths.ArchiveRulesPath, readOnly: App.IsProbe);
+    private bool? savedKeepUnmatchedOutput;
+
+    private void LoadUnmatchedOutput()
+    {
+        try
+        {
+            var saved = archiveRulesStore.Load().Document.ForProject(projectId);
+            savedKeepUnmatchedOutput = saved.KeepUnmatchedOutput;
+            UnmatchedOutputPicker.SelectedIndex = saved.KeepUnmatchedOutput ? 1 : 0;
+            UnmatchedOutputPicker.IsEnabled = viewModel.CanSave;
+        }
+        catch (Exception error) when (MainWindow.IsOperationError(error)) { UnmatchedOutputNotice.Text = error.Message; }
+    }
+
+    private void UnmatchedOutputSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (savedKeepUnmatchedOutput is { } saved)
+            SaveUnmatchedOutputButton.IsEnabled = (UnmatchedOutputPicker.SelectedIndex == 1) != saved;
+    }
+
+    private void SaveUnmatchedOutput(object sender, RoutedEventArgs e)
+    {
+        if (savedKeepUnmatchedOutput is not { } previous || !viewModel.CanSave)
+            return;
+        try
+        {
+            var snapshot = archiveRulesStore.Load();
+            var saved = snapshot.Document.ForProject(projectId);
+            if (saved.KeepUnmatchedOutput != previous)
+                throw new IOException(UiText.Get("ArchiveRulesChangedBeforeSave"));
+            bool keep = UnmatchedOutputPicker.SelectedIndex == 1;
+            archiveRulesStore.Save(snapshot, saved with { KeepUnmatchedOutput = keep });
+            savedKeepUnmatchedOutput = keep;
+            SaveUnmatchedOutputButton.IsEnabled = false;
+            UnmatchedOutputNotice.Text = UiText.Get("ArchiveRulesPreferenceApplied");
+        }
+        catch (Exception error) when (MainWindow.IsOperationError(error)) { UnmatchedOutputNotice.Text = error.Message; }
+    }
+
     private async void ArchiveProject(object sender, RoutedEventArgs e) => await RunProjectArchiveAsync(restore: false);
 
     private async void RestoreProjectArchive(object sender, RoutedEventArgs e) => await RunProjectArchiveAsync(restore: true);
