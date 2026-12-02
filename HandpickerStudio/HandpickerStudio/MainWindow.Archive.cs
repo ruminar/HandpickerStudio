@@ -52,7 +52,7 @@ public partial class MainWindow
             {
                 if (progress is not null)
                 {
-                    var restorePlan = ArchiveHistory.PlanUnassignedRestore(history, project, token, progress.Report);
+                    var restorePlan = ArchiveHistory.PlanUnassignedRestore(project, token, progress.Report);
                     if (restorePlan.Candidates.Length == 0)
                         return WithWarnings(UiText.Get("NoUnassignedRestoreImages"), restorePlan.Warnings);
                     if (!Confirm("UnassignedRestoreConfirmation", restorePlan.Candidates.Length,

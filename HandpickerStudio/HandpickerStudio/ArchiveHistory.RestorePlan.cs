@@ -1,90 +1,157 @@
 using System.IO;
+using System.Text.Json;
 
 namespace HandpickerStudio;
 
 internal static partial class ArchiveHistory
 {
-    internal sealed record RestoreCandidate(string ReceiptPath, Receipt Receipt, ImageRoot Root, string ArchiveLocation);
+    internal sealed record ArchiveSource(string FullPath, string OutputPath, string ArchiveRoot, string ArchiveLocation,
+        string OutputLocation, string Label, string? CheckpointPath);
+
+    internal sealed record RestoreCandidate(ArchiveSource Source, ImageRoot Root, FileStamp Stamp);
 
     internal sealed record ArchiveRestorePlan(Guid ProjectId, RestoreCandidate[] Candidates, string[] Warnings, bool ReturnToDefault = false);
 
-    internal static ArchiveRestorePlan PlanUnassignedRestore(string historyBase, Project project, CancellationToken token,
+    internal static ArchiveRestorePlan PlanUnassignedRestore(Project project, CancellationToken token,
         Action<ArchiveProgress>? reportProgress = null) =>
-        PlanRestore(historyBase, project, receipt => receipt.CheckpointPath is null, token, reportProgress);
+        PlanRestore(project, selection: null, unassignedOnly: true, label: null, token, reportProgress);
 
-    internal static ArchiveRestorePlan PlanLabelRestore(string historyBase, Project project, string label, CancellationToken token,
+    internal static ArchiveRestorePlan PlanLabelRestore(Project project, string label, CancellationToken token,
         Action<ArchiveProgress>? reportProgress = null, bool returnToDefault = false)
     {
-        if (returnToDefault && ArchiveLabels.Normalize(label) == ArchiveLabels.Default)
+        label = ArchiveLabels.Normalize(label);
+        if (returnToDefault && label == ArchiveLabels.Default)
             return new(project.Id, [], [], ReturnToDefault: true);
-        return PlanRestore(historyBase, project, receipt => string.Equals(receipt.ArchiveLabel, label, StringComparison.OrdinalIgnoreCase),
-            token, reportProgress, returnToDefault, label);
+        return PlanRestore(project, selection: null, unassignedOnly: false, label, token, reportProgress, returnToDefault);
     }
 
-    internal static ArchiveRestorePlan PlanLegacyRestore(string historyBase, Project project, string[] images, CancellationToken token,
-        Action<ArchiveProgress>? reportProgress = null)
+    private static ArchiveRestorePlan PlanRestore(Project project, HashSet<string>? selection, bool unassignedOnly, string? label,
+        CancellationToken token, Action<ArchiveProgress>? reportProgress, bool returnToDefault = false)
     {
-        var plan = PlanRestore(historyBase, project, receipt => receipt.ArchiveLabel is null, token, reportProgress);
-        var covered = plan.Candidates.Select(candidate => candidate.Receipt.ArchivePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        int remaining = images.Count(path => !covered.Contains(path));
-        return remaining == 0 ? plan : plan with { Warnings = [.. plan.Warnings, UiText.Format("LegacyArchiveNeedsReview", remaining)] };
-    }
-
-    private static ArchiveRestorePlan PlanRestore(string historyBase, Project project, Func<Receipt, bool> matches, CancellationToken token,
-        Action<ArchiveProgress>? reportProgress, bool returnToDefault = false, string? label = null)
-    {
-        reportProgress?.Invoke(new(ArchiveProgressStage.ReadingRestoreHistory));
-        string history = Path.Combine(historyBase, project.Id.ToString("N"));
-        ArchiveDirectory.RequireManagedDirectory(historyBase);
-        ArchiveDirectory.RequireManagedDirectory(history);
-        if (!Directory.Exists(history))
-            return new(project.Id, [], [], returnToDefault);
-
+        reportProgress?.Invoke(new(ArchiveProgressStage.ScanningRestoreFolders));
         var referenceRoots = ReferenceRootCheck.Inspect(project, token);
-        var roots = project.Roots.Where(root => root.Enabled).ToDictionary(root => root.Id);
-        var selected = new Dictionary<string, RestoreCandidate>(StringComparer.OrdinalIgnoreCase);
-        var ambiguous = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var paths = new List<(ImageRoot Root, ArchiveSource Source)>();
         var warnings = new HashSet<string>(StringComparer.Ordinal);
-        string[] paths = label is null ? Directory.GetFiles(history, "*.json") :
-            FindLabelReceipts(historyBase, history, label, warnings, token, reportProgress);
-        for (int index = 0; index < paths.Length; index++)
+        foreach (var root in project.Roots.Where(root => root.Enabled))
         {
             token.ThrowIfCancellationRequested();
-            reportProgress?.Invoke(new(ArchiveProgressStage.CheckingRestoreHistory, index, paths.Length));
-            string path = paths[index];
+            if (RestoreRootProblem(referenceRoots, root.Id) is { } blocked)
+            {
+                warnings.Add(blocked);
+                continue;
+            }
+
             try
             {
-                var receipt = ReadReceipt(path, history);
-                if (!matches(receipt))
+                string archive = ArchiveDirectory.GetPath(project.Id, root);
+                if (!ArchiveDirectory.RequireManagedDirectory(Path.GetDirectoryName(archive)!) ||
+                    !ArchiveDirectory.RequireManagedDirectory(archive))
                     continue;
-                if (!roots.TryGetValue(receipt.RootId, out var root))
-                    throw new IOException(UiText.Format("TheReferenceRootIsDisabledOrUnregistered", receipt.OutputPath));
-                if (RestoreRootProblem(referenceRoots, root.Id) is { } blocked)
+                var (archiveLocation, outputLocation) = ReadRestoreLocations(root, archive);
+                IEnumerable<string> folders = label is null ? Directory.EnumerateDirectories(archive) : [Path.Combine(archive, label)];
+                foreach (string folder in folders)
                 {
-                    warnings.Add(blocked);
-                    continue;
-                }
-
-                var (archive, location) = ValidateRestoreLocation(project, root, receipt);
-                if (!Exists(receipt.ArchivePath))
-                    continue;
-                if (!returnToDefault && Exists(receipt.OutputPath))
-                    throw new IOException(UiText.Format("AFileWithTheSameNameExistsIn2", receipt.OutputPath));
-                using var file = VerifiedFile.Open(receipt.ArchivePath, archive, receipt.ArchiveStamp);
-                if (!selected.TryAdd(receipt.ArchivePath, new(path, receipt, root, location)) && returnToDefault)
-                {
-                    ambiguous.Add(receipt.ArchivePath);
-                    warnings.Add(UiText.Format("AmbiguousArchiveMoveRecord", receipt.ArchivePath));
+                    token.ThrowIfCancellationRequested();
+                    try
+                    {
+                        if (!ArchiveLabels.IsLabelFolder(folder))
+                            continue;
+                        foreach (string owner in Directory.EnumerateDirectories(folder))
+                        {
+                            token.ThrowIfCancellationRequested();
+                            string name = Path.GetFileName(owner);
+                            if (name.StartsWith('★') || (unassignedOnly &&
+                                !name.Equals(ArchiveDirectory.UnassignedFolderName, StringComparison.OrdinalIgnoreCase)))
+                                continue;
+                            try
+                            {
+                                string? checkpoint = ReadArchiveOwner(owner);
+                                if ((unassignedOnly && checkpoint is not null) ||
+                                    (selection is not null && (checkpoint is null || !selection.Contains(checkpoint))))
+                                    continue;
+                                foreach (string path in CatalogService.EnumerateFiles(owner, message => warnings.Add(message), token))
+                                {
+                                    if (CatalogService.IsImage(path))
+                                        paths.Add((root, CreateArchiveSource(path, root.OutputPath, owner, archive, archiveLocation,
+                                            outputLocation, Path.GetFileName(folder), checkpoint)));
+                                }
+                            }
+                            catch (Exception error) when (IsFileError(error)) { warnings.Add(error.Message); }
+                        }
+                    }
+                    catch (Exception error) when (IsFileError(error)) { warnings.Add(error.Message); }
                 }
             }
-            catch (Exception error) when (IsFileError(error))
-            {
-                warnings.Add(error.Message);
-            }
+            catch (Exception error) when (IsFileError(error)) { warnings.Add(error.Message); }
         }
 
-        reportProgress?.Invoke(new(ArchiveProgressStage.CheckingRestoreHistory, paths.Length, paths.Length));
-        return new(project.Id, selected.Values.Where(item => !ambiguous.Contains(item.Receipt.ArchivePath)).ToArray(),
-            warnings.ToArray(), returnToDefault);
+        var candidates = new List<RestoreCandidate>();
+        for (int index = 0; index < paths.Count; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            reportProgress?.Invoke(new(ArchiveProgressStage.CheckingRestoreImages, index, paths.Count));
+            var (root, source) = paths[index];
+            try
+            {
+                if (!returnToDefault && Exists(source.OutputPath))
+                    throw new IOException(UiText.Format("AFileWithTheSameNameExistsIn2", source.OutputPath));
+                using var file = VerifiedFile.Open(source.FullPath, source.ArchiveRoot);
+                candidates.Add(new(source, root, file.Stamp));
+            }
+            catch (Exception error) when (IsFileError(error)) { warnings.Add(error.Message); }
+        }
+
+        reportProgress?.Invoke(new(ArchiveProgressStage.CheckingRestoreImages, paths.Count, paths.Count));
+        return new(project.Id, candidates.ToArray(), warnings.ToArray(), returnToDefault);
+    }
+
+    private static ArchiveSource ReadArchiveSource(Project project, ImageRoot root, string path)
+    {
+        string archive = ArchiveDirectory.GetPath(project.Id, root);
+        RequireFileBelow(path, archive);
+        ArchiveDirectory.RequireManagedDirectory(Path.GetDirectoryName(archive)!);
+        ArchiveDirectory.RequireManagedDirectory(archive);
+        string[] parts = Path.GetRelativePath(archive, path).Split(Path.DirectorySeparatorChar, 3);
+        if (parts.Length != 3 || parts[1].StartsWith('★') || !ArchiveLabels.IsLabelFolder(Path.Combine(archive, parts[0])))
+            throw new IOException(UiText.Get("ArchiveImageOutsideManagedFolders"));
+        string owner = Path.Combine(archive, parts[0], parts[1]);
+        string? checkpoint = ReadArchiveOwner(owner);
+        var (archiveLocation, outputLocation) = ReadRestoreLocations(root, archive);
+        return CreateArchiveSource(path, root.OutputPath, owner, archive, archiveLocation, outputLocation, parts[0], checkpoint);
+    }
+
+    private static ArchiveSource CreateArchiveSource(string path, string output, string owner, string archive,
+        string archiveLocation, string outputLocation, string label, string? checkpoint)
+    {
+        string destination = Path.GetFullPath(Path.Combine(output, Path.GetRelativePath(owner, path)));
+        RequireFileBelow(destination, output);
+        return new(path, destination, archive, archiveLocation, outputLocation, label, checkpoint);
+    }
+
+    private static (string ArchiveLocation, string OutputLocation) ReadRestoreLocations(ImageRoot root, string archive)
+    {
+        string output = CatalogService.ResolveExistingDirectory(root.OutputPath);
+        string location = CatalogService.ResolveExistingDirectory(archive);
+        if (WorkspacePaths.Overlap(output, location))
+            throw new IOException(UiText.Format("TheOutputOrArchiveLocationChanged", root.OutputPath));
+        return (location, output);
+    }
+
+    private static string? ReadArchiveOwner(string directory)
+    {
+        if (!ArchiveDirectory.RequireManagedDirectory(directory))
+            throw new DirectoryNotFoundException(directory);
+
+        string path = Path.Combine(directory, ArchiveDirectory.CheckpointOwnerFileName);
+        if (Path.GetFileName(directory).Equals(ArchiveDirectory.UnassignedFolderName, StringComparison.OrdinalIgnoreCase) && !Exists(path))
+            return null;
+        using var file = VerifiedFile.Open(path, directory);
+        using var stream = file.OpenStream();
+        using var owner = JsonDocument.Parse(stream);
+        if (owner.RootElement.ValueKind != JsonValueKind.Object ||
+            !owner.RootElement.TryGetProperty("checkpointRelativePath", out var relative) ||
+            relative.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(relative.GetString()))
+            throw new IOException(UiText.Get("ArchiveImageOutsideManagedFolders"));
+        return relative.GetString();
     }
 }

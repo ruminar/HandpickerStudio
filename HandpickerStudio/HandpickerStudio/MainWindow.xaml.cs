@@ -44,10 +44,15 @@ public partial class MainWindow : Window
             var initialize = viewModel.InitializeAsync();
             Guid? startupProject = viewModel.SelectedProject?.Id;
             await initialize;
+            var token = windowLifetime.Token;
+            var obsoleteRecords = await Task.Run(() => ArchiveHistory.RemoveObsoleteMoveRecords(WorkspacePaths.ArchiveHistoryPath, token), token);
+            if (IsLoaded && obsoleteRecords.Length != 0)
+                ShowReport(UiText.Get("CouldNotRemoveObsoleteArchiveRecord"), string.Join(Environment.NewLine, obsoleteRecords));
             if (IsLoaded && viewModel.SelectedProject is { } project && project.Id == startupProject &&
-                viewModel.GetArchivePreference(project.Id).Automatic && !viewModel.HasLegacyArchiveImages)
+                viewModel.GetArchivePreference(project.Id).Automatic)
                 await RunArchiveAsync(project, selection: null, restore: false, automatic: true);
         }
+        catch (OperationCanceledException) when (windowLifetime.IsCancellationRequested) { return; }
         finally { startupRunning = false; }
         if (IsLoaded && viewModel.CheckUpdatesOnStartup && App.ReleaseProfile is not null)
             await CheckForAppUpdateAsync(automatic: true);

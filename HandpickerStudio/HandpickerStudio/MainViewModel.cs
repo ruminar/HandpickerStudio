@@ -284,7 +284,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         if (!keepGallery)
             allImages = [];
         if (archiveFilterProject != project?.Id)
-            RefreshArchiveSources([]);
+            RefreshArchiveSources();
         Roots = project?.Roots.Select(root => new RootStatus(root, root.Enabled ? UiText.Get("Checking") : UiText.Get("DisabledConnectionUnchecked"))).ToArray() ?? [];
         CollisionReport = "";
         scanWarnings = [];
@@ -318,7 +318,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             var scan = await Task.Run(() => CatalogService.ReadImages(project, catalog, heldLabels, token), token);
             token.ThrowIfCancellationRequested();
             allImages = scan.Images;
-            RefreshArchiveSources(scan.LegacyArchiveImages);
+            RefreshArchiveSources();
             hasScannedImages = true;
             Roots = scan.Roots;
             scanWarnings = catalog.Warnings.Concat(scan.Warnings).ToArray();

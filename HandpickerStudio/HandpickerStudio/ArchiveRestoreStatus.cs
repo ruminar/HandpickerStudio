@@ -4,7 +4,7 @@ internal sealed class ArchiveRestoreStatus
 {
     private readonly Action<string?> display;
     private readonly bool returnToDefault;
-    private string message = UiText.Get("RestoreReadingHistory");
+    private string message = UiText.Get("RestoreScanningFolders");
     private string? waitingMessage;
     private bool reportsStopped;
     private bool finished;
@@ -57,12 +57,11 @@ internal sealed class ArchiveRestoreStatus
             return;
         message = progress.Stage switch
         {
-            ArchiveProgressStage.IndexingRestoreHistory => UiText.Format("RestoreIndexingHistory", progress.Processed, progress.Total),
-            ArchiveProgressStage.CheckingRestoreHistory => UiText.Format("RestoreCheckingHistory", progress.Processed, progress.Total),
+            ArchiveProgressStage.CheckingRestoreImages => UiText.Format("RestoreCheckingImages", progress.Processed, progress.Total),
             ArchiveProgressStage.Restoring => UiText.Format(returnToDefault ? "ReturningImagesToDefault" : "RestoreMovingImages",
                 progress.Processed, progress.Total, progress.Moved),
             ArchiveProgressStage.CleaningRestoreFolders => UiText.Get("RestoreCleaningArchiveFolders"),
-            _ => UiText.Get("RestoreReadingHistory")
+            _ => UiText.Get("RestoreScanningFolders")
         };
         if (waitingMessage is null)
             display(message);

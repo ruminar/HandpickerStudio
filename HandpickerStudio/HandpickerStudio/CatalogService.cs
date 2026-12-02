@@ -51,7 +51,7 @@ internal sealed record Catalog(Checkpoint[] Checkpoints, CheckpointGroup[] Group
 
 internal sealed record OutputFolder(string Location, string PhysicalPath, string HoldPath);
 
-internal sealed record ImageScan(ImageEntry[] Images, RootStatus[] Roots, string[] Warnings, string[] LegacyArchiveImages);
+internal sealed record ImageScan(ImageEntry[] Images, RootStatus[] Roots, string[] Warnings);
 
 internal static partial class CatalogService
 {
@@ -282,7 +282,6 @@ internal static partial class CatalogService
         bool includeArchive = true, string? archiveLabel = null)
     {
         List<ImageEntry> images = [];
-        List<string> legacy = [];
         List<RootStatus> roots = [];
         var referenceRoots = ReferenceRootCheck.Inspect(active, token);
         var warnings = referenceRoots.Conflicts.Select(conflict => conflict.Message).ToList();
@@ -310,7 +309,7 @@ internal static partial class CatalogService
             if (referenceRoots.ArchiveErrors.TryGetValue(root.Id, out var archiveError))
                 warnings.Add(archiveError);
             else if (includeArchive || outputAvailable && archiveLabel is not null)
-                ReadArchive(active.Id, root, catalog.Checkpoints, images, legacy, warnings,
+                ReadArchive(active.Id, root, catalog.Checkpoints, images, warnings,
                     includeArchive && outputAvailable, token, archiveLabel);
             if (!outputAvailable || (!includeArchive && archiveError is not null))
             {
@@ -361,7 +360,7 @@ internal static partial class CatalogService
             roots.Add(new(root, previousWarnings == warnings.Count ? UiText.Get("Connected") : UiText.Get("SomeItemsCouldNotBeRead")));
         }
 
-        return new(OrderImages(images), roots.ToArray(), warnings.Distinct().ToArray(), legacy.ToArray());
+        return new(OrderImages(images), roots.ToArray(), warnings.Distinct().ToArray());
     }
 
     internal static ImageEntry[] OrderImages(IEnumerable<ImageEntry> images, GalleryImageOrder order = GalleryImageOrder.Lexical)
@@ -378,7 +377,7 @@ internal static partial class CatalogService
     }
 
     private static void ReadArchive(Guid projectId, ImageRoot root, Checkpoint[] checkpoints,
-        List<ImageEntry> images, List<string> legacy, List<string> warnings, bool prepare, CancellationToken token,
+        List<ImageEntry> images, List<string> warnings, bool prepare, CancellationToken token,
         string? archiveLabel)
     {
         string archive = ArchiveDirectory.GetPath(projectId, root);
@@ -432,11 +431,8 @@ internal static partial class CatalogService
             string[] parts = relativePath.Split('/', 3);
             if (parts[0].StartsWith('★'))
                 continue;
-            if (parts.Length == 1)
-            {
-                legacy.Add(path);
+            if (parts.Length < 3 || parts[1].StartsWith('★'))
                 continue;
-            }
             string label = parts[0];
             if (!labels.TryGetValue(label, out bool labelled))
             {
@@ -446,11 +442,6 @@ internal static partial class CatalogService
                 labels.Add(label, labelled);
             }
             if (!labelled)
-            {
-                legacy.Add(path);
-                continue;
-            }
-            if (parts.Length < 3 || parts[1].StartsWith('★'))
                 continue;
             string directory = Path.Combine(archive, label, parts[1]);
             if (!owners.TryGetValue(directory, out string? owner))

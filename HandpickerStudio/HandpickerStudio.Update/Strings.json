@@ -1,4 +1,34 @@
 {
+  "ArchiveImageOutsideManagedFolders": {
+    "ja": "画像は管理対象のArchiveフォルダーの外にあります。",
+    "en": "The image is outside the managed Archive folders.",
+    "zh-Hans": "图像位于受管理的 Archive 文件夹之外。"
+  },
+  "CouldNotRemoveObsoleteArchiveRecord": {
+    "ja": "旧いArchive移動記録を削除できませんでした",
+    "en": "Could not remove obsolete Archive move records",
+    "zh-Hans": "无法删除旧的 Archive 移动记录"
+  },
+  "RestoreScanningFolders": {
+    "ja": "対象のArchiveフォルダーを確認中…",
+    "en": "Scanning target Archive folders…",
+    "zh-Hans": "正在扫描目标 Archive 文件夹…"
+  },
+  "RestoreCheckingImages": {
+    "ja": "Archiveの画像を確認中… {0:N0} / {1:N0} 枚",
+    "en": "Checking Archive images… {0:N0} / {1:N0}",
+    "zh-Hans": "正在检查 Archive 图像… {0:N0} / {1:N0} 张"
+  },
+  "ReturnLabelToDefaultConfirmation": {
+    "ja": "ラベル「{0}」の仕分けを取り消します（ツリーの画像数 {1:N0} 枚）。\nラベル内の画像を確認し、同じ参照ルートの default へ移します。",
+    "en": "Return images in “{0}” to default ({1:N0} images shown in the tree).\nEligible images in this label will move within their current reference roots.",
+    "zh-Hans": "将标签“{0}”中的图像移回 default（树中显示 {1:N0} 张图像）。\n符合条件的图像将移到同一引用根目录下的 default。"
+  },
+  "LabelArchiveRestoreConfirmation": {
+    "ja": "ラベル「{0}」の画像をOutputへ戻します（ツリーの画像数 {1:N0} 枚）。\nラベルとCheckpointの下にある相対パスを保って移動します。",
+    "en": "Return images in “{0}” to Output ({1:N0} images shown in the tree).\nThe paths below each label and checkpoint are preserved.",
+    "zh-Hans": "将标签“{0}”中的图像移回 Output（树中显示 {1:N0} 张图像）。\n移动时会保留标签和 Checkpoint 下的相对路径。"
+  },
   "ImageFilterPane": {
     "ja": "画像フィルター",
     "en": "Image filters",
@@ -124,11 +154,6 @@
     "en": "Return to default",
     "zh-Hans": "移回 default"
   },
-  "ReturnLabelToDefaultConfirmation": {
-    "ja": "ラベル「{0}」の仕分けを取り消します（ツリーの画像数 {1:N0} 枚）。\n移動記録を照合し、対象画像を同じ参照ルートの default へ移します。",
-    "en": "Return images in “{0}” to default ({1:N0} images shown in the tree).\nMove records will be checked before eligible images are moved within their current reference roots.",
-    "zh-Hans": "将标签“{0}”中的图像移回 default（树中显示 {1:N0} 张图像）。\n核对移动记录后，将符合条件的图像移到同一引用根目录下的 default。"
-  },
   "NoImagesToReturnToDefault": {
     "ja": "defaultへ戻せる画像が見つかりませんでした。",
     "en": "No images can be returned to default.",
@@ -143,36 +168,6 @@
     "ja": "defaultへ移動中… {0:N0} / {1:N0} 件処理済み（{2:N0} 枚移動）",
     "en": "Returning to default… {0:N0} / {1:N0} processed ({2:N0} moved)",
     "zh-Hans": "正在移回 default… 已处理 {0:N0} / {1:N0} 项（已移动 {2:N0} 张）"
-  },
-  "AmbiguousArchiveMoveRecord": {
-    "ja": "画像に複数の移動記録があります。 {0}",
-    "en": "The image has multiple move records. {0}",
-    "zh-Hans": "该图像有多条移动记录。 {0}"
-  },
-  "LabelArchiveRestoreConfirmation": {
-    "ja": "ラベル「{0}」のアーカイブ化を解除します（ツリーの画像数 {1:N0} 枚）。\n移動記録を照合し、復元できる画像を元のOutputへ戻します。",
-    "en": "Undo Archive for “{0}” ({1:N0} images shown in the tree).\nMove records will be checked before eligible images are returned to their original Output locations.",
-    "zh-Hans": "撤销标签“{0}”的归档（树中显示 {1:N0} 张图像）。\n核对移动记录后，将可还原的图像移回原 Output 位置。"
-  },
-  "RestoreLegacyArchiveTitle": {
-    "ja": "旧形式のArchiveを戻す",
-    "en": "Restore legacy Archive",
-    "zh-Hans": "还原旧版 Archive"
-  },
-  "LegacyArchiveNotice": {
-    "ja": "旧形式のArchive ({0:N0}) を戻す…",
-    "en": "Restore legacy Archive ({0:N0})…",
-    "zh-Hans": "还原旧版 Archive（{0:N0}）…"
-  },
-  "LegacyArchiveNeedsReview": {
-    "ja": "旧形式の画像 {0:N0} 枚は復元を確認できません。元の場所に残します。",
-    "en": "{0:N0} legacy images could not be verified for restoration and will remain in place.",
-    "zh-Hans": "无法确认 {0:N0} 张旧版图像是否可以还原。这些文件将保留在原处。"
-  },
-  "LegacyArchiveRestoreConfirmation": {
-    "ja": "旧形式のArchiveから復元可能な {0:N0} 枚を元のOutputへ戻します。戻した画像はラベルを指定して改めてArchive化できます。",
-    "en": "Restore {0:N0} eligible images from the legacy Archive to their original Output locations. You can then archive them using labels.",
-    "zh-Hans": "将旧版 Archive 中可还原的 {0:N0} 张图像移回原 Output 位置。还原后可按标签重新归档。"
   },
   "NoArchiveScopeRestoreImages": {
     "ja": "元のOutputへ戻せる画像が見つかりませんでした。",
@@ -345,9 +340,9 @@
     "zh-Hans": "要将“{0}”中 {1} 张未归属的图像还原到以下 Output 位置吗？"
   },
   "NoUnassignedRestoreImages": {
-    "ja": "移動記録に基づいて元のOutputへ戻せる所属未確定画像がありません。",
-    "en": "No recorded unassigned images can be restored to their original Output.",
-    "zh-Hans": "没有可根据移动记录还原到原始 Output 的未归属图像。"
+    "ja": "Outputへ戻せる所属未確定画像がありません。",
+    "en": "No unassigned images can be returned to Output.",
+    "zh-Hans": "没有可移回 Output 的未归属图像。"
   },
   "RestoreTurnsOffAutomaticArchive": {
     "ja": "実行すると、起動時の自動Archiveをオフにします。",
@@ -873,11 +868,6 @@
     "ja": "Checkpointの廃棄履歴を読み込めません。",
     "en": "Could not read the checkpoint retirement history.",
     "zh-Hans": "无法读取 Checkpoint 淘汰记录。"
-  },
-  "CouldNotReadTheMoveRecord": {
-    "ja": "移動記録を読み込めません。",
-    "en": "Could not read the move record.",
-    "zh-Hans": "无法读取移动记录。"
   },
   "CouldNotReadTheRatingsJSON": {
     "ja": "評価JSONを読み込めません。{0}",
@@ -1659,21 +1649,6 @@
     "en": "Restoring to Output…",
     "zh-Hans": "正在还原到 Output…"
   },
-  "RestoreReadingHistory": {
-    "ja": "Archiveの移動記録を読み込み中…",
-    "en": "Reading archive move records…",
-    "zh-Hans": "正在读取归档移动记录…"
-  },
-  "RestoreIndexingHistory": {
-    "ja": "既存の移動記録をラベル別に整理中… {0:N0} / {1:N0} 件",
-    "en": "Organizing existing move records by label… {0:N0} / {1:N0}",
-    "zh-Hans": "正在按标签整理现有移动记录… {0:N0} / {1:N0} 条"
-  },
-  "RestoreCheckingHistory": {
-    "ja": "復元できる画像を確認中… {0:N0} / {1:N0} 件",
-    "en": "Checking which images can be restored… {0:N0} / {1:N0} records",
-    "zh-Hans": "正在确认可还原的图像… {0:N0} / {1:N0} 条记录"
-  },
   "RestoreWaitingForConfirmation": {
     "ja": "アーカイブ化解除の確認を待っています…",
     "en": "Waiting for confirmation to restore archived images…",
@@ -2123,11 +2098,6 @@
     "ja": "評価は保存しました。削除予約の取消を完了できませんでした。",
     "en": "The ratings were saved, but the deletion reservation could not be canceled.",
     "zh-Hans": "评分已保存，但无法取消删除预留记录。"
-  },
-  "TheRecordedPathsDoNotMatchTheCurrent": {
-    "ja": "移動記録のパスと現在の参照ルートが一致しません。{0}",
-    "en": "The recorded paths do not match the current reference root. {0}",
-    "zh-Hans": "移动记录中的路径与当前引用根目录不匹配。{0}"
   },
   "TheReferenceRootIDsContainADuplicate": {
     "ja": "参照ルートの識別子が重複しています。",

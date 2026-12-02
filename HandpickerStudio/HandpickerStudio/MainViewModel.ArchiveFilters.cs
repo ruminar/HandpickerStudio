@@ -35,9 +35,6 @@ internal sealed partial class MainViewModel
     public bool? ArchiveSourcesChecked => shownArchiveLabels.Count == 0 ? false :
         shownArchiveLabels.Count == ArchiveLabelsInProject.Length ? true : null;
     public bool ShowArchiveMarks => HasVisibleOutput && shownArchiveLabels.Count != 0;
-    internal string[] LegacyArchiveImages { get; private set; } = [];
-    public bool HasLegacyArchiveImages => LegacyArchiveImages.Length != 0;
-    public string LegacyArchiveNotice => UiText.Format("LegacyArchiveNotice", LegacyArchiveImages.Length);
 
     public string GalleryScopeCaption
     {
@@ -113,7 +110,7 @@ internal sealed partial class MainViewModel
         _ = ProjectGalleryAsync(preserveSelection: true);
     }
 
-    private void RefreshArchiveSources(string[] legacy)
+    private void RefreshArchiveSources()
     {
         bool reset = archiveFilterProject != selectedProject?.Id;
         archiveFilterProject = selectedProject?.Id;
@@ -133,12 +130,9 @@ internal sealed partial class MainViewModel
             .ToArray();
         shownArchiveLabels.Clear();
         shownArchiveLabels.UnionWith(ArchiveLabelsInProject.Where(label => label.IsShown).Select(label => label.Name));
-        LegacyArchiveImages = legacy;
         Changed(nameof(ArchiveLabelsInProject));
         Changed(nameof(OutputSourceCaption));
         Changed(nameof(ArchiveSourceCaption));
-        Changed(nameof(HasLegacyArchiveImages));
-        Changed(nameof(LegacyArchiveNotice));
         NotifyArchiveSources();
     }
 

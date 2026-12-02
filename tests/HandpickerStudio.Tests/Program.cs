@@ -139,11 +139,12 @@ try
     var restoreProgress = new List<ArchiveProgress>();
     ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, restoreCleanup,
         reportProgress: restoreProgress.Add);
-    Check(File.Exists(eligible), "existing receipt-based restore handles an approved move");
+    Check(File.Exists(eligible), "folder-based restore handles an approved move");
     Check(restoreProgress.SequenceEqual([
-        new(ArchiveProgressStage.ReadingRestoreHistory), new(ArchiveProgressStage.Restoring, 0, 1),
+        new(ArchiveProgressStage.ScanningRestoreFolders), new(ArchiveProgressStage.CheckingRestoreImages, 0, 1),
+        new(ArchiveProgressStage.CheckingRestoreImages, 1, 1), new(ArchiveProgressStage.Restoring, 0, 1),
         new(ArchiveProgressStage.Restoring, 1, 1, 1), new(ArchiveProgressStage.CleaningRestoreFolders)]),
-        "restore reports history reading, processed records, restored files and archive cleanup");
+        "restore reports scanning, checked images, restored files and archive cleanup");
     Check(restoreCleanup.Complete() is null, "restore cache cleanup succeeds");
     scanned = scanned with { ContentVersion = ImageVersion.Read(eligible) };
     using (var lockedRestored = File.Open(eligible, FileMode.Open, FileAccess.Read, FileShare.None))
@@ -171,6 +172,7 @@ try
     TestUnassignedArchive(temporary.CreateSubdirectory("Unassigned").FullName);
     TestUnfilteredArchive(temporary.CreateSubdirectory("Unfiltered").FullName);
     TestArchiveLabels(temporary.CreateSubdirectory("ArchiveLabels").FullName);
+    TestObsoleteArchiveRecords(temporary.CreateSubdirectory("ObsoleteArchiveRecords").FullName);
     TestRelabelDefaultArchive(temporary.CreateSubdirectory("RelabelDefaultArchive").FullName);
     TestArchiveFolderReuse(temporary.CreateSubdirectory("ArchiveFolderReuse").FullName);
     TestRestoreFolderReuse(temporary.CreateSubdirectory("RestoreFolderReuse").FullName);
@@ -272,46 +274,52 @@ static void TestRelabelDefaultArchive(string workspace)
     string unrecorded = Path.Combine(Path.GetDirectoryName(defaultMatch)!, "image_Known_unrecorded.jpg");
     File.Copy(defaultMatch, unrecorded);
     string newOutput = Save("image_Known_0003.jpg", "snow");
-    var plan = ArchiveHistory.PlanByComment([project], project, [], null, ["snow"], default, includeDefaultFromHistory: history);
+    var plan = ArchiveHistory.PlanByComment([project], project, [], null, ["snow"], default, includeDefault: true);
     Check(plan.Candidates.Select(item => item.Image.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase)
-        .SetEquals([defaultMatch, newOutput]), "including default finds matching Output and uniquely recorded default images only");
+        .SetEquals([defaultMatch, unrecorded, newOutput]), "including default finds matching Output and manually placed default images");
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: plan, label: " DEFAULT ");
     Check(File.Exists(defaultMatch) && !File.Exists(newOutput), "saving to default ignores candidates already in default");
 
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: plan, label: "Snow");
     string relabelled = ArchivedPath(Scan(), matching);
-    Check(!File.Exists(defaultMatch) && File.Exists(defaultOther) && File.Exists(defaultUnassigned) && File.Exists(unrecorded) &&
+    Check(!File.Exists(defaultMatch) && File.Exists(defaultOther) && File.Exists(defaultUnassigned) && !File.Exists(unrecorded) &&
         CatalogService.ReadImages(project, CatalogService.ReadCatalog([project], project, default), [], default)
             .Images.Single(item => item.FullPath == relabelled).ArchiveLabel == "Snow",
-        "relabel moves the confirmed default image and leaves other labels, unmatched and unrecorded images alone");
+        "relabel moves matching default images and leaves unmatched and unassigned images alone");
     File.WriteAllText(defaultMatch, "existing image");
-    var revert = ArchiveHistory.PlanLabelRestore(history, project, "Snow", default, returnToDefault: true);
+    var revert = ArchiveHistory.PlanLabelRestore(project, "Snow", default, returnToDefault: true);
     ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, null, restorePlan: revert);
     Check(File.Exists(relabelled) && File.ReadAllText(defaultMatch) == "existing image", "returning to default protects conflicting files");
     File.Delete(defaultMatch);
     Directory.CreateDirectory(Path.GetDirectoryName(matching)!);
     File.WriteAllText(matching, "existing Output image");
-    revert = ArchiveHistory.PlanLabelRestore(history, project, "Snow", default, returnToDefault: true);
+    revert = ArchiveHistory.PlanLabelRestore(project, "Snow", default, returnToDefault: true);
     ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, null, restorePlan: revert);
     Check(!File.Exists(relabelled) && File.Exists(defaultMatch) && File.ReadAllText(matching) == "existing Output image" &&
         Scan().Single(item => item.FullPath == defaultMatch).CheckpointPath == "Known.safetensors",
         "returning to default keeps ownership and preserves a conflicting Output file");
     File.Delete(matching);
-    var restore = ArchiveHistory.PlanLabelRestore(history, project, ArchiveLabels.Default, default);
-    restore = restore with { Candidates = restore.Candidates.Where(candidate => candidate.Receipt.OutputPath == matching).ToArray() };
+    var restore = ArchiveHistory.PlanLabelRestore(project, ArchiveLabels.Default, default);
+    string manualOutput = Path.Combine(output, "20200101", Path.GetFileName(unrecorded));
+    restore = restore with
+    {
+        Candidates = restore.Candidates.Where(candidate => candidate.Source.OutputPath == matching ||
+            candidate.Source.OutputPath == manualOutput).ToArray()
+    };
     ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, null, restorePlan: restore);
     Check(File.Exists(matching) && !File.Exists(defaultMatch), "an image returned to default still restores to its original Output path");
+    Check(File.Exists(manualOutput) && !File.Exists(unrecorded), "manually placed Archive images also return to Output by folder structure");
 
     var unknown = ArchiveHistory.PlanUnassignedByComment([project], project, [], [], ["snow"], default,
-        includeDefaultFromHistory: history);
+        includeDefault: true);
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: unknown, label: "Unassigned");
-    revert = ArchiveHistory.PlanLabelRestore(history, project, "Unassigned", default, returnToDefault: true);
+    revert = ArchiveHistory.PlanLabelRestore(project, "Unassigned", default, returnToDefault: true);
     ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, null, restorePlan: revert);
     Check(File.Exists(defaultUnassigned) && Scan().Single(item => item.FullPath == defaultUnassigned).CheckpointPath is null &&
-        ArchiveHistory.PlanLabelRestore(history, project, "DEFAULT", default, returnToDefault: true).Candidates.Length == 0,
+        ArchiveHistory.PlanLabelRestore(project, "DEFAULT", default, returnToDefault: true).Candidates.Length == 0,
         "returning to default preserves unassigned status and cannot move the default label into itself");
-    restore = ArchiveHistory.PlanLabelRestore(history, project, ArchiveLabels.Default, default);
-    restore = restore with { Candidates = restore.Candidates.Where(candidate => candidate.Receipt.OutputPath == unassigned).ToArray() };
+    restore = ArchiveHistory.PlanLabelRestore(project, ArchiveLabels.Default, default);
+    restore = restore with { Candidates = restore.Candidates.Where(candidate => candidate.Source.OutputPath == unassigned).ToArray() };
     ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, null, restorePlan: restore);
     Check(File.Exists(unassigned) && !File.Exists(defaultUnassigned), "relabelled unassigned image also restores to its original Output path");
 
@@ -328,6 +336,31 @@ static void TestRelabelDefaultArchive(string workspace)
     }
 }
 
+static void TestObsoleteArchiveRecords(string workspace)
+{
+    string history = Directory.CreateDirectory(Path.Combine(workspace, "archive-history")).FullName;
+    string project = Directory.CreateDirectory(Path.Combine(history, Guid.NewGuid().ToString("N"))).FullName;
+    string plain = Path.Combine(project, $"{Guid.NewGuid():N}.json");
+    string labelled = Path.Combine(project, $"label-{new string('A', 64)}-{Guid.NewGuid():N}.json");
+    string unrelated = Path.Combine(project, $"{Guid.NewGuid():N}.json");
+    string output = Path.Combine(workspace, "output", "image.jpg");
+    string archive = Path.Combine(workspace, "archive", "default", "image.jpg");
+    Directory.CreateDirectory(Path.GetDirectoryName(archive)!);
+    File.WriteAllText(archive, "image remains");
+    string record = System.Text.Json.JsonSerializer.Serialize(new
+    {
+        rootId = Guid.NewGuid(), archivePath = archive, outputPath = output,
+        outputLocation = Path.GetDirectoryName(output), archiveStamp = new { length = 13 }
+    });
+    File.WriteAllText(plain, record);
+    File.WriteAllText(labelled, record);
+    File.WriteAllText(unrelated, """{"keep":true}""");
+    Check(ArchiveHistory.RemoveObsoleteMoveRecords(history, default).Length == 0 &&
+        !File.Exists(plain) && !File.Exists(labelled) && File.Exists(unrelated) && File.ReadAllText(archive) == "image remains" &&
+        ArchiveHistory.RemoveObsoleteMoveRecords(history, default).Length == 0,
+        "obsolete move record cleanup preserves unrelated JSON and Archive files and can run again");
+}
+
 static void TestArchiveLabels(string workspace)
 {
     string models = Directory.CreateDirectory(Path.Combine(workspace, "Models")).FullName;
@@ -336,16 +369,14 @@ static void TestArchiveLabels(string workspace)
     var primary = Root("Primary");
     var secondary = Root("Secondary");
     var project = new Project(Guid.NewGuid(), "Archive labels", models, "", "", [primary, secondary]);
-    string receiptDirectory = Directory.CreateDirectory(Path.Combine(history, project.Id.ToString("N"))).FullName;
     string primaryArchive = ArchiveDirectory.GetPath(project.Id, primary);
     string oldAssigned = OldImage(primary, "Known-legacy", "image_Known_0001.jpg", "Known.safetensors");
     string oldUnassigned = OldImage(secondary, ArchiveDirectory.UnassignedFolderName, "image_Unknown_0001.jpg", null);
-    string unrecorded = OldImage(primary, "Loose", "without-receipt.jpg", null, record: false);
-    string retired = OldImage(primary, "★Retired", "retired.jpg", null, record: false);
+    string unrecorded = OldImage(primary, "Loose", "without-receipt.jpg", null);
+    string retired = OldImage(primary, "★Retired", "retired.jpg", null);
     var catalog = CatalogService.ReadCatalog([project], project, default);
     var scan = CatalogService.ReadImages(project, catalog, [], default);
-    Check(scan.Images.Length == 0 && scan.LegacyArchiveImages.ToHashSet(StringComparer.OrdinalIgnoreCase)
-        .SetEquals([oldAssigned, oldUnassigned, unrecorded]), "legacy detection excludes retired archives and keeps old images out of the label catalog");
+    Check(scan.Images.Length == 0, "legacy folders are omitted from the label catalog");
 
     string fantasy = Save(primary, "image_Known_0002.jpg", "fantasy");
     string secondFantasy = Save(secondary, "image_Known_0002.jpg", "fantasy");
@@ -356,6 +387,8 @@ static void TestArchiveLabels(string workspace)
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null);
     var unassigned = ArchiveHistory.PlanUnassigned([project], project, [], default);
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: unassigned, label: "fantasy");
+    Check(Directory.GetFiles(history, "*.json", SearchOption.AllDirectories).Length == 0,
+        "archiving no longer creates move records");
 
     scan = CatalogService.ReadImages(project, catalog, [], default);
     Check(scan.Images.Count(image => image.ArchiveLabel?.Equals("Fantasy", StringComparison.OrdinalIgnoreCase) == true &&
@@ -371,42 +404,23 @@ static void TestArchiveLabels(string workspace)
         (defaultImage with { ArchiveLabel = "e\u0301clair" }).ArchiveBadgeText == "e\u0301",
         "default has an empty badge and other labels use a full first text element");
 
-    var legacy = ArchiveHistory.PlanLegacyRestore(history, project, scan.LegacyArchiveImages, default);
-    Check(legacy.Candidates.Length == 2 && legacy.Warnings.Length == 1, "legacy migration includes recorded images across roots and reports unrecorded images");
-    ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, null, restorePlan: legacy);
-    Check(!File.Exists(oldAssigned) && !File.Exists(oldUnassigned) && File.Exists(retired) && File.Exists(unrecorded) &&
-        File.Exists(Path.Combine(primary.OutputPath, "20200101", "image_Known_0001.jpg")) &&
-        File.Exists(Path.Combine(secondary.OutputPath, "20200101", "image_Unknown_0001.jpg")) &&
-        !File.Exists(fantasy) && !File.Exists(secondFantasy), "legacy restore returns old images to Output without touching labelled or retired images");
-
-    string[] flatReceipts = Directory.GetFiles(receiptDirectory, "*.json").Select(path =>
-    {
-        string oldPath = Path.Combine(receiptDirectory, $"{Guid.NewGuid():N}.json");
-        File.Move(path, oldPath);
-        return oldPath;
-    }).ToArray();
+    string unrelatedPath = defaultImage.FullPath;
     var checkingRestore = new List<ArchiveProgress>();
-    var labelRestore = ArchiveHistory.PlanLabelRestore(history, project, "FANTASY", default, checkingRestore.Add);
-    Check(labelRestore.Candidates.Length == 3, "label restore counts assigned and unassigned records across all roots");
-    Check(checkingRestore.Contains(new ArchiveProgress(ArchiveProgressStage.IndexingRestoreHistory, 4, 4)) &&
-        flatReceipts.All(path => !File.Exists(path)) && Directory.GetFiles(receiptDirectory, "*.json").Length == 4,
-        "existing receipts are organized once and stay readable by older versions");
-    string unrelated = Directory.GetFiles(receiptDirectory, "*.json").Single(path => !labelRestore.Candidates.Any(candidate => candidate.ReceiptPath == path));
-    using (File.Open(unrelated, FileMode.Open, FileAccess.Read, FileShare.None))
+    ArchiveHistory.ArchiveRestorePlan labelRestore;
+    using (File.Open(unrelatedPath, FileMode.Open, FileAccess.Read, FileShare.None))
     {
-        checkingRestore.Clear();
-        labelRestore = ArchiveHistory.PlanLabelRestore(history, project, "Fantasy", default, checkingRestore.Add);
+        labelRestore = ArchiveHistory.PlanLabelRestore(project, "FANTASY", default, checkingRestore.Add);
         Check(labelRestore.Candidates.Length == 3 && labelRestore.Warnings.Length == 0 &&
-            checkingRestore.All(progress => progress.Stage != ArchiveProgressStage.IndexingRestoreHistory) &&
-            checkingRestore[^1] == new ArchiveProgress(ArchiveProgressStage.CheckingRestoreHistory, 3, 3),
-            "label restore checks only the requested label without opening unrelated receipts");
+            checkingRestore[^1] == new ArchiveProgress(ArchiveProgressStage.CheckingRestoreImages, 3, 3),
+            "label restore checks only files under the selected label");
     }
     string late = Save(primary, "image_Known_0004.jpg", "fantasy");
     plan = ArchiveHistory.PlanByComment([project], project, [], null, ["fantasy"], default);
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: plan, label: "Fantasy");
     ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, null, restorePlan: labelRestore);
     Check(File.Exists(fantasy) && File.Exists(secondFantasy) && File.Exists(unknown) && !File.Exists(portrait) && !File.Exists(late) &&
-        !Directory.Exists(Path.Combine(ArchiveDirectory.GetPath(project.Id, secondary), "Fantasy")),
+        !Directory.Exists(Path.Combine(ArchiveDirectory.GetPath(project.Id, secondary), "Fantasy")) &&
+        new[] { oldAssigned, oldUnassigned, retired, unrecorded }.All(File.Exists),
         "confirmed label restore keeps other labels and late moves out of scope and prunes empty label folders");
 
     bool refused = false;
@@ -422,10 +436,11 @@ static void TestArchiveLabels(string workspace)
     }
 
     var owner = catalog.Checkpoints.Single();
-    Check(ImageOperations.FindArchiveFolders(owner, primary).Count() == 2, "retirement finds the checkpoint in every label");
+    Check(ImageOperations.FindArchiveFolders(owner, primary).Count(folder =>
+        ArchiveLabels.IsLabelFolder(Path.GetDirectoryName(folder)!)) == 2, "retirement finds the checkpoint in every label");
     ImageOperations.MarkArchive(owner, null);
     Check(!ImageOperations.FindArchiveFolders(owner, primary).Any() &&
-        ArchiveHistory.PlanLabelRestore(history, project, "Fantasy", default).Candidates.Length == 0 &&
+        ArchiveHistory.PlanLabelRestore(project, "Fantasy", default).Candidates.Length == 0 &&
         Directory.GetDirectories(Path.Combine(primaryArchive, "Fantasy"), "★*").Length == 1,
         "retirement preserves the label and excludes starred images from restoration");
 
@@ -441,7 +456,7 @@ static void TestArchiveLabels(string workspace)
         return path;
     }
 
-    string OldImage(ImageRoot root, string folder, string name, string? checkpoint, bool record = true)
+    string OldImage(ImageRoot root, string folder, string name, string? checkpoint)
     {
         string archive = ArchiveDirectory.GetPath(project.Id, root);
         string dest = Path.Combine(archive, folder, "20200101", name);
@@ -451,14 +466,6 @@ static void TestArchiveLabels(string workspace)
         if (checkpoint is not null)
             File.WriteAllText(Path.Combine(archive, folder, ArchiveDirectory.CheckpointOwnerFileName),
                 System.Text.Json.JsonSerializer.Serialize(new { checkpointRelativePath = checkpoint }));
-        if (record)
-        {
-            using var file = VerifiedFile.Open(dest, archive);
-            var receipt = new ArchiveHistory.Receipt(root.Id, checkpoint, output, dest,
-                CatalogService.ResolveExistingDirectory(root.OutputPath), file.Stamp);
-            File.WriteAllText(Path.Combine(receiptDirectory, $"{Guid.NewGuid():N}.json"),
-                System.Text.Json.JsonSerializer.Serialize(receipt, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
-        }
         return dest;
     }
 }
@@ -599,21 +606,21 @@ static void TestUnassignedArchive(string workspace)
         JpegComments.ReadImage(project, archived, default) == "match", "the archived image remains visible and searchable in the unassigned list");
     ArchiveHistory.Run(history, projects, project, [], new(StringComparer.Ordinal) { "Known.safetensors" },
         true, (_, _) => true, null);
-    Check(File.Exists(known) && File.Exists(destination) && !File.Exists(retired), "Checkpoint-only restore leaves unassigned receipts alone");
+    Check(File.Exists(known) && File.Exists(destination) && !File.Exists(retired), "Checkpoint-only restore leaves unassigned images alone");
 
-    var restorePlan = ArchiveHistory.PlanUnassignedRestore(history, project, default);
-    Check(restorePlan.Candidates.Select(candidate => candidate.Receipt.ArchivePath).SequenceEqual([destination]) &&
-        restorePlan.Candidates.Single().Root.OutputPath == output, "right-click restore counts only recorded, restorable unassigned files");
+    var restorePlan = ArchiveHistory.PlanUnassignedRestore(project, default);
+    Check(restorePlan.Candidates.Select(candidate => candidate.Source.FullPath).SequenceEqual([destination]) &&
+        restorePlan.Candidates.Single().Root.OutputPath == output, "right-click restore leaves conflicting Output files out of the plan");
     ArchiveHistory.Run(history, projects, project, [], new(StringComparer.Ordinal) { "Known.safetensors" }, false, (_, _) => true, null);
     var latePlan = ArchiveHistory.PlanUnassignedByComment(projects, project, [],
         listing.Where(image => image.FullPath == hidden).ToArray(), ["match"], default);
     ArchiveHistory.Run(history, projects, project, [], null, false, (_, _) => true, null, plan: latePlan);
     ArchiveHistory.Run(history, projects, project, [], null, true, (_, _) => true, null, restorePlan: restorePlan);
     Check(File.Exists(retired) && !File.Exists(known) && !File.Exists(hidden) && File.Exists(occupied),
-        "right-click restore leaves Checkpoint archives, newly archived files and files without receipts untouched");
+        "right-click restore leaves Checkpoint archives, late files and conflicts untouched");
 
-    var fixedRestore = ArchiveHistory.PlanUnassignedRestore(history, project, default);
-    string lateDestination = fixedRestore.Candidates.Single().Receipt.ArchivePath;
+    var fixedRestore = ArchiveHistory.PlanUnassignedRestore(project, default);
+    string lateDestination = fixedRestore.Candidates.Single().Source.FullPath;
     string differentFile = Path.Combine(workspace, "different.jpg");
     File.Copy(lateDestination, differentFile);
     File.SetLastWriteTimeUtc(differentFile, File.GetLastWriteTimeUtc(lateDestination));

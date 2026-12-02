@@ -5,7 +5,7 @@ namespace HandpickerStudio;
 internal enum ArchiveProgressStage
 {
     Scanning, Checking, Rescanning, Moving, CleaningFolders,
-    ReadingRestoreHistory, IndexingRestoreHistory, CheckingRestoreHistory, Restoring, CleaningRestoreFolders
+    ScanningRestoreFolders, CheckingRestoreImages, Restoring, CleaningRestoreFolders
 }
 
 internal readonly record struct ArchiveProgress(ArchiveProgressStage Stage, int Processed = 0, int Total = 0, int Moved = 0)

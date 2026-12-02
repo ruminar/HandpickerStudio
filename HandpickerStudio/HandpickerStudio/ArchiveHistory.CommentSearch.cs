@@ -3,7 +3,7 @@ using System.IO;
 namespace HandpickerStudio;
 
 internal sealed record ArchiveCandidate(ImageEntry Image, FileStamp Stamp, string? CheckpointFile, OutputFolder Output,
-    ArchiveHistory.RestoreCandidate? PreviousMove = null);
+    ArchiveHistory.ArchiveSource? SourceArchive = null);
 
 internal sealed record CommentArchivePlan(Guid ProjectId, ArchiveCandidate[] Candidates, string[] Warnings, bool UnassignedOnly)
 {
@@ -15,34 +15,32 @@ internal static partial class ArchiveHistory
 {
     internal static CommentArchivePlan PlanByComment(Project[] projects, Project project, HeldLabel[] holds,
         string? checkpointPath, string[] terms, CancellationToken token, PreviewCache? cache = null,
-        Action<ArchiveProgress>? reportProgress = null, string? includeDefaultFromHistory = null) =>
+        Action<ArchiveProgress>? reportProgress = null, bool includeDefault = false) =>
         PlanArchive(projects, project, holds, checkpointPath, false, displayedUnassigned: null, terms, token, cache,
-            reportProgress, includeDefaultFromHistory);
+            reportProgress, includeDefault);
 
     internal static CommentArchivePlan PlanUnassignedByComment(Project[] projects, Project project, HeldLabel[] holds,
         ImageEntry[] displayed, string[] terms, CancellationToken token, PreviewCache? cache = null,
-        Action<ArchiveProgress>? reportProgress = null, string? includeDefaultFromHistory = null) =>
+        Action<ArchiveProgress>? reportProgress = null, bool includeDefault = false) =>
         PlanArchive(projects, project, holds, checkpointPath: null, true,
             displayed.Where(IsUnassignedOutput).Select(image => image.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase),
-            terms, token, cache, reportProgress, includeDefaultFromHistory);
+            terms, token, cache, reportProgress, includeDefault);
 
     internal static CommentArchivePlan PlanUnassigned(Project[] projects, Project project, HeldLabel[] holds, CancellationToken token) =>
         PlanArchive(projects, project, holds, checkpointPath: null, true, displayedUnassigned: null, [], token, cache: null, reportProgress: null);
 
     private static CommentArchivePlan PlanArchive(Project[] projects, Project project, HeldLabel[] holds,
         string? checkpointPath, bool unassignedOnly, HashSet<string>? displayedUnassigned, string[] terms, CancellationToken token,
-        PreviewCache? cache, Action<ArchiveProgress>? reportProgress, string? includeDefaultFromHistory = null)
+        PreviewCache? cache, Action<ArchiveProgress>? reportProgress, bool includeDefault = false)
     {
-        if (displayedUnassigned is { Count: 0 } && includeDefaultFromHistory is null)
+        if (displayedUnassigned is { Count: 0 } && !includeDefault)
             return new(project.Id, [], [], unassignedOnly);
 
         reportProgress?.Invoke(new(ArchiveProgressStage.Scanning));
-        var (catalog, scan) = ScanForArchive(projects, project, holds, token, includeDefaultFromHistory is not null);
+        var (catalog, scan) = ScanForArchive(projects, project, holds, token, includeDefault);
         var checkpoints = EligibleCheckpoints(catalog, checkpointPath is null ? null : new(StringComparer.Ordinal) { checkpointPath });
         var candidates = new List<ArchiveCandidate>();
         var warnings = catalog.Warnings.Concat(scan.Warnings).Distinct().ToList();
-        var defaultMoves = includeDefaultFromHistory is not null && scan.Images.Any(image => image.FromArchive)
-            ? ReadDefaultMoves(includeDefaultFromHistory, project.Id, warnings, token) : null;
         bool filterByComment = terms.Length != 0;
         int unreadable = 0;
         var today = DateOnly.FromDateTime(DateTime.Today);
@@ -63,25 +61,20 @@ internal static partial class ArchiveHistory
 
             try
             {
-                RestoreCandidate? previousMove = null;
+                ArchiveSource? sourceArchive = null;
                 string output = image.Root.OutputPath;
                 string source = output;
                 if (fromDefault)
                 {
-                    if (defaultMoves?.GetValueOrDefault(image.FullPath) is not { } move ||
-                        move.Receipt.RootId != image.Root.Id || move.Receipt.CheckpointPath != image.CheckpointPath)
+                    sourceArchive = ReadArchiveSource(project, image.Root, image.FullPath);
+                    if (sourceArchive.CheckpointPath != image.CheckpointPath)
                     {
                         unreadable++;
                         continue;
                     }
-                    var (archive, location) = ValidateRestoreLocation(project, image.Root, move.Receipt);
-                    string archiveRelative = image.RelativePath.Split('/', 3)[2].Replace('/', Path.DirectorySeparatorChar);
-                    if (!Path.GetRelativePath(output, move.Receipt.OutputPath).Equals(archiveRelative, StringComparison.OrdinalIgnoreCase))
-                        throw new IOException(UiText.Get("TheRecordedPathsDoNotMatchTheCurrent"));
-                    previousMove = new(move.Path, move.Receipt, image.Root, location);
-                    source = archive;
+                    source = sourceArchive.ArchiveRoot;
                 }
-                using var file = VerifiedFile.Open(image.FullPath, source, previousMove?.Receipt.ArchiveStamp);
+                using var file = VerifiedFile.Open(image.FullPath, source);
                 var stamp = file.Stamp;
                 if (!fromDefault && !HasArchiveWriteTime(stamp, today))
                     continue;
@@ -93,40 +86,15 @@ internal static partial class ArchiveHistory
                     if (!JpegComments.Matches(comment, terms))
                         continue;
                 }
-                candidates.Add(new(image, stamp, checkpoint?.FullPath, catalog.OutputFolders[output], previousMove));
+                candidates.Add(new(image, stamp, checkpoint?.FullPath, catalog.OutputFolders[output], sourceArchive));
             }
-            catch (Exception error) when (JpegComments.IsReadError(error)) { unreadable++; }
+            catch (Exception error) when (IsFileError(error) || JpegComments.IsReadError(error)) { unreadable++; }
         }
 
         reportProgress?.Invoke(new(ArchiveProgressStage.Checking, scan.Images.Length, scan.Images.Length));
         if (unreadable > 0)
             warnings.Add(UiText.Format(filterByComment ? "JpegCommentsUnreadable" : "ArchiveImagesUnreadable", unreadable));
         return new(project.Id, candidates.ToArray(), warnings.ToArray(), unassignedOnly);
-    }
-
-    private static Dictionary<string, (string Path, Receipt Receipt)?> ReadDefaultMoves(string historyBase, Guid projectId,
-        List<string> warnings, CancellationToken token)
-    {
-        var moves = new Dictionary<string, (string Path, Receipt Receipt)?>(StringComparer.OrdinalIgnoreCase);
-        string history = Path.Combine(historyBase, projectId.ToString("N"));
-        if (!ArchiveDirectory.RequireManagedDirectory(historyBase) || !ArchiveDirectory.RequireManagedDirectory(history))
-            return moves;
-        string prefix = ReceiptPrefix(ArchiveLabels.Default);
-        foreach (string path in Directory.EnumerateFiles(history, "*.json"))
-        {
-            token.ThrowIfCancellationRequested();
-            if (HasReceiptPrefix(path) && !Path.GetFileName(path).StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                continue;
-            try
-            {
-                var receipt = ReadReceipt(path, history);
-                if (string.Equals(receipt.ArchiveLabel, ArchiveLabels.Default, StringComparison.OrdinalIgnoreCase) &&
-                    !string.IsNullOrEmpty(receipt.ArchivePath) && !moves.TryAdd(receipt.ArchivePath, (path, receipt)))
-                    moves[receipt.ArchivePath] = null;
-            }
-            catch (Exception error) when (IsFileError(error)) { warnings.Add(error.Message); }
-        }
-        return moves;
     }
 
     internal static bool IsDefaultArchive(ImageEntry image) => image.FromArchive &&

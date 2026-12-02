@@ -149,9 +149,6 @@
                         Visibility="{Binding HasWarnings, Converter={StaticResource BooleanVisibility}}" />
                 <Button DockPanel.Dock="Left" Content="{loc:Text NameConflicts}" Click="ShowCollisions" Foreground="{DynamicResource WarningBrush}"
                         Visibility="{Binding HasCollisions, Converter={StaticResource BooleanVisibility}}" />
-                <Button DockPanel.Dock="Left" Content="{Binding LegacyArchiveNotice}" Click="RestoreLegacyArchive" Margin="8,0,0,0"
-                        Foreground="{DynamicResource WarningBrush}"
-                        Visibility="{Binding HasLegacyArchiveImages, Converter={StaticResource BooleanVisibility}}" />
                 <Grid HorizontalAlignment="Right" VerticalAlignment="Center" TextElement.Foreground="{DynamicResource SecondaryTextBrush}">
                     <TextBlock Text="{Binding GalleryActivityText}"
                                Visibility="{Binding HasGalleryActivity, Converter={StaticResource BooleanVisibility}}" />

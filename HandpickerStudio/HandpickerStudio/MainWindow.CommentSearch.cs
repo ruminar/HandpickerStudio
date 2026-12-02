@@ -270,7 +270,7 @@ public partial class MainWindow
             if (!ConfirmCommentArchive(title, message, withDefault, hasOutput: true, out label, out includeDefault) || !StillApplicable())
                 return;
         }
-        string? history = (projectWide ? includeDefault : hasDefault) ? WorkspacePaths.ArchiveHistoryPath : null;
+        bool scanDefault = projectWide ? includeDefault : hasDefault;
 
         using var preparation = CancellationTokenSource.CreateLinkedTokenSource(windowLifetime.Token);
         bool progressFinished = false;
@@ -288,9 +288,9 @@ public partial class MainWindow
             {
                 plan = await Task.Run(() => unassigned
                     ? ArchiveHistory.PlanUnassignedByComment(projects, project, holds, displayedImages, terms,
-                        preparation.Token, cache, reportProgress, history)
+                        preparation.Token, cache, reportProgress, scanDefault)
                     : ArchiveHistory.PlanByComment(projects, project, holds, projectWide ? null : displayed, terms,
-                        preparation.Token, cache, reportProgress, history),
+                        preparation.Token, cache, reportProgress, scanDefault),
                     preparation.Token);
                 preparation.Token.ThrowIfCancellationRequested();
             }
@@ -320,7 +320,7 @@ public partial class MainWindow
             if (!projectWide)
             {
                 SetCommentArchiveProgress(null);
-                var outputPlan = plan with { Candidates = plan.Candidates.Where(item => item.PreviousMove is null).ToArray() };
+                var outputPlan = plan with { Candidates = plan.Candidates.Where(item => item.SourceArchive is null).ToArray() };
                 int defaultCount = plan.Candidates.Length - outputPlan.Candidates.Length;
                 string message = ConfirmCandidates(outputPlan);
                 string? withDefault = defaultCount == 0 ? null :
