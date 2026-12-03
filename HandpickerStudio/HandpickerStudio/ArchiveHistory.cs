@@ -200,7 +200,8 @@ internal static partial class ArchiveHistory
                 int matched = matchedByRule.GetValueOrDefault(rule.Id);
                 int moved = movedByRule.GetValueOrDefault(rule.Id);
                 int failed = failedByRule.GetValueOrDefault(rule.Id);
-                result.RuleResults.Add(UiText.Format("ArchiveRuleExecutionResult", rule.Name, matched, moved, matched - moved - failed, failed));
+                result.RuleResults.Add(UiText.Format("ArchiveRuleExecutionResult", $"{rule.Label} · {rule.Conditions}",
+                    matched, moved, matched - moved - failed, failed));
             }
         }
         if (automaticRules is not null && unmatched > 0)

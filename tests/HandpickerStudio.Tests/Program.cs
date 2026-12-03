@@ -364,9 +364,9 @@ static void TestObsoleteArchiveRecords(string workspace)
 
 static void TestArchiveRules(string workspace)
 {
-    var snow = new ArchiveRule(Guid.NewGuid(), "Snow", true, ["snow"], false, "Snow");
-    var portrait = new ArchiveRule(Guid.NewGuid(), "Portrait", true, ["portrait"], false, "Portrait");
-    var toDefault = new ArchiveRule(Guid.NewGuid(), "Default", true, ["seed"], false, ArchiveLabels.Default);
+    var snow = new ArchiveRule(Guid.NewGuid(), true, ["snow"], false, "Snow");
+    var portrait = new ArchiveRule(Guid.NewGuid(), true, ["portrait"], false, "Portrait");
+    var toDefault = new ArchiveRule(Guid.NewGuid(), true, ["seed"], false, ArchiveLabels.Default);
     int reads = 0;
     Check(ArchiveHistory.FirstMatchingRule([portrait, snow], false, true, () =>
     {
@@ -393,6 +393,23 @@ static void TestArchiveRules(string workspace)
     catch (IOException) { conflictDetected = true; }
     Check(conflictDetected && store.Load().Document.ForProject(project.Id).Rules.Length == 2,
         "concurrent rule changes preserve the saved settings");
+    string legacyPath = Path.Combine(workspace, "legacy-archive-rules.json");
+    string legacyJson = $$"""
+        {"version":1,"projects":[{"projectId":"{{project.Id}}","rules":[
+          {"id":"{{snow.Id}}","name":"Legacy display name","enabled":true,"terms":["snow"],"matchAll":false,"label":"Snow"}
+        ]}]}
+        """;
+    File.WriteAllText(legacyPath, legacyJson);
+    var legacyStore = new ArchiveRulesStore(legacyPath);
+    var legacy = legacyStore.Load();
+    Check(legacy.Document.ForProject(project.Id).Rules[0] is { Label: "Snow", IncludeDefault: false },
+        "legacy rules use the saved destination and default to Output");
+    var sameLabel = portrait with { Label = snow.Label, IncludeDefault = true };
+    legacyStore.Save(legacy, new(project.Id, [snow, sameLabel]));
+    Check(legacyStore.Load().Document.ForProject(project.Id).Rules is [var firstSaved, var secondSaved] &&
+        firstSaved.Label == secondSaved.Label && firstSaved.Id != secondSaved.Id &&
+        !firstSaved.IncludeDefault && secondSaved.IncludeDefault && !File.ReadAllText(legacyPath).Contains("\"name\""),
+        "duplicate labels retain distinct rule IDs and per-rule options without saving legacy names");
 
     string both = Save("image_Known_0001.jpg", "snow, portrait");
     string replaced = Save("image_Known_0002.jpg", "portrait");
@@ -412,19 +429,21 @@ static void TestArchiveRules(string workspace)
 
     string seed = Save("image_Known_0005.jpg", "seed, snow");
     var runRules = new[] { toDefault, snow, portrait };
-    var firstRun = ArchiveHistory.PlanByRules([project], project, [], null, runRules, default, includeDefault: true);
+    var firstRun = ArchiveHistory.PlanByRules([project], project, [], null, runRules, default);
     Check(firstRun.Candidates.Single(candidate => candidate.Image.FullPath == seed).Rule?.Id == toDefault.Id,
-        "including default still allows an Output image to be sent to default");
+        "a sorting rule can send Output to default");
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: firstRun);
     string defaultPath = Directory.GetFiles(Path.Combine(ArchiveDirectory.GetPath(project.Id, root), ArchiveLabels.Default),
         Path.GetFileName(seed), SearchOption.AllDirectories).Single();
     var withoutDefault = ArchiveHistory.PlanByRules([project], project, [], null, runRules, default);
     Check(withoutDefault.Candidates.All(candidate => candidate.SourceArchive is null) && File.Exists(defaultPath),
         "default images are excluded unless the run opts in");
-    var withDefault = ArchiveHistory.PlanByRules([project], project, [], null, runRules, default, includeDefault: true);
+    var higherPriority = snow with { Id = Guid.NewGuid() };
+    var withDefault = ArchiveHistory.PlanByRules([project], project, [], null,
+        [toDefault with { IncludeDefault = true }, higherPriority, snow with { IncludeDefault = true }, portrait], default);
     var fromDefault = withDefault.Candidates.Single(candidate => candidate.Image.FullPath == defaultPath);
     Check(fromDefault.SourceArchive is not null && fromDefault.Rule?.Id == snow.Id,
-        "default images can match lower-priority rules that move them to a different label");
+        "default images skip rules without opt-in and rules whose destination is default");
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: withDefault);
     Check(!File.Exists(defaultPath) && Directory.GetFiles(snowFolder, Path.GetFileName(seed), SearchOption.AllDirectories).Length == 1,
         "an approved run can move a default image directly to its new label");

@@ -65,12 +65,16 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         !HasVisibleOutput && ArchiveSourcesChecked == false ? UiText.Get("NoGallerySourcesSelected") :
         selectedCheckpoint is null && !showingUnresolved ? UiText.Get("SelectACheckpointFromTheListOnThe") : UiText.Get("NoImagesToDisplay");
 
+    internal Func<bool>? ConfirmProjectChange { get; set; }
+
     public Project? SelectedProject
     {
         get => selectedProject;
         set
         {
             if (updatingProjects || ReferenceEquals(value, selectedProject))
+                return;
+            if (value?.Id != selectedProject?.Id && ConfirmProjectChange?.Invoke() == false)
                 return;
 
             selectedProject = value;
@@ -103,8 +107,12 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         return settings.MainWindowPlacement;
     }
 
-    internal bool SavePlacement(MainWindowPlacement placement) =>
-        settings.MainWindowPlacement == placement || TrySave(settings with { MainWindowPlacement = placement });
+    internal double ArchiveRulesListShare => settings.ArchiveRulesListShare is double share && double.IsFinite(share)
+        ? Math.Clamp(share, .05, .95) : .55;
+
+    internal bool SavePlacement(MainWindowPlacement placement, double archiveRulesListShare) =>
+        settings.MainWindowPlacement == placement && settings.ArchiveRulesListShare == archiveRulesListShare ||
+        TrySave(settings with { MainWindowPlacement = placement, ArchiveRulesListShare = archiveRulesListShare });
 
     public async Task InitializeAsync()
     {
@@ -124,6 +132,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
 
     public async Task<bool> SetProjectAsync(Project project, bool? autoArchive = null)
     {
+        if (project.Id != selectedProject?.Id && ConfirmProjectChange?.Invoke() == false)
+            return false;
         Project[] projects = settings.Projects.Any(item => item.Id == project.Id)
             ? settings.Projects.Select(item => item.Id == project.Id ? project : item).ToArray()
             : [.. settings.Projects, project];
@@ -146,6 +156,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
 
     public async Task RemoveProjectAsync(Project project)
     {
+        if (project.Id == selectedProject?.Id && ConfirmProjectChange?.Invoke() == false)
+            return;
         Project[] projects = settings.Projects.Where(item => item.Id != project.Id).ToArray();
         Project? next = projects.FirstOrDefault();
         if (!TrySave(settings with { Projects = projects, SelectedProjectId = next?.Id,

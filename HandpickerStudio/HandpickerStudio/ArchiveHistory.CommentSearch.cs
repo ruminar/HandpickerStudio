@@ -32,11 +32,11 @@ internal static partial class ArchiveHistory
 
     internal static CommentArchivePlan PlanByRules(Project[] projects, Project project, HeldLabel[] holds,
         string? checkpointPath, ArchiveRule[] rules, CancellationToken token, PreviewCache? cache = null,
-        Action<ArchiveProgress>? reportProgress = null, bool includeDefault = false)
+        Action<ArchiveProgress>? reportProgress = null)
     {
         var active = rules.Where(rule => rule.Enabled).Select(rule => rule.Normalize()).ToArray();
         return PlanArchive(projects, project, holds, checkpointPath, false, displayedUnassigned: null, [], token, cache,
-            reportProgress, includeDefault, active);
+            reportProgress, active.Any(rule => rule.CanIncludeDefault), active);
     }
 
     private static CommentArchivePlan PlanArchive(Project[] projects, Project project, HeldLabel[] holds,
@@ -137,7 +137,7 @@ internal static partial class ArchiveHistory
         string? comment = null;
         foreach (var rule in rules)
         {
-            if (fromDefault && rule.Label == ArchiveLabels.Default)
+            if (fromDefault && !rule.CanIncludeDefault)
                 continue;
             if (rule.MatchAll)
                 return rule;

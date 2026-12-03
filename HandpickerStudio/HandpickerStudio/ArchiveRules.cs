@@ -1,20 +1,28 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace HandpickerStudio;
 
-internal sealed record ArchiveRule(Guid Id, string Name, bool Enabled, string[] Terms, bool MatchAll, string Label)
+internal sealed record ArchiveRule(Guid Id, bool Enabled, string[] Terms, bool MatchAll, string Label, bool IncludeDefault = false)
 {
+    [JsonIgnore]
+    internal string Conditions => MatchAll ? UiText.Get("ArchiveRuleAllImages") :
+        string.Join(" & ", Terms.Select(term => term.Trim()).Where(term => term.Length != 0));
+
+    [JsonIgnore]
+    internal bool CanIncludeDefault => IncludeDefault && Label != ArchiveLabels.Default;
+
     internal ArchiveRule Normalize()
     {
-        if (Id == Guid.Empty || string.IsNullOrWhiteSpace(Name) || Terms is null || Terms.Any(term => term is null))
-            throw new ArgumentException(UiText.Get("ArchiveRuleNeedsName"));
+        if (Id == Guid.Empty || Terms is null || Terms.Any(term => term is null))
+            throw new ArgumentException(UiText.Get("ArchiveRulesInvalid"));
         var terms = Terms.Select(term => term.Trim()).Where(term => term.Length != 0)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (Enabled && !MatchAll && terms.Length == 0)
             throw new ArgumentException(UiText.Get("ArchiveRuleNeedsConditions"));
         string label = ArchiveLabels.Normalize(Label);
-        return this with { Name = Name.Trim(), Terms = terms, Label = label };
+        return this with { Terms = terms, Label = label };
     }
 }
 

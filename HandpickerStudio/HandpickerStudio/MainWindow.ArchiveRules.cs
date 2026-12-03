@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -9,12 +10,12 @@ namespace HandpickerStudio;
 
 public partial class MainWindow
 {
-    private static readonly char[] RuleLineBreaks = ['\r', '\n'];
+    private static readonly string[] RuleLineBreaks = ["\r\n", "\r", "\n"];
     private readonly ArchiveRulesStore archiveRulesStore = new(WorkspacePaths.ArchiveRulesPath, readOnly: App.IsProbe);
-    private readonly Dictionary<Guid, RuleDraft> archiveRuleDrafts = [];
     private RuleDraft? archiveRuleDraft;
-    private Guid? editingArchiveRule;
-    private bool editingNewArchiveRule;
+    private bool loadingArchiveRuleEditor;
+    private bool savingArchiveRules;
+    private bool confirmingArchiveRuleChanges;
     private Point ruleDragStart;
     private RuleRecording? archiveRuleRecording;
 
@@ -26,54 +27,75 @@ public partial class MainWindow
     private sealed class RuleDraft(ProjectArchiveRules saved)
     {
         internal ProjectArchiveRules Saved { get; set; } = saved;
-        internal ObservableCollection<ArchiveRule> Rules { get; } = new(saved.Rules);
+        internal ObservableCollection<RuleRow> Rules { get; } = new(saved.Rules.Select(rule => new RuleRow(rule)));
         internal bool Dirty { get; set; }
+        internal string? Error { get; set; }
+    }
+
+    private sealed class RuleRow(ArchiveRule rule) : INotifyPropertyChanged
+    {
+        internal ArchiveRule Rule { get; private set; } = rule;
+        public bool Enabled => Rule.Enabled;
+        public string Label => string.IsNullOrWhiteSpace(Rule.Label) ? ArchiveLabels.Default : Rule.Label.Trim();
+        public string Conditions => Rule.Conditions;
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        internal void Update(ArchiveRule value)
+        {
+            Rule = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+        }
     }
 
     private void InitializeArchiveRules()
     {
-        ImageFilterTabs.SelectionChanged += (_, e) =>
-        {
-            if (ReferenceEquals(e.OriginalSource, ImageFilterTabs) && ArchiveRulesTab.IsSelected)
-                RefreshArchiveRulesTab();
-        };
+        viewModel.ConfirmProjectChange = ConfirmArchiveRuleChanges;
         viewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MainViewModel.SelectedProject))
             {
                 if (archiveRuleRecording is { } recording && viewModel.Projects.All(project => project.Id != recording.ProjectId))
                     archiveRuleRecording = null;
-                ArchiveRuleIncludeDefault.IsChecked = false;
-                HideArchiveRuleEditor();
+                if (archiveRuleDraft?.Saved.ProjectId != viewModel.SelectedProject?.Id)
+                    ResetArchiveRulesTab();
                 if (ArchiveRulesTab.IsSelected)
-                    RefreshArchiveRulesTab();
+                    LoadArchiveRules();
+                else
+                    RefreshArchiveRuleRunOptions();
             }
+        };
+        ImageFilterTabs.SelectionChanged += (_, e) =>
+        {
+            if (ReferenceEquals(e.OriginalSource, ImageFilterTabs) && ArchiveRulesTab.IsSelected)
+                LoadArchiveRules();
         };
     }
 
     private void LoadArchiveRulesTab(object sender, RoutedEventArgs e)
     {
         if (ArchiveRulesTab.IsSelected)
-            RefreshArchiveRulesTab();
+            LoadArchiveRules();
     }
 
-    private void RefreshArchiveRulesTab()
+    private void ResetArchiveRulesTab()
     {
         archiveRuleDraft = null;
+        ArchiveRulesList.ItemsSource = null;
+        ArchiveRulesNotice.Text = "";
+    }
+
+    private void LoadArchiveRules()
+    {
         try
         {
-            if (viewModel.SelectedProject is { } project)
+            if (archiveRuleDraft is null && viewModel.SelectedProject is { } project)
             {
-                if (!archiveRuleDrafts.TryGetValue(project.Id, out var draft) || !draft.Dirty && editingArchiveRule is null)
-                    archiveRuleDrafts[project.Id] = draft = new(archiveRulesStore.Load().Document.ForProject(project.Id));
-                archiveRuleDraft = draft;
+                archiveRuleDraft = new(archiveRulesStore.Load().Document.ForProject(project.Id));
+                ArchiveRulesList.ItemsSource = archiveRuleDraft.Rules;
             }
-            ArchiveRulesNotice.Text = archiveRuleDraft?.Dirty == true ? UiText.Get("ArchiveRulesUnsaved") : "";
         }
         catch (Exception error) when (IsOperationError(error)) { ArchiveRulesNotice.Text = error.Message; }
-
-        ArchiveRulesList.ItemsSource = archiveRuleDraft?.Rules;
-        SaveArchiveRulesButton.IsEnabled = archiveRuleDraft?.Dirty == true;
         RefreshArchiveRuleRunOptions();
     }
 
@@ -89,11 +111,11 @@ public partial class MainWindow
         {
             archiveRuleRecording = null;
             foreach (var rule in recording.Rules)
-                draft.Rules.Add(rule);
+                draft.Rules.Add(new RuleRow(rule));
             if (recording.Rules.Count > 0)
             {
-                ArchiveRulesList.SelectedItem = recording.Rules[0];
-                MarkArchiveRulesDirty(draft);
+                ArchiveRulesList.SelectedItem = draft.Rules.First(row => row.Rule.Id == recording.Rules[0].Id);
+                UpdateArchiveRuleChanges();
             }
         }
         RefreshArchiveRuleRecording();
@@ -105,11 +127,11 @@ public partial class MainWindow
         RefreshArchiveRuleRecording();
     }
 
-    private void RecordArchiveRule(Project project, string[] terms, string label)
+    private void RecordArchiveRule(Project project, string[] terms, string label, bool includeDefault)
     {
         if (archiveRuleRecording is not { } recording || recording.ProjectId != project.Id)
             return;
-        recording.Rules.Add(new ArchiveRule(Guid.NewGuid(), label, terms.Length != 0, terms, false, label).Normalize());
+        recording.Rules.Add(new ArchiveRule(Guid.NewGuid(), terms.Length != 0, terms, false, label, includeDefault).Normalize());
         RefreshArchiveRuleRecording();
     }
 
@@ -126,137 +148,94 @@ public partial class MainWindow
         AutomationProperties.SetHelpText(CommentPaneToggle, status);
         ArchiveRuleRecordButton.Content = UiText.Get(recording is null ? "StartArchiveRuleRecording" : "StopArchiveRuleRecording");
         ArchiveRuleRecordButton.IsEnabled = archiveRuleDraft is not null && matchesProject &&
-            editingArchiveRule is null && commentArchivePreparation is null;
+            commentArchivePreparation is null && !savingArchiveRules;
         DiscardArchiveRuleRecordingButton.Visibility = ArchiveRuleRecordingStatus.Visibility;
     }
 
     private void AddArchiveRule(object sender, RoutedEventArgs e)
     {
-        if (archiveRuleDraft is null)
+        if (archiveRuleDraft is not { } draft)
             return;
-        BeginArchiveRuleEdit(new(Guid.NewGuid(), "", true, [], false, ""), adding: true);
+        var row = new RuleRow(new(Guid.NewGuid(), true, [], false, ""));
+        draft.Rules.Add(row);
+        ArchiveRulesList.SelectedItem = row;
+        ArchiveRulesList.ScrollIntoView(row);
+        ArchiveRuleLabelInput.Focus();
+        UpdateArchiveRuleChanges();
     }
 
-    private void EditArchiveRule(object sender, RoutedEventArgs e)
+    private void ArchiveRuleSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (sender is Button { Tag: ArchiveRule rule })
-            BeginArchiveRuleEdit(rule, adding: false);
-    }
-
-    private void BeginArchiveRuleEdit(ArchiveRule rule, bool adding)
-    {
-        if (ArchiveRuleEditor.Visibility == Visibility.Visible)
-        {
-            ArchiveRulesNotice.Text = UiText.Get("ArchiveRuleFinishEditing");
-            return;
-        }
-        editingArchiveRule = rule.Id;
-        editingNewArchiveRule = adding;
-        ArchiveRuleNameInput.Text = rule.Name;
-        ArchiveRuleTermsInput.Text = string.Join(Environment.NewLine, rule.Terms);
-        ArchiveRuleMatchAll.IsChecked = rule.MatchAll;
-        ArchiveRuleLabelInput.Text = adding ? "" : rule.Label;
-        ArchiveRuleEditor.Visibility = Visibility.Visible;
-        RefreshArchiveRuleRunOptions();
-        ArchiveRuleNameInput.Focus();
-    }
-
-    private void ArchiveRuleMatchAllChanged(object sender, RoutedEventArgs e)
-    {
-        if (ArchiveRuleTermsInput is not null)
-            ArchiveRuleTermsInput.IsEnabled = ((CheckBox)sender).IsChecked != true;
-    }
-
-    private void ApplyArchiveRule(object sender, RoutedEventArgs e)
-    {
-        if (archiveRuleDraft is not { } draft || editingArchiveRule is not { } id)
-            return;
-        var existing = draft.Rules.FirstOrDefault(item => item.Id == id);
-        if (existing is null && !editingNewArchiveRule)
-        {
-            HideArchiveRuleEditor();
-            return;
-        }
-
+        var row = ArchiveRulesList.SelectedItem as RuleRow;
+        loadingArchiveRuleEditor = true;
         try
         {
-            var rule = new ArchiveRule(id, ArchiveRuleNameInput.Text, existing?.Enabled ?? true,
-                ArchiveRuleTermsInput.Text.Split(RuleLineBreaks, StringSplitOptions.RemoveEmptyEntries),
-                ArchiveRuleMatchAll.IsChecked == true, ArchiveRuleLabelInput.Text).Normalize();
-            if (existing is null)
-                draft.Rules.Add(rule);
-            else
-                draft.Rules[draft.Rules.IndexOf(existing)] = rule;
-            ArchiveRulesList.SelectedItem = rule;
-            HideArchiveRuleEditor();
-            MarkArchiveRulesDirty(draft);
+            ArchiveRuleEditor.IsEnabled = row is not null;
+            ArchiveRuleLabelInput.Text = row?.Rule.Label ?? "";
+            ArchiveRuleTermsInput.Text = row is null ? "" : string.Join(Environment.NewLine, row.Rule.Terms);
+            ArchiveRuleMatchAll.IsChecked = row?.Rule.MatchAll == true;
+            ArchiveRuleIncludeDefault.IsChecked = row?.Rule.IncludeDefault == true;
+            ArchiveRuleTermsInput.IsEnabled = row?.Rule.MatchAll != true;
         }
-        catch (ArgumentException error) { ArchiveRulesNotice.Text = error.Message; }
+        finally { loadingArchiveRuleEditor = false; }
     }
 
-    private void CancelArchiveRuleEdit(object sender, RoutedEventArgs e)
+    private void ArchiveRuleOptionsChanged(object sender, RoutedEventArgs e)
     {
-        HideArchiveRuleEditor();
-        ArchiveRulesNotice.Text = archiveRuleDraft?.Dirty == true ? UiText.Get("ArchiveRulesUnsaved") : "";
-    }
+        if (loadingArchiveRuleEditor || ArchiveRulesList?.SelectedItem is not RuleRow row)
+            return;
 
-    private void HideArchiveRuleEditor()
-    {
-        editingArchiveRule = null;
-        editingNewArchiveRule = false;
-        ArchiveRuleEditor.Visibility = Visibility.Collapsed;
-        RefreshArchiveRuleRunOptions();
+        bool matchAll = ArchiveRuleMatchAll.IsChecked == true;
+        ArchiveRuleTermsInput.IsEnabled = !matchAll;
+        row.Update(row.Rule with
+        {
+            Label = ArchiveRuleLabelInput.Text,
+            Terms = ArchiveRuleTermsInput.Text.Split(RuleLineBreaks, StringSplitOptions.None),
+            MatchAll = matchAll,
+            IncludeDefault = ArchiveRuleIncludeDefault.IsChecked == true
+        });
+        UpdateArchiveRuleChanges();
     }
 
     private void RefreshArchiveRuleRunOptions()
     {
-        ArchiveRuleRunOptions.IsEnabled = editingArchiveRule is null && commentArchivePreparation is null;
+        bool busy = savingArchiveRules || commentArchivePreparation is not null;
+        SaveArchiveRulesButton.IsEnabled = !busy && archiveRuleDraft is { Dirty: true, Error: null };
+        CancelArchiveRulesButton.IsEnabled = !busy && archiveRuleDraft?.Dirty == true;
+        ArchiveRuleRunOptions.IsEnabled = !busy && archiveRuleDraft is { Dirty: false };
         RefreshArchiveRuleRecording();
     }
 
     private void ToggleArchiveRule(object sender, RoutedEventArgs e)
     {
-        if (archiveRuleDraft is not { } draft || sender is not CheckBox { DataContext: ArchiveRule rule } toggle)
-            return;
-        int index = draft.Rules.IndexOf(rule);
-        if (index < 0)
-            return;
-        try
+        if (sender is CheckBox { DataContext: RuleRow row } toggle)
         {
-            draft.Rules[index] = (rule with { Enabled = toggle.IsChecked == true }).Normalize();
-            MarkArchiveRulesDirty(draft);
-        }
-        catch (ArgumentException error)
-        {
-            toggle.IsChecked = rule.Enabled;
-            ArchiveRulesNotice.Text = error.Message;
+            row.Update(row.Rule with { Enabled = toggle.IsChecked == true });
+            UpdateArchiveRuleChanges();
         }
     }
 
     private void RemoveArchiveRule(object sender, RoutedEventArgs e)
     {
-        if (archiveRuleDraft is not { } draft || sender is not MenuItem { Tag: ArchiveRule rule } || !draft.Rules.Remove(rule))
-            return;
-        if (editingArchiveRule == rule.Id)
-            HideArchiveRuleEditor();
-        MarkArchiveRulesDirty(draft);
+        if (archiveRuleDraft is { } draft && sender is MenuItem { Tag: RuleRow row } && draft.Rules.Remove(row))
+            UpdateArchiveRuleChanges();
     }
 
     private void BeginArchiveRuleDrag(object sender, MouseButtonEventArgs e) => ruleDragStart = e.GetPosition(ArchiveRulesList);
 
     private void DragArchiveRule(object sender, MouseEventArgs e)
     {
-        if (sender is not FrameworkElement { DataContext: ArchiveRule rule } handle || e.LeftButton != MouseButtonState.Pressed)
+        if (sender is not FrameworkElement { DataContext: RuleRow row } handle || e.LeftButton != MouseButtonState.Pressed)
             return;
         var movement = e.GetPosition(ArchiveRulesList) - ruleDragStart;
         if (Math.Abs(movement.X) >= SystemParameters.MinimumHorizontalDragDistance ||
             Math.Abs(movement.Y) >= SystemParameters.MinimumVerticalDragDistance)
-            DragDrop.DoDragDrop(handle, new DataObject(typeof(ArchiveRule), rule), DragDropEffects.Move);
+            DragDrop.DoDragDrop(handle, new DataObject(typeof(RuleRow), row), DragDropEffects.Move);
     }
 
     private void DropArchiveRule(object sender, DragEventArgs e)
     {
-        if (archiveRuleDraft is not { } draft || e.Data.GetData(typeof(ArchiveRule)) is not ArchiveRule rule)
+        if (archiveRuleDraft is not { } draft || e.Data.GetData(typeof(RuleRow)) is not RuleRow rule)
             return;
         int source = draft.Rules.IndexOf(rule);
         if (source < 0)
@@ -273,41 +252,125 @@ public partial class MainWindow
         {
             draft.Rules.Move(source, destination);
             ArchiveRulesList.SelectedItem = rule;
-            MarkArchiveRulesDirty(draft);
+            UpdateArchiveRuleChanges();
         }
         e.Handled = true;
     }
 
-    private void MarkArchiveRulesDirty(RuleDraft draft)
+    private static ArchiveRule[] ValidatedRules(RuleDraft draft) =>
+        draft.Rules.Select(row => row.Rule.Normalize()).ToArray();
+
+    private void UpdateArchiveRuleChanges()
     {
-        draft.Dirty = true;
-        SaveArchiveRulesButton.IsEnabled = true;
-        ArchiveRulesNotice.Text = UiText.Get("ArchiveRulesUnsaved");
+        if (archiveRuleDraft is not { } draft)
+            return;
+        draft.Error = null;
+        try { draft.Dirty = !SameRuleSet(draft.Saved.Rules, ValidatedRules(draft)); }
+        catch (ArgumentException error)
+        {
+            draft.Dirty = true;
+            draft.Error = error.Message;
+        }
+        ArchiveRulesNotice.Text = draft.Dirty ? UiText.Get("ArchiveRulesUnsaved") : "";
+        if (draft.Error is { } message)
+            ArchiveRulesNotice.Text += Environment.NewLine + message;
+        RefreshArchiveRuleRunOptions();
     }
 
-    private void SaveArchiveRules(object sender, RoutedEventArgs e)
-    {
-        if (archiveRuleDraft is not { } draft || !draft.Dirty || !viewModel.CanSave)
-            return;
-        if (editingArchiveRule is not null)
-        {
-            ArchiveRulesNotice.Text = UiText.Get("ArchiveRuleFinishEditing");
-            return;
-        }
+    private void SaveArchiveRules(object sender, RoutedEventArgs e) => TrySaveArchiveRules();
 
+    private bool TrySaveArchiveRules()
+    {
+        if (archiveRuleDraft is not { Dirty: true } draft || !viewModel.CanSave || savingArchiveRules)
+            return false;
+
+        savingArchiveRules = true;
+        RefreshArchiveRuleRunOptions();
         try
         {
+            var rules = ValidatedRules(draft);
             var snapshot = archiveRulesStore.Load();
             var current = snapshot.Document.ForProject(draft.Saved.ProjectId);
             if (!SameRuleSet(draft.Saved.Rules, current.Rules))
                 throw new InvalidOperationException(UiText.Get("ArchiveRulesChangedBeforeSave"));
-            var saved = archiveRulesStore.Save(snapshot, current with { Rules = draft.Rules.ToArray() });
+            var saved = archiveRulesStore.Save(snapshot, current with { Rules = rules });
             draft.Saved = saved.Document.ForProject(draft.Saved.ProjectId);
-            draft.Dirty = false;
-            SaveArchiveRulesButton.IsEnabled = false;
+            RestoreSavedArchiveRules(draft);
             ArchiveRulesNotice.Text = UiText.Get("ArchiveRulesSaved");
+            return true;
         }
-        catch (Exception error) when (IsOperationError(error)) { ArchiveRulesNotice.Text = error.Message; }
+        catch (Exception error) when (IsOperationError(error))
+        {
+            ArchiveRulesNotice.Text = UiText.Get("ArchiveRulesUnsaved") + Environment.NewLine + error.Message;
+            return false;
+        }
+        finally
+        {
+            savingArchiveRules = false;
+            RefreshArchiveRuleRunOptions();
+        }
+    }
+
+    private void CancelArchiveRules(object sender, RoutedEventArgs e)
+    {
+        if (archiveRuleDraft is { Dirty: true } draft)
+            RestoreSavedArchiveRules(draft);
+    }
+
+    private void RestoreSavedArchiveRules(RuleDraft draft)
+    {
+        Guid? selected = (ArchiveRulesList.SelectedItem as RuleRow)?.Rule.Id;
+        draft.Rules.Clear();
+        foreach (var rule in draft.Saved.Rules)
+            draft.Rules.Add(new RuleRow(rule));
+        ArchiveRulesList.SelectedItem = draft.Rules.FirstOrDefault(row => row.Rule.Id == selected);
+        UpdateArchiveRuleChanges();
+    }
+
+    private bool ConfirmArchiveRuleChanges()
+    {
+        if (archiveRuleDraft is not { Dirty: true } draft)
+            return true;
+        if (confirmingArchiveRuleChanges || savingArchiveRules)
+            return false;
+
+        confirmingArchiveRuleChanges = true;
+        try
+        {
+            var dialog = new Window
+            {
+                Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner, Title = UiText.Get("ArchiveRulesTab"),
+                Width = 435, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false
+            };
+            var panel = new StackPanel { Margin = new Thickness(16) };
+            panel.Children.Add(new TextBlock { Text = UiText.Get("ArchiveRulesConfirmLeaving"), TextWrapping = TextWrapping.Wrap });
+            var buttons = new WrapPanel { Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Right };
+            var save = new Button { Content = UiText.Get("Save"), Margin = new Thickness(0, 0, 6, 0), IsEnabled = draft.Error is null };
+            var discard = new Button { Content = UiText.Get("ArchiveRulesDiscardChanges"), Margin = new Thickness(0, 0, 6, 0) };
+            var cancel = new Button { Content = UiText.Get("Cancel"), IsCancel = true };
+            save.Click += (_, _) =>
+            {
+                if (TrySaveArchiveRules())
+                    dialog.DialogResult = true;
+                else
+                {
+                    MessageBox.Show(dialog, ArchiveRulesNotice.Text, dialog.Title, MessageBoxButton.OK, MessageBoxImage.Error);
+                    dialog.DialogResult = false;
+                }
+            };
+            discard.Click += (_, _) =>
+            {
+                RestoreSavedArchiveRules(draft);
+                dialog.DialogResult = true;
+            };
+            buttons.Children.Add(save);
+            buttons.Children.Add(discard);
+            buttons.Children.Add(cancel);
+            panel.Children.Add(buttons);
+            dialog.Content = panel;
+            return dialog.ShowDialog() == true;
+        }
+        finally { confirmingArchiveRuleChanges = false; }
     }
 
     private async void PreviewAllCheckpointRules(object sender, RoutedEventArgs e) => await PreviewArchiveRulesAsync(null);
@@ -325,7 +388,7 @@ public partial class MainWindow
         if (operationRunning || commentArchivePreparation is not null || viewModel.IsLoading || !viewModel.CanSave ||
             archiveRuleDraft is not { } draft || viewModel.SelectedProject is not { } project || project.Id != draft.Saved.ProjectId)
             return;
-        if (draft.Dirty || editingArchiveRule is not null)
+        if (draft.Dirty)
         {
             ArchiveRulesNotice.Text = UiText.Get("ArchiveRulesSaveBeforePreview");
             return;
@@ -346,7 +409,7 @@ public partial class MainWindow
         var holds = viewModel.HeldLabels;
         var cache = viewModel.GalleryCache;
         var rules = draft.Saved.Rules;
-        bool includeDefault = ArchiveRuleIncludeDefault.IsChecked == true;
+        bool includeDefault = rules.Any(rule => rule.Enabled && rule.CanIncludeDefault);
         bool progressActive = true;
         bool showingCopy = false;
         string progressText = UiText.Get("CommentArchiveScanning");
@@ -359,11 +422,11 @@ public partial class MainWindow
             SetCommentArchiveProgress(progressText, canCancel: true);
 
             var plan = await Task.Run(() => ArchiveHistory.PlanByRules(projects, project, holds, checkpoint?.RelativePath,
-                rules, operation.Token, cache, reportProgress, includeDefault), operation.Token);
+                rules, operation.Token, cache, reportProgress), operation.Token);
             operation.Token.ThrowIfCancellationRequested();
             progressActive = false;
             SetCommentArchiveProgress(null);
-            if (!ReferenceEquals(project, viewModel.SelectedProject) || draft.Dirty || editingArchiveRule is not null ||
+            if (!ReferenceEquals(project, viewModel.SelectedProject) || draft.Dirty ||
                 !ReferenceEquals(rules, draft.Saved.Rules) || OwnedWindows.OfType<Window>().Any(window => window.IsVisible))
                 return;
             string scope = checkpoint?.RelativePath ?? UiText.Get("ArchiveRulesAllCheckpoints");
@@ -374,7 +437,7 @@ public partial class MainWindow
             {
                 var matches = byRule[rule.Id];
                 int outputCount = matches.Count(candidate => candidate.SourceArchive is null);
-                lines.Add(UiText.Format("ArchiveRulePreviewRow", rule.Name, rule.Label, outputCount, matches.Count() - outputCount));
+                lines.Add(UiText.Format("ArchiveRulePreviewRow", rule.Label, rule.Conditions, outputCount, matches.Count() - outputCount));
             }
             lines.AddRange(plan.Warnings);
             bool hasCandidates = plan.Candidates.Length != 0;

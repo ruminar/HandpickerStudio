@@ -122,7 +122,8 @@
             <DockPanel>
                 <TextBlock DockPanel.Dock="Left" Text="HandpickerStudio" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <ComboBox DockPanel.Dock="Left" x:Name="ProjectPicker" ItemsSource="{Binding Projects}" DisplayMemberPath="Name"
-                          SelectedItem="{Binding SelectedProject, Mode=TwoWay}" AutomationProperties.Name="{loc:Text Project}"
+                          SelectedItem="{Binding SelectedProject, Mode=OneWay}" SelectionChanged="ProjectPickerChanged"
+                          IsSynchronizedWithCurrentItem="False" AutomationProperties.Name="{loc:Text Project}"
                           Margin="18,0,14,0" Width="180" Padding="7,4" VerticalAlignment="Center" VerticalContentAlignment="Center" />
                 <WrapPanel HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button Content="{loc:Text Add}" Click="AddProject" IsEnabled="{Binding CanSave}" Margin="0,0,6,0" />
@@ -566,76 +567,98 @@
                         </TabItem>
                         <TabItem x:Name="ArchiveRulesTab" Header="{loc:Text ArchiveRulesTab}" HeaderTemplate="{StaticResource PaneTabHeaderTemplate}"
                                  Loaded="LoadArchiveRulesTab">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <StackPanel Margin="8" IsEnabled="{Binding CanEditProject}">
-                                    <WrapPanel Margin="0,0,0,4">
+                            <Grid Margin="8" IsEnabled="{Binding CanEditProject}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition x:Name="ArchiveRulesListRow" Height="55*" MinHeight="28" />
+                                    <RowDefinition Height="6" />
+                                    <RowDefinition x:Name="ArchiveRulesEditorRow" Height="45*" MinHeight="42" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <StackPanel Margin="0,0,0,4">
+                                    <WrapPanel>
                                         <Button x:Name="ArchiveRuleRecordButton" Content="{loc:Text StartArchiveRuleRecording}"
                                                 Click="ToggleArchiveRuleRecording" Margin="0,0,6,3" IsEnabled="False" />
                                         <Button x:Name="DiscardArchiveRuleRecordingButton" Content="{loc:Text DiscardArchiveRuleRecording}"
                                                 Click="DiscardArchiveRuleRecording" Visibility="Collapsed" Margin="0,0,0,3" />
                                     </WrapPanel>
                                     <TextBlock x:Name="ArchiveRuleRecordingStatus" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"
-                                               Visibility="Collapsed" Margin="0,0,0,6" />
-                                    <WrapPanel Margin="0,0,0,6">
+                                               Visibility="Collapsed" Margin="0,0,0,4" />
+                                    <WrapPanel>
                                         <Button Content="{loc:Text AddArchiveRule}" Click="AddArchiveRule" Margin="0,0,6,3" />
-                                        <Button x:Name="SaveArchiveRulesButton" Content="{loc:Text Save}" Click="SaveArchiveRules" IsEnabled="False" Margin="0,0,0,3" />
+                                        <Button x:Name="SaveArchiveRulesButton" Content="{loc:Text Save}" Click="SaveArchiveRules" IsEnabled="False" Margin="0,0,6,3" />
+                                        <Button x:Name="CancelArchiveRulesButton" Content="{loc:Text Cancel}" Click="CancelArchiveRules" IsEnabled="False" Margin="0,0,0,3" />
                                     </WrapPanel>
-                                    <TextBlock x:Name="ArchiveRulesNotice" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,6" />
-                                    <ListBox x:Name="ArchiveRulesList" AllowDrop="True" Drop="DropArchiveRule" MaxHeight="360"
-                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <DockPanel LastChildFill="True" Margin="0,2">
-                                                    <DockPanel.ContextMenu>
-                                                        <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                                                            <MenuItem Header="{loc:Text RemoveArchiveRule}" Click="RemoveArchiveRule" Tag="{Binding}" />
-                                                        </ContextMenu>
-                                                    </DockPanel.ContextMenu>
-                                                    <TextBlock DockPanel.Dock="Left" Text="⠿" Cursor="SizeAll" Padding="4,0,8,0"
-                                                               ToolTip="{loc:Text ReorderArchiveRule}" PreviewMouseLeftButtonDown="BeginArchiveRuleDrag"
-                                                               PreviewMouseMove="DragArchiveRule" />
-                                                    <Button DockPanel.Dock="Right" Content="{loc:Text EditArchiveRule}" Click="EditArchiveRule"
-                                                            Tag="{Binding}" Margin="5,0,0,0" />
-                                                    <CheckBox DockPanel.Dock="Left" IsChecked="{Binding Enabled, Mode=OneWay}"
-                                                              Click="ToggleArchiveRule" Margin="0,0,5,0"
-                                                              AutomationProperties.Name="{Binding Name}" />
-                                                    <StackPanel>
-                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Text="{Binding Label}" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
-                                                    </StackPanel>
-                                                </DockPanel>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                    <StackPanel x:Name="ArchiveRuleEditor" Visibility="Collapsed" Margin="0,10,0,8">
-                                        <TextBlock Text="{loc:Text ArchiveRuleName}" />
-                                        <TextBox x:Name="ArchiveRuleNameInput" AutomationProperties.Name="{loc:Text ArchiveRuleName}" />
-                                        <CheckBox x:Name="ArchiveRuleMatchAll" Margin="0,7,0,0"
-                                                  Checked="ArchiveRuleMatchAllChanged" Unchecked="ArchiveRuleMatchAllChanged"
+                                    <TextBlock x:Name="ArchiveRulesNotice" TextWrapping="Wrap" MaxHeight="62" TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                </StackPanel>
+                                <ListBox x:Name="ArchiveRulesList" Grid.Row="1" AllowDrop="True" Drop="DropArchiveRule" SelectionChanged="ArchiveRuleSelectionChanged"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
+                                         VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel LastChildFill="True">
+                                                <DockPanel.ContextMenu>
+                                                    <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                        <MenuItem Header="{loc:Text RemoveArchiveRule}" Click="RemoveArchiveRule" Tag="{Binding}" />
+                                                    </ContextMenu>
+                                                </DockPanel.ContextMenu>
+                                                <TextBlock DockPanel.Dock="Left" Text="⠿" Cursor="SizeAll" Padding="2,0,6,0" VerticalAlignment="Center"
+                                                           ToolTip="{loc:Text ReorderArchiveRule}" PreviewMouseLeftButtonDown="BeginArchiveRuleDrag"
+                                                           PreviewMouseMove="DragArchiveRule" />
+                                                <CheckBox DockPanel.Dock="Left" IsChecked="{Binding Enabled, Mode=OneWay}" VerticalAlignment="Center"
+                                                          Click="ToggleArchiveRule" Margin="0,0,5,0" AutomationProperties.Name="{Binding Label}" />
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Conditions}" ToolTip="{Binding Conditions}" FontSize="12"
+                                                               Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <GridSplitter Grid.Row="2" Height="6" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                              ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Cursor="SizeNS"
+                                              ToolTip="{loc:Text DragToResizeThePane}" AutomationProperties.Name="{loc:Text DragToResizeThePane}">
+                                    <GridSplitter.Template>
+                                        <ControlTemplate TargetType="GridSplitter">
+                                            <Border x:Name="GripSurface" Background="{DynamicResource PanelBrush}">
+                                                <Border Width="26" Height="2" CornerRadius="1" Background="{DynamicResource BorderBrush}" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="GripSurface" Property="Background" Value="{DynamicResource SelectionFillBrush}" />
+                                                </Trigger>
+                                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                                    <Setter TargetName="GripSurface" Property="Background" Value="{DynamicResource SelectionFillBrush}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </GridSplitter.Template>
+                                </GridSplitter>
+                                <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel x:Name="ArchiveRuleEditor" IsEnabled="False" Margin="0,4,2,4">
+                                        <TextBlock Text="{loc:Text ArchiveDestinationLabel}" />
+                                        <TextBox x:Name="ArchiveRuleLabelInput" TextChanged="ArchiveRuleOptionsChanged"
+                                                 AutomationProperties.Name="{loc:Text ArchiveDestinationLabel}" />
+                                        <CheckBox x:Name="ArchiveRuleMatchAll" Margin="0,6,0,0"
+                                                  Checked="ArchiveRuleOptionsChanged" Unchecked="ArchiveRuleOptionsChanged"
                                                   AutomationProperties.Name="{loc:Text ArchiveRuleMatchAll}">
                                             <TextBlock Text="{loc:Text ArchiveRuleMatchAll}" TextWrapping="Wrap" />
                                         </CheckBox>
-                                        <TextBlock Text="{loc:Text ArchiveRuleConditions}" Margin="0,7,0,0" />
+                                        <TextBlock Text="{loc:Text ArchiveRuleConditions}" Margin="0,6,0,0" />
                                         <TextBox x:Name="ArchiveRuleTermsInput" AcceptsReturn="True" VerticalContentAlignment="Top"
-                                                 MinHeight="62" MaxHeight="140" VerticalScrollBarVisibility="Auto"
+                                                 MinHeight="52" MaxHeight="100" VerticalScrollBarVisibility="Auto" TextChanged="ArchiveRuleOptionsChanged"
                                                  AutomationProperties.Name="{loc:Text ArchiveRuleConditions}" />
-                                        <TextBlock Text="{loc:Text ArchiveDestinationLabel}" Margin="0,7,0,0" />
-                                        <TextBox x:Name="ArchiveRuleLabelInput"
-                                                 AutomationProperties.Name="{loc:Text ArchiveDestinationLabel}" />
-                                        <WrapPanel Margin="0,8,0,0">
-                                            <Button Content="{loc:Text ApplyArchiveRule}" Click="ApplyArchiveRule" Margin="0,0,6,3" />
-                                            <Button Content="{loc:Text Cancel}" Click="CancelArchiveRuleEdit" Margin="0,0,0,3" />
-                                        </WrapPanel>
+                                        <CheckBox x:Name="ArchiveRuleIncludeDefault" Content="{loc:Text IncludeDefaultArchiveImages}"
+                                                  Margin="0,6,0,0" Checked="ArchiveRuleOptionsChanged" Unchecked="ArchiveRuleOptionsChanged" />
                                     </StackPanel>
-                                    <StackPanel x:Name="ArchiveRuleRunOptions" Margin="0,10,0,4">
-                                        <CheckBox x:Name="ArchiveRuleIncludeDefault" Content="{loc:Text IncludeDefaultArchiveImages}" Margin="0,0,0,6" />
-                                        <WrapPanel>
-                                            <Button Content="{loc:Text RunCurrentCheckpointRules}" Click="PreviewCurrentCheckpointRules" Margin="0,0,6,4" />
-                                            <Button Content="{loc:Text RunAllCheckpointRules}" Click="PreviewAllCheckpointRules" Margin="0,0,0,4" />
-                                        </WrapPanel>
-                                    </StackPanel>
-                                </StackPanel>
-                            </ScrollViewer>
+                                </ScrollViewer>
+                                <WrapPanel x:Name="ArchiveRuleRunOptions" Grid.Row="4" Margin="0,6,0,0">
+                                    <Button Content="{loc:Text RunCurrentCheckpointRules}" Click="PreviewCurrentCheckpointRules" Margin="0,0,6,4" />
+                                    <Button Content="{loc:Text RunAllCheckpointRules}" Click="PreviewAllCheckpointRules" Margin="0,0,0,4" />
+                                </WrapPanel>
+                            </Grid>
                         </TabItem>
                     </TabControl>
                 </Border>

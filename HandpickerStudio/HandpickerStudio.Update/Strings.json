@@ -69,11 +69,6 @@
     "en": "+ Add rule",
     "zh-Hans": "+ 添加规则"
   },
-  "ArchiveRuleName": {
-    "ja": "ルール名",
-    "en": "Rule name",
-    "zh-Hans": "规则名称"
-  },
   "ArchiveRuleConditions": {
     "ja": "JPEGコメント条件（1行に1条件）",
     "en": "JPEG comment conditions (one per line)",
@@ -83,11 +78,6 @@
     "ja": "コメント条件なし（すべての画像が対象となります）",
     "en": "No comment conditions (all eligible images are included)",
     "zh-Hans": "不限注释（所有符合条件的图像均纳入）"
-  },
-  "ArchiveRuleNeedsName": {
-    "ja": "ルール名を入力してください。",
-    "en": "Enter a rule name.",
-    "zh-Hans": "请输入规则名称。"
   },
   "ArchiveRuleNeedsConditions": {
     "ja": "JPEGコメント条件を入力するか、「コメント条件なし」にチェックを入れてください。",
@@ -118,21 +108,6 @@
     "ja": "ドラッグしてルールの順序を変更",
     "en": "Drag to reorder this rule",
     "zh-Hans": "拖动以调整规则顺序"
-  },
-  "EditArchiveRule": {
-    "ja": "編集",
-    "en": "Edit",
-    "zh-Hans": "编辑"
-  },
-  "ApplyArchiveRule": {
-    "ja": "ルールに反映",
-    "en": "Apply rule",
-    "zh-Hans": "应用规则"
-  },
-  "ArchiveRuleFinishEditing": {
-    "ja": "編集中のルールを反映するか、編集をキャンセルしてください。",
-    "en": "Apply or cancel the rule you are editing.",
-    "zh-Hans": "请应用或取消正在编辑的规则。"
   },
   "RunCurrentCheckpointRules": {
     "ja": "このCheckpointで実行",
@@ -189,10 +164,25 @@
     "en": "Source folders: Output and Archive/default",
     "zh-Hans": "来源文件夹：Output 和 Archive/default"
   },
+  "ArchiveRuleAllImages": {
+    "ja": "すべての画像",
+    "en": "All images",
+    "zh-Hans": "所有图像"
+  },
+  "ArchiveRulesConfirmLeaving": {
+    "ja": "振り分け設定に未保存の変更があります。保存しますか？",
+    "en": "Save changes to the sorting rules?",
+    "zh-Hans": "要保存对分类规则的更改吗？"
+  },
+  "ArchiveRulesDiscardChanges": {
+    "ja": "保存しない",
+    "en": "Don't save",
+    "zh-Hans": "不保存"
+  },
   "ArchiveRulePreviewRow": {
-    "ja": "{0} → {1}　Output {2:N0} 枚、default {3:N0} 枚",
-    "en": "{0} → {1}: Output {2:N0}, default {3:N0}",
-    "zh-Hans": "{0} → {1}　Output {2:N0} 张，default {3:N0} 张"
+    "ja": "{0} · {1}　Output {2:N0} 枚、default {3:N0} 枚",
+    "en": "{0} · {1}: Output {2:N0}, default {3:N0}",
+    "zh-Hans": "{0} · {1}　Output {2:N0} 张，default {3:N0} 张"
   },
   "ArchiveRulesChangedBeforeRun": {
     "ja": "振り分け設定が変更されました。設定を読み直してプレビューしてください。",

@@ -268,7 +268,7 @@ public partial class MainWindow
             string withDefault = message + Environment.NewLine + UiText.Get("DefaultArchiveIncluded");
             if (!ConfirmCommentArchive(title, message, withDefault, hasOutput: true, out label, out includeDefault) || !StillApplicable())
                 return;
-            RecordArchiveRule(project, terms, label);
+            RecordArchiveRule(project, terms, label, includeDefault);
         }
         bool scanDefault = projectWide ? includeDefault : viewModel.ArchiveLabelsInProject.Any(item =>
             item.Name.Equals(ArchiveLabels.Default, StringComparison.OrdinalIgnoreCase) && item.Count != 0);
@@ -329,7 +329,7 @@ public partial class MainWindow
                     out label, out includeDefault) || !StillApplicable())
                     return;
                 if (!unassigned)
-                    RecordArchiveRule(project, terms, label);
+                    RecordArchiveRule(project, terms, label, includeDefault);
                 if (!includeDefault)
                     plan = outputPlan;
 

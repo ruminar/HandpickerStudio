@@ -26,6 +26,18 @@ public partial class MainWindow : Window
     {
         if (viewModel.LoadSettings() is { } saved)
             NativeWindowPlacement.Restore(new WindowInteropHelper(this).Handle, saved);
+        double share = viewModel.ArchiveRulesListShare;
+        ArchiveRulesListRow.Height = new GridLength(share, GridUnitType.Star);
+        ArchiveRulesEditorRow.Height = new GridLength(1 - share, GridUnitType.Star);
+    }
+
+    private void ProjectPickerChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!ReferenceEquals(e.OriginalSource, ProjectPicker) || ProjectPicker.SelectedItem is not Project project)
+            return;
+        viewModel.SelectedProject = project;
+        if (!ReferenceEquals(viewModel.SelectedProject, project))
+            ProjectPicker.SetCurrentValue(System.Windows.Controls.Primitives.Selector.SelectedItemProperty, viewModel.SelectedProject);
     }
 
     private void RememberWindowState(object? sender, EventArgs e)
@@ -77,8 +89,16 @@ public partial class MainWindow : Window
             e.Cancel = true;
             return;
         }
+        if (!ConfirmArchiveRuleChanges())
+        {
+            e.Cancel = true;
+            return;
+        }
+        double list = ArchiveRulesListRow.Height.Value;
+        double editor = ArchiveRulesEditorRow.Height.Value;
+        double share = Math.Clamp(list / (list + editor), .05, .95);
         if (NativeWindowPlacement.TryRead(new WindowInteropHelper(this).Handle, out var placement) &&
-            !viewModel.SavePlacement(placement.Capture(wasMaximized)) && App.ExitForUpdate)
+            !viewModel.SavePlacement(placement.Capture(wasMaximized), share) && App.ExitForUpdate)
             e.Cancel = true;
     }
 
