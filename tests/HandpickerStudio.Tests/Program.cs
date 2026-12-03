@@ -396,20 +396,20 @@ static void TestArchiveRules(string workspace)
     string legacyPath = Path.Combine(workspace, "legacy-archive-rules.json");
     string legacyJson = $$"""
         {"version":1,"projects":[{"projectId":"{{project.Id}}","rules":[
-          {"id":"{{snow.Id}}","name":"Legacy display name","enabled":true,"terms":["snow"],"matchAll":false,"label":"Snow"}
+          {"id":"{{snow.Id}}","name":"Legacy display name","enabled":true,"terms":["snow"],"matchAll":false,"label":"Snow","includeDefault":true}
         ]}]}
         """;
     File.WriteAllText(legacyPath, legacyJson);
     var legacyStore = new ArchiveRulesStore(legacyPath);
     var legacy = legacyStore.Load();
-    Check(legacy.Document.ForProject(project.Id).Rules[0] is { Label: "Snow", IncludeDefault: false },
-        "legacy rules use the saved destination and default to Output");
-    var sameLabel = portrait with { Label = snow.Label, IncludeDefault = true };
+    Check(legacy.Document.ForProject(project.Id).Rules[0].Label == "Snow",
+        "legacy rules use the saved destination");
+    var sameLabel = portrait with { Label = snow.Label };
     legacyStore.Save(legacy, new(project.Id, [snow, sameLabel]));
     Check(legacyStore.Load().Document.ForProject(project.Id).Rules is [var firstSaved, var secondSaved] &&
         firstSaved.Label == secondSaved.Label && firstSaved.Id != secondSaved.Id &&
-        !firstSaved.IncludeDefault && secondSaved.IncludeDefault && !File.ReadAllText(legacyPath).Contains("\"name\""),
-        "duplicate labels retain distinct rule IDs and per-rule options without saving legacy names");
+        !File.ReadAllText(legacyPath).Contains("\"name\"") && !File.ReadAllText(legacyPath).Contains("\"includeDefault\""),
+        "duplicate labels retain distinct rule IDs without saving former rule fields");
 
     string both = Save("image_Known_0001.jpg", "snow, portrait");
     string replaced = Save("image_Known_0002.jpg", "portrait");
@@ -428,6 +428,8 @@ static void TestArchiveRules(string workspace)
         "confirmed rule execution moves to the planned label and skips replaced or newly added images");
 
     string seed = Save("image_Known_0005.jpg", "seed, snow");
+    File.WriteAllText(Path.Combine(models, "Second.safetensors"), "checkpoint");
+    string secondSeed = Save("image_Second_0005.jpg", "seed, snow");
     var runRules = new[] { toDefault, snow, portrait };
     var firstRun = ArchiveHistory.PlanByRules([project], project, [], null, runRules, default);
     Check(firstRun.Candidates.Single(candidate => candidate.Image.FullPath == seed).Rule?.Id == toDefault.Id,
@@ -435,15 +437,24 @@ static void TestArchiveRules(string workspace)
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: firstRun);
     string defaultPath = Directory.GetFiles(Path.Combine(ArchiveDirectory.GetPath(project.Id, root), ArchiveLabels.Default),
         Path.GetFileName(seed), SearchOption.AllDirectories).Single();
-    var withoutDefault = ArchiveHistory.PlanByRules([project], project, [], null, runRules, default);
+    string secondDefaultPath = Directory.GetFiles(Path.Combine(ArchiveDirectory.GetPath(project.Id, root), ArchiveLabels.Default),
+        Path.GetFileName(secondSeed), SearchOption.AllDirectories).Single();
+    var withoutDefault = ArchiveHistory.PlanByRules([project], project, [], "Known.safetensors", runRules, default);
     Check(withoutDefault.Candidates.All(candidate => candidate.SourceArchive is null) && File.Exists(defaultPath),
-        "default images are excluded unless the run opts in");
-    var higherPriority = snow with { Id = Guid.NewGuid() };
-    var withDefault = ArchiveHistory.PlanByRules([project], project, [], null,
-        [toDefault with { IncludeDefault = true }, higherPriority, snow with { IncludeDefault = true }, portrait], default);
+        "current checkpoint execution excludes default unless it opts in");
+    var allOutput = ArchiveHistory.PlanByRules([project], project, [], null, runRules, default);
+    Check(allOutput.Candidates.All(candidate => candidate.SourceArchive is null),
+        "all-checkpoint execution excludes default unless it opts in");
+    var allWithDefault = ArchiveHistory.PlanByRules([project], project, [], null, runRules, default, includeDefault: true);
+    Check(allWithDefault.Candidates.Where(candidate => candidate.SourceArchive is not null)
+        .Select(candidate => candidate.Image.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase)
+        .SetEquals([defaultPath, secondDefaultPath]),
+        "all-checkpoint execution includes default images from both checkpoints when it opts in");
+    var withDefault = ArchiveHistory.PlanByRules([project], project, [], "Known.safetensors", runRules, default, includeDefault: true);
     var fromDefault = withDefault.Candidates.Single(candidate => candidate.Image.FullPath == defaultPath);
-    Check(fromDefault.SourceArchive is not null && fromDefault.Rule?.Id == snow.Id,
-        "default images skip rules without opt-in and rules whose destination is default");
+    Check(fromDefault.SourceArchive is not null && fromDefault.Rule?.Id == snow.Id &&
+        withDefault.Candidates.All(candidate => candidate.Image.FullPath != secondDefaultPath),
+        "selected-checkpoint execution includes only its own default images and skips the default destination");
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: withDefault);
     Check(!File.Exists(defaultPath) && Directory.GetFiles(snowFolder, Path.GetFileName(seed), SearchOption.AllDirectories).Length == 1,
         "an approved run can move a default image directly to its new label");

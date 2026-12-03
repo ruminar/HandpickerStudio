@@ -58,7 +58,10 @@ public partial class MainWindow
                 if (archiveRuleRecording is { } recording && viewModel.Projects.All(project => project.Id != recording.ProjectId))
                     archiveRuleRecording = null;
                 if (archiveRuleDraft?.Saved.ProjectId != viewModel.SelectedProject?.Id)
+                {
+                    ArchiveRuleIncludeDefault.IsChecked = false;
                     ResetArchiveRulesTab();
+                }
                 if (ArchiveRulesTab.IsSelected)
                     LoadArchiveRules();
                 else
@@ -127,11 +130,11 @@ public partial class MainWindow
         RefreshArchiveRuleRecording();
     }
 
-    private void RecordArchiveRule(Project project, string[] terms, string label, bool includeDefault)
+    private void RecordArchiveRule(Project project, string[] terms, string label)
     {
         if (archiveRuleRecording is not { } recording || recording.ProjectId != project.Id)
             return;
-        recording.Rules.Add(new ArchiveRule(Guid.NewGuid(), terms.Length != 0, terms, false, label, includeDefault).Normalize());
+        recording.Rules.Add(new ArchiveRule(Guid.NewGuid(), terms.Length != 0, terms, false, label).Normalize());
         RefreshArchiveRuleRecording();
     }
 
@@ -174,7 +177,6 @@ public partial class MainWindow
             ArchiveRuleLabelInput.Text = row?.Rule.Label ?? "";
             ArchiveRuleTermsInput.Text = row is null ? "" : string.Join(Environment.NewLine, row.Rule.Terms);
             ArchiveRuleMatchAll.IsChecked = row?.Rule.MatchAll == true;
-            ArchiveRuleIncludeDefault.IsChecked = row?.Rule.IncludeDefault == true;
             ArchiveRuleTermsInput.IsEnabled = row?.Rule.MatchAll != true;
         }
         finally { loadingArchiveRuleEditor = false; }
@@ -191,8 +193,7 @@ public partial class MainWindow
         {
             Label = ArchiveRuleLabelInput.Text,
             Terms = ArchiveRuleTermsInput.Text.Split(RuleLineBreaks, StringSplitOptions.None),
-            MatchAll = matchAll,
-            IncludeDefault = ArchiveRuleIncludeDefault.IsChecked == true
+            MatchAll = matchAll
         });
         UpdateArchiveRuleChanges();
     }
@@ -409,7 +410,7 @@ public partial class MainWindow
         var holds = viewModel.HeldLabels;
         var cache = viewModel.GalleryCache;
         var rules = draft.Saved.Rules;
-        bool includeDefault = rules.Any(rule => rule.Enabled && rule.CanIncludeDefault);
+        bool includeDefault = ArchiveRuleIncludeDefault.IsChecked == true;
         bool progressActive = true;
         bool showingCopy = false;
         string progressText = UiText.Get("CommentArchiveScanning");
@@ -422,7 +423,7 @@ public partial class MainWindow
             SetCommentArchiveProgress(progressText, canCancel: true);
 
             var plan = await Task.Run(() => ArchiveHistory.PlanByRules(projects, project, holds, checkpoint?.RelativePath,
-                rules, operation.Token, cache, reportProgress), operation.Token);
+                rules, operation.Token, cache, reportProgress, includeDefault), operation.Token);
             operation.Token.ThrowIfCancellationRequested();
             progressActive = false;
             SetCommentArchiveProgress(null);

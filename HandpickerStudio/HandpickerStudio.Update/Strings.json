@@ -115,7 +115,7 @@
     "zh-Hans": "对当前 Checkpoint 执行"
   },
   "RunAllCheckpointRules": {
-    "ja": "すべてのCheckpointで実行",
+    "ja": "全てのCheckpointで実行",
     "en": "Run for all checkpoints",
     "zh-Hans": "对所有 Checkpoint 执行"
   },

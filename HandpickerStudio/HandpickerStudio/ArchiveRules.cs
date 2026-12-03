@@ -4,14 +4,11 @@ using System.Text.Json.Serialization;
 
 namespace HandpickerStudio;
 
-internal sealed record ArchiveRule(Guid Id, bool Enabled, string[] Terms, bool MatchAll, string Label, bool IncludeDefault = false)
+internal sealed record ArchiveRule(Guid Id, bool Enabled, string[] Terms, bool MatchAll, string Label)
 {
     [JsonIgnore]
     internal string Conditions => MatchAll ? UiText.Get("ArchiveRuleAllImages") :
         string.Join(" & ", Terms.Select(term => term.Trim()).Where(term => term.Length != 0));
-
-    [JsonIgnore]
-    internal bool CanIncludeDefault => IncludeDefault && Label != ArchiveLabels.Default;
 
     internal ArchiveRule Normalize()
     {

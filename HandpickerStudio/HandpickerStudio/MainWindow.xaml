@@ -650,14 +650,24 @@
                                         <TextBox x:Name="ArchiveRuleTermsInput" AcceptsReturn="True" VerticalContentAlignment="Top"
                                                  MinHeight="52" MaxHeight="100" VerticalScrollBarVisibility="Auto" TextChanged="ArchiveRuleOptionsChanged"
                                                  AutomationProperties.Name="{loc:Text ArchiveRuleConditions}" />
-                                        <CheckBox x:Name="ArchiveRuleIncludeDefault" Content="{loc:Text IncludeDefaultArchiveImages}"
-                                                  Margin="0,6,0,0" Checked="ArchiveRuleOptionsChanged" Unchecked="ArchiveRuleOptionsChanged" />
                                     </StackPanel>
                                 </ScrollViewer>
-                                <WrapPanel x:Name="ArchiveRuleRunOptions" Grid.Row="4" Margin="0,6,0,0">
-                                    <Button Content="{loc:Text RunCurrentCheckpointRules}" Click="PreviewCurrentCheckpointRules" Margin="0,0,6,4" />
-                                    <Button Content="{loc:Text RunAllCheckpointRules}" Click="PreviewAllCheckpointRules" Margin="0,0,0,4" />
-                                </WrapPanel>
+                                <StackPanel x:Name="ArchiveRuleRunOptions" Grid.Row="4" Margin="0,6,0,0">
+                                    <UniformGrid Columns="2" Margin="0,0,0,4">
+                                        <Button Click="PreviewCurrentCheckpointRules" Margin="0,0,6,0" HorizontalAlignment="Stretch"
+                                                AutomationProperties.Name="{loc:Text RunCurrentCheckpointRules}">
+                                            <TextBlock Text="{loc:Text RunCurrentCheckpointRules}" TextWrapping="Wrap" TextAlignment="Center" />
+                                        </Button>
+                                        <Button Click="PreviewAllCheckpointRules" HorizontalAlignment="Stretch"
+                                                AutomationProperties.Name="{loc:Text RunAllCheckpointRules}">
+                                            <TextBlock Text="{loc:Text RunAllCheckpointRules}" TextWrapping="Wrap" TextAlignment="Center" />
+                                        </Button>
+                                    </UniformGrid>
+                                    <CheckBox x:Name="ArchiveRuleIncludeDefault" Margin="0,2,0,4"
+                                              AutomationProperties.Name="{loc:Text IncludeDefaultArchiveImages}">
+                                        <TextBlock Text="{loc:Text IncludeDefaultArchiveImages}" TextWrapping="Wrap" />
+                                    </CheckBox>
+                                </StackPanel>
                             </Grid>
                         </TabItem>
                     </TabControl>
