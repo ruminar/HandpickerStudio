@@ -13,29 +13,29 @@ public partial class MainWindow
     private bool startupRunning;
     private bool displaySettingsRunning;
     private bool checkingUpdate;
+    private AppearanceSettingsWindow? appearanceSettingsWindow;
+    private string? appUpdateStatus;
 
-    private async void CheckForAppUpdate(object sender, RoutedEventArgs e) => await CheckForAppUpdateAsync(automatic: false);
-
-    private async Task CheckForAppUpdateAsync(bool automatic)
+    private async Task CheckForAppUpdateAsync(bool automatic, AppearanceSettingsWindow? settingsWindow = null)
     {
         if (checkingUpdate || App.IsProbe)
             return;
         if (App.Installation is not { } installation || App.ReleaseProfile is not { } profile)
         {
             if (!automatic)
-                ShowReport(UiText.Get("AppUpdate"),
+                ShowReport(UpdateDialogOwner(settingsWindow), UiText.Get("AppUpdate"),
                     UiText.Format("CurrentVersionUpdatesAreAvailableInSignedPortable", App.Version, Environment.NewLine));
             return;
         }
         if (!viewModel.CanSave)
         {
             if (!automatic)
-                ShowReport(UiText.Get("AppUpdate"), UiText.Get("MakeSureSettingsCanBeReadBeforeChecking"));
+                ShowReport(UpdateDialogOwner(settingsWindow), UiText.Get("AppUpdate"), UiText.Get("MakeSureSettingsCanBeReadBeforeChecking"));
             return;
         }
 
         checkingUpdate = true;
-        AppUpdateButton.IsEnabled = false;
+        SetAppUpdateStatus("CheckingForAppUpdates");
         bool approved = false;
         var token = windowLifetime.Token;
         try
@@ -46,23 +46,33 @@ public partial class MainWindow
             {
                 if (!automatic)
                 {
-                    await WaitForIdleAsync(token);
-                    ShowReport(UiText.Get("AppUpdate"), UiText.Format("YouHaveTheLatestVersion", App.Version));
+                    await WaitForIdleAsync(token, settingsWindow);
+                    ShowReport(UpdateDialogOwner(settingsWindow), UiText.Get("AppUpdate"), UiText.Format("YouHaveTheLatestVersion", App.Version));
                 }
                 return;
             }
 
-            await WaitForIdleAsync(token);
-            approved = MessageBox.Show(this,
+            await WaitForIdleAsync(token, settingsWindow);
+            approved = MessageBox.Show(UpdateDialogOwner(settingsWindow),
                 UiText.Format("UpdateHandpickerStudioTo", App.Version, candidate.Version, candidate.Notes),
                 UiText.Get("AppUpdate"), MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK;
             if (!approved)
                 return;
 
-            AppUpdateButton.Content = UiText.Get("PreparingTheUpdate");
+            SetAppUpdateStatus("PreparingTheUpdate");
             await ValidateUpdateLocationAsync(installation, token);
             await Task.Run(() => updates.StageAsync(candidate, installation, token), token);
-            AppUpdateButton.Content = UiText.Get("WaitingForTheOperationToFinish");
+            SetAppUpdateStatus("WaitingForTheOperationToFinish");
+            if (settingsWindow is { IsVisible: true })
+            {
+                if (settingsWindow.Appearance != viewModel.Appearance ||
+                    settingsWindow.CreateImageCache != viewModel.CreateImageCache ||
+                    settingsWindow.CheckUpdatesOnStartup != viewModel.CheckUpdatesOnStartup ||
+                    settingsWindow.DisplayLanguage != viewModel.DisplayLanguage)
+                    SetAppUpdateStatus("FinishAppSettingsBeforeUpdateRestart");
+                else
+                    settingsWindow.Close();
+            }
             await WaitForIdleAsync(token);
             IsEnabled = false;
             try { await ValidateUpdateLocationAsync(installation, token); }
@@ -83,8 +93,9 @@ public partial class MainWindow
             {
                 try
                 {
-                    await WaitForIdleAsync(token);
-                    ShowReport(UiText.Get("CouldNotCompleteTheAppUpdate"), error is OperationCanceledException ? UiText.Get("TheConnectionTimedOut") : error.Message);
+                    await WaitForIdleAsync(token, settingsWindow);
+                    ShowReport(UpdateDialogOwner(settingsWindow), UiText.Get("CouldNotCompleteTheAppUpdate"),
+                        error is OperationCanceledException ? UiText.Get("TheConnectionTimedOut") : error.Message);
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             }
@@ -92,20 +103,34 @@ public partial class MainWindow
         finally
         {
             checkingUpdate = false;
-            AppUpdateButton.Content = UiText.Get("CheckForUpdates");
-            AppUpdateButton.IsEnabled = true;
+            SetAppUpdateStatus(null);
         }
     }
 
-    private bool CanExitForUpdate() => IsLoaded && IsEnabled && !startupRunning && !displaySettingsRunning &&
-        !operationRunning && commentArchivePreparation is null && !viewModel.IsLoading && viewModel.CanSave &&
-        !OwnedWindows.OfType<Window>().Any(window => window.IsVisible) &&
-        IsWindowEnabled(new WindowInteropHelper(this).Handle);
+    private Window UpdateDialogOwner(AppearanceSettingsWindow? settingsWindow) =>
+        settingsWindow is { IsVisible: true } ? settingsWindow : this;
 
-    private async Task WaitForIdleAsync(CancellationToken token)
+    private void SetAppUpdateStatus(string? key)
+    {
+        appUpdateStatus = key is null ? null : UiText.Get(key);
+        appearanceSettingsWindow?.SetUpdateStatus(appUpdateStatus);
+    }
+
+    private bool CanExitForUpdate() => CanPresentUpdate();
+
+    private bool CanPresentUpdate(AppearanceSettingsWindow? settingsWindow = null)
+    {
+        var owner = UpdateDialogOwner(settingsWindow);
+        return IsLoaded && IsEnabled && owner.IsEnabled && !startupRunning && !displaySettingsRunning &&
+            !operationRunning && commentArchivePreparation is null && !viewModel.IsLoading && viewModel.CanSave &&
+            !OwnedWindows.OfType<Window>().Any(window => window.IsVisible && window != owner) &&
+            IsWindowEnabled(new WindowInteropHelper(owner).Handle);
+    }
+
+    private async Task WaitForIdleAsync(CancellationToken token, AppearanceSettingsWindow? settingsWindow = null)
     {
         token.ThrowIfCancellationRequested();
-        while (!CanExitForUpdate())
+        while (!CanPresentUpdate(settingsWindow))
             await Task.Delay(300, token);
     }
 

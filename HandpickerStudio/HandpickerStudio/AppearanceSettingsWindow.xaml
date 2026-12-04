@@ -22,6 +22,10 @@
         <TextBlock Text="{loc:Text TurningThisOffRemovesTheImageCache}"
                    TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
         <CheckBox x:Name="UpdateOption" Content="{loc:Text CheckForAppUpdatesAtStartup}" Margin="0,14,0,0" />
+        <Button x:Name="AppUpdateButton" Content="{loc:Text CheckForUpdates}" Click="CheckForAppUpdate"
+                HorizontalAlignment="Left" Margin="0,6,0,0" />
+        <TextBlock x:Name="AppUpdateStatus" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"
+                   Visibility="Collapsed" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
             <Button Content="{loc:Text Apply}" IsDefault="True" Click="Apply" MinWidth="76" Margin="0,0,8,0" />
             <Button Content="{loc:Text Cancel}" IsCancel="True" MinWidth="76" />

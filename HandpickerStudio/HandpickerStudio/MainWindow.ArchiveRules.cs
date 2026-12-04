@@ -147,7 +147,8 @@ public partial class MainWindow
         ArchiveRuleRecordingStatus.Text = status;
         ArchiveRuleRecordingStatus.Visibility = ArchiveRuleRecordingDot.Visibility =
             recording is null ? Visibility.Collapsed : Visibility.Visible;
-        CommentPaneToggle.ToolTip = recording is null ? null : status;
+        string filterName = UiText.Get("ImageFilterPane");
+        CommentPaneToggle.ToolTip = recording is null ? filterName : filterName + Environment.NewLine + status;
         AutomationProperties.SetHelpText(CommentPaneToggle, status);
         ArchiveRuleRecordButton.Content = UiText.Get(recording is null ? "StartArchiveRuleRecording" : "StopArchiveRuleRecording");
         ArchiveRuleRecordButton.IsEnabled = archiveRuleDraft is not null && matchesProject &&

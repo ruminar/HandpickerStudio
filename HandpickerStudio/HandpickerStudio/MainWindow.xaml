@@ -127,8 +127,7 @@
                           Margin="18,0,14,0" Width="180" Padding="7,4" VerticalAlignment="Center" VerticalContentAlignment="Center" />
                 <WrapPanel HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button Content="{loc:Text Add}" Click="AddProject" IsEnabled="{Binding CanSave}" Margin="0,0,6,0" />
-                    <Button Content="{loc:Text Settings}" Click="EditProject" IsEnabled="{Binding CanEditProject}" Margin="0,0,6,0" />
-                    <Button Content="{loc:Text RemoveProject}" Click="RemoveProject" IsEnabled="{Binding CanEditProject}" Margin="0,0,6,0" />
+                    <Button Content="{loc:Text ProjectSettings}" Click="EditProject" IsEnabled="{Binding CanEditProject}" Margin="0,0,6,0" />
                     <Button Content="{loc:Text Refresh}" Click="Reload" Margin="0,0,6,0">
                         <Button.ContextMenu>
                             <ContextMenu>
@@ -137,14 +136,17 @@
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>
-                    <Button x:Name="AppUpdateButton" Content="{loc:Text CheckForUpdates}" Click="CheckForAppUpdate" Margin="0,0,6,0" />
                     <Button Content="{loc:Text AppSettings}" Click="EditAppearance" IsEnabled="{Binding CanSave}" Margin="0,0,6,0" />
-                    <ToggleButton x:Name="CommentPaneToggle" Click="ToggleCommentPane" AutomationProperties.Name="{loc:Text ImageFilterPane}">
-                        <StackPanel Orientation="Horizontal">
-                            <Ellipse x:Name="ArchiveRuleRecordingDot" Fill="#D63846" Width="9" Height="9"
-                                     Margin="0,0,5,0" VerticalAlignment="Center" Visibility="Collapsed" />
-                            <TextBlock Text="{loc:Text ImageFilterPane}" />
-                        </StackPanel>
+                    <ToggleButton x:Name="CommentPaneToggle" Click="ToggleCommentPane" MinWidth="36"
+                                  ToolTip="{loc:Text ImageFilterPane}" AutomationProperties.Name="{loc:Text ImageFilterPane}">
+                        <Grid Width="18" Height="18">
+                            <Rectangle Margin="1.5,2,1.5,2" RadiusX="2.5" RadiusY="2.5" StrokeThickness="1.4"
+                                       Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                            <Border Width="1.4" Height="13" Margin="0,0,5.5,0" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
+                            <Ellipse x:Name="ArchiveRuleRecordingDot" Fill="#D63846" Width="7" Height="7" Margin="0,-1,-2,0"
+                                     HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed" />
+                        </Grid>
                     </ToggleButton>
                 </WrapPanel>
             </DockPanel>

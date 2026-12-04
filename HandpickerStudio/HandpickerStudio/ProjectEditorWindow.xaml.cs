@@ -41,6 +41,9 @@ public partial class ProjectEditorWindow : Window
         ArchiveRootPicker.ItemsSource = project?.Roots.Where(root => root.Enabled).ToArray();
         ArchiveRootPicker.SelectedIndex = 0;
         RatingTransferTab.Visibility = project is null ? Visibility.Collapsed : Visibility.Visible;
+        RemoveProjectTab.Visibility = project is null ? Visibility.Collapsed : Visibility.Visible;
+        if (project is not null)
+            RemoveProjectDescription.Text = UiText.Format("ProjectRemovalDescription", project.Name);
         RatingTransferActions.IsEnabled = project is { EvaluationPath.Length: > 0 };
         if (!RatingTransferActions.IsEnabled)
             RatingTransferDescription.Text = UiText.Get("SelectARatingsJSONInGeneralAndSave");
@@ -63,7 +66,20 @@ public partial class ProjectEditorWindow : Window
     }
 
     internal Project? Result { get; private set; }
+    internal bool RemoveRequested { get; private set; }
     internal bool AutoArchive => AutoArchiveCheckBox.IsChecked == true;
+
+    private void RequestProjectRemoval(object sender, RoutedEventArgs e)
+    {
+        if (projectOperationRunning || !SaveButton.IsEnabled || originalProject is not { } project)
+            return;
+        if (MessageBox.Show(this, UiText.Format("RemoveFromTheProjectListItsImagesAnd", project.Name),
+            UiText.Get("RemoveProject"), MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
+            return;
+
+        RemoveRequested = true;
+        DialogResult = true;
+    }
 
     private async void RegisterMissingThumbnails(object sender, RoutedEventArgs e)
     {

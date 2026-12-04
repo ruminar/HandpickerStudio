@@ -110,8 +110,14 @@ public partial class MainWindow : Window
     {
         string previousLanguage = viewModel.DisplayLanguage;
         var editor = new AppearanceSettingsWindow(viewModel.Appearance, viewModel.CreateImageCache,
-            viewModel.CheckUpdatesOnStartup, previousLanguage) { Owner = this };
-        if (editor.ShowDialog() == true)
+            viewModel.CheckUpdatesOnStartup, previousLanguage,
+            owner => CheckForAppUpdateAsync(automatic: false, owner)) { Owner = this };
+        appearanceSettingsWindow = editor;
+        editor.SetUpdateStatus(appUpdateStatus);
+        bool apply;
+        try { apply = editor.ShowDialog() == true; }
+        finally { appearanceSettingsWindow = null; }
+        if (apply)
         {
             displaySettingsRunning = true;
             try
@@ -129,16 +135,12 @@ public partial class MainWindow : Window
     private async Task EditProjectAsync(Project? project, bool showRoots = false)
     {
         var editor = new ProjectEditorWindow(project, showRoots, viewModel) { Owner = this };
-        if (editor.ShowDialog() == true && editor.Result is { } edited)
-            await viewModel.SetProjectAsync(edited, editor.AutoArchive);
-    }
-
-    private async void RemoveProject(object sender, RoutedEventArgs e)
-    {
-        if (viewModel.SelectedProject is { } project && MessageBox.Show(this,
-            UiText.Format("RemoveFromTheProjectListItsImagesAnd", project.Name), UiText.Get("RemoveProject"),
-            MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
+        if (editor.ShowDialog() != true)
+            return;
+        if (editor.RemoveRequested && project is not null)
             await viewModel.RemoveProjectAsync(project);
+        else if (editor.Result is { } edited)
+            await viewModel.SetProjectAsync(edited, editor.AutoArchive);
     }
 
     private async void ToggleRoot(object sender, RoutedEventArgs e)

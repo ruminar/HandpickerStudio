@@ -150,6 +150,13 @@
                              VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{loc:Text RatingTransferResults}" />
                 </DockPanel>
             </TabItem>
+            <TabItem x:Name="RemoveProjectTab" Header="{loc:Text ProjectRemovalTab}">
+                <StackPanel Margin="14">
+                    <TextBlock x:Name="RemoveProjectDescription" TextWrapping="Wrap" />
+                    <TextBlock Text="{loc:Text ProjectRemovalCannotBeUndone}" TextWrapping="Wrap" Margin="0,4,0,12" />
+                    <Button Content="{loc:Text RemoveProject}" Click="RequestProjectRemoval" HorizontalAlignment="Left" />
+                </StackPanel>
+            </TabItem>
         </TabControl>
     </DockPanel>
 </Window>

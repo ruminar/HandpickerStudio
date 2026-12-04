@@ -809,6 +809,16 @@
     "en": "Changed {0} ratings. Some ratings could not be changed. {1}{2}",
     "zh-Hans": "已更改 {0} 条评分。部分评分未能更改。{1}{2}"
   },
+  "CheckingForAppUpdates": {
+    "ja": "アプリの更新を確認しています…",
+    "en": "Checking for app updates…",
+    "zh-Hans": "正在检查应用更新…"
+  },
+  "FinishAppSettingsBeforeUpdateRestart": {
+    "ja": "更新の準備ができました。設定を適用するかキャンセルすると、アプリを再起動します。",
+    "en": "The update is ready. Apply or cancel your settings changes to restart the app.",
+    "zh-Hans": "更新已准备就绪。应用或取消设置更改后，应用将重新启动。"
+  },
   "CheckForAppUpdatesAtStartup": {
     "ja": "起動時にアプリの更新を確認する",
     "en": "Check for app updates at startup",
@@ -1823,6 +1833,21 @@
     "ja": "「{0}」の登録を解除しますか？画像とCheckpointは元の場所に残ります。",
     "en": "Remove “{0}” from the project list? Its images and checkpoints will stay in place.",
     "zh-Hans": "要从列表中移除“{0}”吗？图像和 Checkpoint 仍会保留在原位置。"
+  },
+  "ProjectRemovalTab": {
+    "ja": "登録の解除",
+    "en": "Remove registration",
+    "zh-Hans": "解除注册"
+  },
+  "ProjectRemovalDescription": {
+    "ja": "「{0}」のプロジェクト設定を削除します。",
+    "en": "Remove the project settings for “{0}”.",
+    "zh-Hans": "将删除“{0}”的项目设置。"
+  },
+  "ProjectRemovalCannotBeUndone": {
+    "ja": "この操作は取り消せません。",
+    "en": "This action cannot be undone.",
+    "zh-Hans": "此操作无法撤销。"
   },
   "RemoveProject": {
     "ja": "登録解除",
