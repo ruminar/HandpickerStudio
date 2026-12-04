@@ -595,11 +595,18 @@
                                 <ListBox x:Name="ArchiveRulesList" Grid.Row="1" AllowDrop="True" Drop="DropArchiveRule" SelectionChanged="ArchiveRuleSelectionChanged"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
                                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                                    <ListBox.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="{loc:Text AddNewArchiveRule}" Click="AddArchiveRule" />
+                                        </ContextMenu>
+                                    </ListBox.ContextMenu>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
-                                            <DockPanel LastChildFill="True">
+                                            <DockPanel LastChildFill="True" Background="Transparent">
                                                 <DockPanel.ContextMenu>
                                                     <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                        <MenuItem Header="{loc:Text AddNewArchiveRule}" Click="AddArchiveRule" Tag="{Binding}" />
+                                                        <MenuItem Header="{loc:Text DuplicateArchiveRule}" Click="DuplicateArchiveRule" Tag="{Binding}" />
                                                         <MenuItem Header="{loc:Text RemoveArchiveRule}" Click="RemoveArchiveRule" Tag="{Binding}" />
                                                     </ContextMenu>
                                                 </DockPanel.ContextMenu>

@@ -159,8 +159,29 @@ public partial class MainWindow
     {
         if (archiveRuleDraft is not { } draft)
             return;
-        var row = new RuleRow(new(Guid.NewGuid(), true, [], false, ""));
-        draft.Rules.Add(row);
+        int index = draft.Rules.Count;
+        if (sender is MenuItem { Tag: RuleRow target })
+        {
+            index = draft.Rules.IndexOf(target) + 1;
+            if (index == 0)
+                return;
+        }
+        InsertArchiveRule(draft, index, new(Guid.NewGuid(), true, [], false, ""));
+    }
+
+    private void DuplicateArchiveRule(object sender, RoutedEventArgs e)
+    {
+        if (archiveRuleDraft is not { } draft || sender is not MenuItem { Tag: RuleRow target })
+            return;
+        int index = draft.Rules.IndexOf(target);
+        if (index >= 0)
+            InsertArchiveRule(draft, index + 1, target.Rule with { Id = Guid.NewGuid(), Terms = target.Rule.Terms.ToArray() });
+    }
+
+    private void InsertArchiveRule(RuleDraft draft, int index, ArchiveRule rule)
+    {
+        var row = new RuleRow(rule);
+        draft.Rules.Insert(index, row);
         ArchiveRulesList.SelectedItem = row;
         ArchiveRulesList.ScrollIntoView(row);
         ArchiveRuleLabelInput.Focus();

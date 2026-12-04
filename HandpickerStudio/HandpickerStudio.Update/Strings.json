@@ -69,6 +69,16 @@
     "en": "+ Add rule",
     "zh-Hans": "+ 添加规则"
   },
+  "AddNewArchiveRule": {
+    "ja": "新規ルールを追加",
+    "en": "Add new rule",
+    "zh-Hans": "添加新规则"
+  },
+  "DuplicateArchiveRule": {
+    "ja": "ルールを複製",
+    "en": "Duplicate rule",
+    "zh-Hans": "复制规则"
+  },
   "ArchiveRuleConditions": {
     "ja": "JPEGコメント条件（1行に1条件）",
     "en": "JPEG comment conditions (one per line)",
