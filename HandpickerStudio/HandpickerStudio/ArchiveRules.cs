@@ -23,7 +23,8 @@ internal sealed record ArchiveRule(Guid Id, bool Enabled, string[] Terms, bool M
     }
 }
 
-internal sealed record ProjectArchiveRules(Guid ProjectId, ArchiveRule[] Rules, bool KeepUnmatchedOutput = false);
+internal sealed record ProjectArchiveRules(Guid ProjectId, ArchiveRule[] Rules, bool KeepUnmatchedOutput = false,
+    [property: JsonIgnore] bool IncludeDefault = false);
 
 internal sealed record ArchiveRulesDocument(int Version, ProjectArchiveRules[] Projects)
 {

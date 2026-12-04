@@ -1,4 +1,129 @@
 {
+  "ArchiveRuleSetsTab": {
+    "ja": "ルールセット",
+    "en": "Rule sets",
+    "zh-Hans": "规则集"
+  },
+  "NewArchiveRuleSet": {
+    "ja": "新規作成",
+    "en": "New rule set",
+    "zh-Hans": "新建规则集"
+  },
+  "EditArchiveRuleSet": {
+    "ja": "編集",
+    "en": "Edit",
+    "zh-Hans": "编辑"
+  },
+  "UnnamedArchiveRuleSet": {
+    "ja": "名前のないルールセット",
+    "en": "Untitled rule set",
+    "zh-Hans": "未命名规则集"
+  },
+  "SaveArchiveRuleSet": {
+    "ja": "ルールセットを保存",
+    "en": "Save rule set",
+    "zh-Hans": "保存规则集"
+  },
+  "ArchiveRuleSetName": {
+    "ja": "ルールセット名",
+    "en": "Rule set name",
+    "zh-Hans": "规则集名称"
+  },
+  "ArchiveRuleSetNameAlreadyUsed": {
+    "ja": "同じ名前のルールセットがすでにあります。",
+    "en": "A rule set with this name already exists.",
+    "zh-Hans": "已存在同名规则集。"
+  },
+  "RenameArchiveRuleSet": {
+    "ja": "ルールセットの名前を変更",
+    "en": "Rename rule set",
+    "zh-Hans": "重命名规则集"
+  },
+  "DuplicateArchiveRuleSet": {
+    "ja": "ルールセットを複製",
+    "en": "Duplicate rule set",
+    "zh-Hans": "复制规则集"
+  },
+  "DeleteArchiveRuleSet": {
+    "ja": "ルールセットを削除",
+    "en": "Delete rule set",
+    "zh-Hans": "删除规则集"
+  },
+  "DeleteArchiveRuleSetConfirmation": {
+    "ja": "「{0}」を削除しますか？",
+    "en": "Delete “{0}”?",
+    "zh-Hans": "删除“{0}”吗？"
+  },
+  "DeleteArchiveRuleSetDraft": {
+    "ja": "編集中の下書きと記録も破棄されます。",
+    "en": "The current draft and recording will also be discarded.",
+    "zh-Hans": "当前草稿和录制也将被丢弃。"
+  },
+  "DeleteArchiveRuleSetProjects": {
+    "ja": "次のプロジェクトで指定を解除し、自動Archiveをオフにします。",
+    "en": "The following projects will stop using this rule set and automatic archiving will be turned off.",
+    "zh-Hans": "以下项目将取消对此规则集的指定，并关闭自动归档。"
+  },
+  "ArchiveRuleSetUsedBy": {
+    "ja": "自動Archiveの指定先にしているプロジェクト  {0}",
+    "en": "Projects assigned to this rule set for automatic archiving  {0}",
+    "zh-Hans": "已将此规则集指定用于自动归档的项目  {0}"
+  },
+  "UseArchiveRuleSetAutomatically": {
+    "ja": "自動Archiveに使用",
+    "en": "Use for automatic archiving",
+    "zh-Hans": "用于自动归档"
+  },
+  "AutomaticArchiveRuleSet": {
+    "ja": "自動Archiveで使うルールセット",
+    "en": "Rule set for automatic archiving",
+    "zh-Hans": "自动归档使用的规则集"
+  },
+  "NoArchiveRuleSet": {
+    "ja": "ルールセットを使わない",
+    "en": "No rule set",
+    "zh-Hans": "不使用规则集"
+  },
+  "ArchiveRuleSetUnavailable": {
+    "ja": "指定されたルールセットを読み込めません。ルールセットの指定を確認してください。",
+    "en": "The selected rule set could not be loaded. Check the rule set assignment.",
+    "zh-Hans": "无法加载指定的规则集。请检查规则集的指定。"
+  },
+  "ArchiveRuleSetAssigned": {
+    "ja": "「{0}」の自動Archiveに「{1}」を指定しました。",
+    "en": "Assigned “{1}” to “{0}” for automatic archiving.",
+    "zh-Hans": "已将“{1}”指定为“{0}”的自动归档规则集。"
+  },
+  "ArchiveRuleSetPreviewName": {
+    "ja": "ルールセット  {0}",
+    "en": "Rule set  {0}",
+    "zh-Hans": "规则集  {0}"
+  },
+  "CopyArchiveRuleSetName": {
+    "ja": "{0} のコピー",
+    "en": "{0} copy",
+    "zh-Hans": "{0} 的副本"
+  },
+  "MigratedArchiveRuleSetName": {
+    "ja": "{0}の振り分け設定",
+    "en": "{0} sorting rules",
+    "zh-Hans": "{0}的分类规则"
+  },
+  "StopRecordingToSwitchRuleSet": {
+    "ja": "ルールを記録中です。記録を終了してルールセットを切り替えますか？",
+    "en": "Rule recording is active. Stop recording and switch rule sets?",
+    "zh-Hans": "正在录制规则。结束录制并切换规则集吗？"
+  },
+  "StopRecordingAndSwitchRuleSet": {
+    "ja": "記録を終了して切り替え",
+    "en": "Stop recording and switch",
+    "zh-Hans": "结束录制并切换"
+  },
+  "ContinueRecordingRuleSet": {
+    "ja": "記録を続ける",
+    "en": "Continue recording",
+    "zh-Hans": "继续录制"
+  },
   "ArchiveRulesUnmatchedOutput": {
     "ja": "自動Archiveでルールに一致しなかった画像",
     "en": "Images that match no rule during automatic archiving",

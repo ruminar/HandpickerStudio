@@ -8,6 +8,7 @@ namespace HandpickerStudio;
 internal sealed partial class MainViewModel : INotifyPropertyChanged
 {
     private readonly SettingsStore store;
+    private readonly ArchiveRuleSetsStore archiveRuleSets;
     private WorkspaceSettings settings = WorkspaceSettings.Empty;
     private CancellationTokenSource? currentLoad;
     private Project? selectedProject;
@@ -24,6 +25,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     public MainViewModel(SettingsStore store)
     {
         this.store = store;
+        archiveRuleSets = store.CreateArchiveRuleSetsStore();
         CanSave = store.CanWrite;
     }
 
@@ -130,7 +132,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         await Task.WhenAll(ReloadAsync(), ClearDisabledCacheAsync());
     }
 
-    public async Task<bool> SetProjectAsync(Project project, bool? autoArchive = null)
+    public async Task<bool> SetProjectAsync(Project project)
     {
         if (project.Id != selectedProject?.Id && ConfirmProjectChange?.Invoke() == false)
             return false;
@@ -138,8 +140,6 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             ? settings.Projects.Select(item => item.Id == project.Id ? project : item).ToArray()
             : [.. settings.Projects, project];
         var next = settings with { Projects = projects, SelectedProjectId = project.Id };
-        if (autoArchive is { } automatic)
-            next = WithArchivePreference(next, GetArchivePreference(project.Id) with { Automatic = automatic });
         if (!TrySave(next))
             return false;
 
@@ -160,8 +160,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             return;
         Project[] projects = settings.Projects.Where(item => item.Id != project.Id).ToArray();
         Project? next = projects.FirstOrDefault();
-        if (!TrySave(settings with { Projects = projects, SelectedProjectId = next?.Id,
-            ArchivePreferences = settings.ArchivePreferences?.Where(item => item.ProjectId != project.Id).ToArray() }))
+        if (!TrySave(settings with { Projects = projects, SelectedProjectId = next?.Id }))
             return;
 
         selectedCheckpoint = null;
@@ -268,18 +267,29 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         return Task.Run(() => ImageOperations.RegisterMissingThumbnails(project, checkpoints, images));
     }
 
-    internal ArchivePreference GetArchivePreference(Guid projectId) =>
-        settings.ArchivePreferences?.FirstOrDefault(item => item is not null && item.ProjectId == projectId) ?? new(projectId);
+    internal ArchiveRuleSetsStore.Snapshot LoadArchiveRuleSets() => archiveRuleSets.Load(settings);
 
-    internal bool SaveArchivePreference(ArchivePreference preference) =>
-        GetArchivePreference(preference.ProjectId) == preference || TrySave(WithArchivePreference(settings, preference));
+    internal ArchiveRuleSetsStore.Snapshot SaveArchiveRuleSets(ArchiveRuleSetsStore.Snapshot expected, ArchiveRuleSetsDocument next)
+    {
+        if (!CanSave)
+            throw new IOException(UiText.Get("CouldNotSaveArchiveSettingsReviewTheWarnings"));
+        return archiveRuleSets.Save(expected, next);
+    }
 
-    private static WorkspaceSettings WithArchivePreference(WorkspaceSettings existing, ArchivePreference preference) =>
-        existing with
-        {
-            ArchivePreferences = [.. (existing.ArchivePreferences ?? []).Where(item => item is not null &&
-                item.ProjectId != preference.ProjectId), preference]
-        };
+    internal ArchivePreference GetArchivePreference(Guid projectId) => LoadArchiveRuleSets().Document.ForProject(projectId);
+
+    internal void SaveArchivePreference(ArchivePreference expected, ArchivePreference preference)
+    {
+        var snapshot = LoadArchiveRuleSets();
+        if (snapshot.Document.ForProject(preference.ProjectId) != expected)
+            throw new IOException(UiText.Get("ArchiveRulesChangedBeforeSave"));
+        if (expected != preference)
+            SaveArchiveRuleSets(snapshot, snapshot.Document.WithPreference(preference));
+    }
+
+    internal PaneTabsLayout? PaneTabs => settings.PaneTabs;
+
+    internal bool SavePaneTabs(PaneTabsLayout layout) => TrySave(settings with { PaneTabs = layout });
 
     public async Task ReloadAsync(bool keepGallery = false, Action? beforeGalleryUpdate = null)
     {

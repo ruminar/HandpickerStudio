@@ -8,44 +8,72 @@ namespace HandpickerStudio;
 
 public partial class ProjectEditorWindow
 {
-    private readonly ArchiveRulesStore archiveRulesStore = new(WorkspacePaths.ArchiveRulesPath, readOnly: App.IsProbe);
-    private bool? savedKeepUnmatchedOutput;
+    private ArchivePreference? savedArchivePreference;
+    private sealed record RuleSetChoice(Guid? Id, string Name);
 
-    private void LoadUnmatchedOutput()
+    private void LoadArchivePreference()
     {
         try
         {
-            var saved = archiveRulesStore.Load().Document.ForProject(projectId);
-            savedKeepUnmatchedOutput = saved.KeepUnmatchedOutput;
+            var document = viewModel.LoadArchiveRuleSets().Document;
+            var saved = document.ForProject(projectId);
+            var choices = new List<RuleSetChoice> { new(null, UiText.Get("NoArchiveRuleSet")) };
+            choices.AddRange(document.Sets.OrderBy(set => set.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(set => new RuleSetChoice(set.Id, set.Name)));
+            if (saved.RuleSetId is { } id && document.Find(id) is null)
+                choices.Add(new(id, UiText.Get("ArchiveRuleSetUnavailable")));
+            AutomaticRuleSetPicker.ItemsSource = choices;
+            AutomaticRuleSetPicker.SelectedItem = choices.First(choice => choice.Id == saved.RuleSetId);
+            AutoArchiveCheckBox.IsChecked = saved.Automatic;
+            AutomaticIncludeDefault.IsChecked = saved.IncludeDefault;
             UnmatchedOutputPicker.SelectedIndex = saved.KeepUnmatchedOutput ? 1 : 0;
-            UnmatchedOutputPicker.IsEnabled = viewModel.CanSave;
+            savedArchivePreference = saved;
+            AutomaticArchiveOptions.IsEnabled = viewModel.CanSave;
+            ArchivePreferenceChanged(this, new RoutedEventArgs());
         }
         catch (Exception error) when (MainWindow.IsOperationError(error)) { UnmatchedOutputNotice.Text = error.Message; }
     }
 
-    private void UnmatchedOutputSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private ArchivePreference ReadArchivePreference(ArchivePreference saved) => saved with
     {
-        if (savedKeepUnmatchedOutput is { } saved)
-            SaveUnmatchedOutputButton.IsEnabled = (UnmatchedOutputPicker.SelectedIndex == 1) != saved;
+        Automatic = AutoArchiveCheckBox.IsChecked == true,
+        RuleSetId = (AutomaticRuleSetPicker.SelectedItem as RuleSetChoice)?.Id,
+        IncludeDefault = AutomaticIncludeDefault.IsChecked == true,
+        KeepUnmatchedOutput = UnmatchedOutputPicker.SelectedIndex == 1
+    };
+
+    private void ArchivePreferenceChanged(object sender, RoutedEventArgs e)
+    {
+        if (savedArchivePreference is { } saved)
+            ApplyArchivePreferenceButton.IsEnabled = ReadArchivePreference(saved) != saved;
     }
 
-    private void SaveUnmatchedOutput(object sender, RoutedEventArgs e)
+    private void ApplyArchivePreference(object sender, RoutedEventArgs e) => TrySaveArchivePreference();
+
+    private bool TrySaveArchivePreference()
     {
-        if (savedKeepUnmatchedOutput is not { } previous || !viewModel.CanSave)
-            return;
+        if (savedArchivePreference is not { } previous || ReadArchivePreference(previous) == previous)
+            return true;
         try
         {
-            var snapshot = archiveRulesStore.Load();
-            var saved = snapshot.Document.ForProject(projectId);
-            if (saved.KeepUnmatchedOutput != previous)
+            var next = ReadArchivePreference(previous);
+            var snapshot = viewModel.LoadArchiveRuleSets();
+            if (snapshot.Document.ForProject(projectId) != previous)
                 throw new IOException(UiText.Get("ArchiveRulesChangedBeforeSave"));
-            bool keep = UnmatchedOutputPicker.SelectedIndex == 1;
-            archiveRulesStore.Save(snapshot, saved with { KeepUnmatchedOutput = keep });
-            savedKeepUnmatchedOutput = keep;
-            SaveUnmatchedOutputButton.IsEnabled = false;
+            if (next.RuleSetId is not null && snapshot.Document.Find(next.RuleSetId) is null)
+                throw new IOException(UiText.Get("ArchiveRuleSetUnavailable"));
+            viewModel.SaveArchiveRuleSets(snapshot, snapshot.Document.WithPreference(next));
+            savedArchivePreference = next;
+            ApplyArchivePreferenceButton.IsEnabled = false;
             UnmatchedOutputNotice.Text = UiText.Get("ArchiveRulesPreferenceApplied");
+            return true;
         }
-        catch (Exception error) when (MainWindow.IsOperationError(error)) { UnmatchedOutputNotice.Text = error.Message; }
+        catch (Exception error) when (MainWindow.IsOperationError(error))
+        {
+            EditorTabs.SelectedItem = ArchiveTab;
+            UnmatchedOutputNotice.Text = error.Message;
+            return false;
+        }
     }
 
     private async void ArchiveProject(object sender, RoutedEventArgs e) => await RunProjectArchiveAsync(restore: false);
@@ -60,12 +88,14 @@ public partial class ProjectEditorWindow
 
         await RunProjectOperationAsync(ArchiveReport, restore ? UiText.Get("RestoringToOutput") : UiText.Get("ArchivingImages"), async () =>
         {
-            bool confirmed;
-            try { confirmed = MainWindow.ConfirmArchive(this, viewModel, project, restore); }
-            finally
+            bool confirmed = MainWindow.ConfirmArchive(this, viewModel, project, restore);
+            if (savedArchivePreference is { } preference)
             {
-                if (restore)
-                    AutoArchiveCheckBox.IsChecked = viewModel.GetArchivePreference(project.Id).Automatic;
+                var current = viewModel.GetArchivePreference(projectId);
+                if (restore && current.Automatic != preference.Automatic)
+                    AutoArchiveCheckBox.IsChecked = current.Automatic;
+                savedArchivePreference = preference with { Automatic = current.Automatic, Confirmed = current.Confirmed };
+                ArchivePreferenceChanged(this, new RoutedEventArgs());
             }
             if (!confirmed)
                 return UiText.Get("Canceled");

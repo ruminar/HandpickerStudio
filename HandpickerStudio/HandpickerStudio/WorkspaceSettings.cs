@@ -17,7 +17,8 @@ internal sealed record Project(Guid Id, string Name, string CheckpointPath, stri
 
 internal sealed record HeldLabel(string OutputPath, string Label, bool Scoped = false);
 
-internal sealed record ArchivePreference(Guid ProjectId, bool Automatic = false, bool Confirmed = false);
+internal sealed record ArchivePreference(Guid ProjectId, bool Automatic = false, bool Confirmed = false,
+    Guid? RuleSetId = null, bool IncludeDefault = false, bool KeepUnmatchedOutput = false);
 
 internal enum GalleryLayout { List, Tiles, SimpleTiles }
 
@@ -28,13 +29,15 @@ internal sealed record WorkspaceSettings(int Version, Project[] Projects, Guid? 
     AppearanceTheme Appearance = AppearanceTheme.Light, bool CreateImageCache = false,
     Guid? PreviewCacheOwner = null, string[]? PreviewCacheRoots = null, MainWindowPlacement? MainWindowPlacement = null,
     ArchivePreference[]? ArchivePreferences = null, bool CheckUpdatesOnStartup = true, string Language = UiText.System,
-    double? ArchiveRulesListShare = null)
+    double? ArchiveRulesListShare = null, PaneTabsLayout? PaneTabs = null)
 {
     public const int DefaultTileSize = 174;
     public const int MinimumTileSize = 96;
     public const int MaximumTileSize = 420;
     public static WorkspaceSettings Empty { get; } = new(1, [], null, []);
 }
+
+internal sealed record PaneTabsLayout(string[] Left, string[] Right);
 
 internal static class WorkspacePaths
 {
@@ -75,7 +78,6 @@ internal static class WorkspacePaths
     }
 
     internal static string ArchiveHistoryPath => Path.Combine(App.Installation?.Data ?? AppContext.BaseDirectory, "archive-history");
-    internal static string ArchiveRulesPath => Path.Combine(App.Installation?.Data ?? AppContext.BaseDirectory, "archive-rules.json");
 
     public static string CacheBase(Project project) => project.CachePath.Length == 0 ? DefaultCachePath : project.CachePath;
 
@@ -133,6 +135,9 @@ internal static class WorkspacePaths
 
 internal sealed class SettingsStore(string path, bool readOnly = false)
 {
+    internal ArchiveRuleSetsStore CreateArchiveRuleSetsStore() => new(
+        Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "archive-rule-sets.json"),
+        Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "archive-rules.json"), readOnly);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private byte[]? savedBytes;
     internal bool CanWrite => !readOnly;

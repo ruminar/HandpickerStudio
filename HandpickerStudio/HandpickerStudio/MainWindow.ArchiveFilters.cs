@@ -10,9 +10,7 @@ public partial class MainWindow
 {
     private void OpenImageSources(object sender, RoutedEventArgs e)
     {
-        if (CommentPaneToggle.IsChecked != true)
-            SetCommentPaneVisible(true);
-        ImageFilterTabs.SelectedItem = ImageSourcesTab;
+        OpenPaneTab(ImageSourcesTab);
     }
 
     private void ToggleOutputSources(object sender, RoutedEventArgs e) => viewModel.ToggleOutputSources();
@@ -58,7 +56,13 @@ public partial class MainWindow
             return;
 
         string title = UiText.Get(returnToDefault ? "ReturnLabelToDefault" : "ReturnLabelToOutput");
-        var preference = viewModel.GetArchivePreference(project.Id);
+        ArchivePreference preference;
+        try { preference = returnToDefault ? new(project.Id) : viewModel.GetArchivePreference(project.Id); }
+        catch (Exception error) when (IsOperationError(error))
+        {
+            ShowReport(title, error.Message);
+            return;
+        }
         string message = returnToDefault ? UiText.Format("ReturnLabelToDefaultConfirmation", label.Name, label.Count) :
             UiText.Format("LabelArchiveRestoreConfirmation", label.Name, label.Count) + Environment.NewLine +
             string.Join(Environment.NewLine, label.OutputPaths);
@@ -88,7 +92,7 @@ public partial class MainWindow
                     return UiText.Get(returnToDefault ? "NoImagesToReturnToDefault" : "NoArchiveScopeRestoreImages") + warnings;
 
                 if (!returnToDefault && preference.Automatic)
-                    Dispatcher.Invoke(() => SaveArchivePreference(viewModel, preference with { Automatic = false }));
+                    Dispatcher.Invoke(() => viewModel.SaveArchivePreference(preference, preference with { Automatic = false }));
                 executed = true;
                 return ArchiveHistory.Run(history, projects, project, holds, null, true, confirmCopy, cleanup,
                     restorePlan: plan, reportProgress: progress.Report);

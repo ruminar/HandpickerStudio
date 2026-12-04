@@ -47,15 +47,20 @@ public partial class MainWindow
     private void SetCommentPaneVisible(bool visible)
     {
         CommentPaneToggle.IsChecked = visible;
+        DisplayRightPane(visible);
+        RefreshCommentArchiveButtons();
+        _ = ShowSelectedCommentAsync();
+    }
+
+    private void DisplayRightPane(bool visible)
+    {
+        if (visible == (CommentPane.Visibility == Visibility.Visible))
+            return;
         if (!visible)
             commentPaneWidth = CommentPaneColumn.Width;
         CommentPaneColumn.Width = visible ? commentPaneWidth : new GridLength(0);
         CommentPaneColumn.MinWidth = visible ? 180 : 0;
         CommentPane.Visibility = CommentPaneSplitter.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-        if (!visible)
-            commentArchivePreparation?.Cancel();
-        RefreshCommentArchiveButtons();
-        _ = ShowSelectedCommentAsync();
     }
 
     private void AddCommentCondition(object sender, RoutedEventArgs e)
@@ -158,7 +163,7 @@ public partial class MainWindow
         if (SelectedCommentText is null)
             return;
         SelectedCommentText.Text = "";
-        if (CommentPaneToggle.IsChecked != true || Gallery.SelectedItems.Count != 1 ||
+        if (!IsCommentPaneAvailable || Gallery.SelectedItems.Count != 1 ||
             Gallery.SelectedItem is not ImageEntry image || viewModel.SelectedProject is not { } project)
             return;
 
@@ -209,7 +214,7 @@ public partial class MainWindow
         RefreshCommentArchiveButtons();
     }
 
-    private bool CanPrepareCommentArchive() => IsLoaded && CommentPaneToggle.IsChecked == true &&
+    private bool CanPrepareCommentArchive() => IsLoaded && IsCommentPaneAvailable &&
         !operationRunning && commentArchivePreparation is null && !viewModel.IsLoading && !viewModel.IsSearchingComments &&
         viewModel.CanSave && viewModel.HasVisibleOutput &&
         !commentConditions.Any(condition => condition.HasPendingEdit);

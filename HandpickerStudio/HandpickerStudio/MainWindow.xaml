@@ -205,13 +205,13 @@
 
         <Grid x:Name="MainWorkspace" Margin="14">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="300" MinWidth="212" />
-                <ColumnDefinition Width="9" />
+                <ColumnDefinition x:Name="LeftPaneColumn" Width="300" MinWidth="212" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" MinWidth="330" />
             </Grid.ColumnDefinitions>
 
-            <TabControl BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource PanelBrush}">
-                <TabItem Header="Checkpoint" HeaderTemplate="{StaticResource PaneTabHeaderTemplate}">
+            <TabControl x:Name="LeftPaneTabs" AllowDrop="True" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource PanelBrush}">
+                <TabItem x:Name="CheckpointTab" Header="Checkpoint" HeaderTemplate="{StaticResource PaneTabHeaderTemplate}">
                     <DockPanel Margin="8">
                         <Button DockPanel.Dock="Bottom" Content="{Binding UnresolvedLabel}" Click="ShowUnresolved"
                                 HorizontalContentAlignment="Left" Margin="0,8,0,0" ContextMenuOpening="PrepareUnassignedArchiveMenu">
@@ -239,7 +239,7 @@
                         </StackPanel>
                     </DockPanel>
                 </TabItem>
-                <TabItem Header="{loc:Text ReferenceRoots}" HeaderTemplate="{StaticResource PaneTabHeaderTemplate}">
+                <TabItem x:Name="ReferenceRootsTab" Header="{loc:Text ReferenceRoots}" HeaderTemplate="{StaticResource PaneTabHeaderTemplate}">
                     <DockPanel Margin="8">
                         <Button DockPanel.Dock="Bottom" Content="{loc:Text EditReferenceRoots}" Click="EditRoots"
                                 IsEnabled="{Binding CanEditProject}" Margin="0,8,0,0" />
@@ -264,6 +264,34 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </ScrollViewer>
+                    </DockPanel>
+                </TabItem>
+                <TabItem x:Name="RuleSetsTab" Header="{loc:Text ArchiveRuleSetsTab}" HeaderTemplate="{StaticResource PaneTabHeaderTemplate}"
+                         Loaded="LoadRuleSetsTab">
+                    <DockPanel Margin="8">
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                            <Button Content="{loc:Text NewArchiveRuleSet}" Click="CreateArchiveRuleSet"
+                                    IsEnabled="{Binding CanSave}" Margin="0,0,6,4" />
+                            <Button Content="{loc:Text EditArchiveRuleSet}" Click="EditSelectedArchiveRuleSet"
+                                    IsEnabled="{Binding HasItems, ElementName=RuleSetsList}" Margin="0,0,0,4" />
+                        </WrapPanel>
+                        <TextBlock x:Name="RuleSetsNotice" DockPanel.Dock="Bottom" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <ListBox x:Name="RuleSetsList" DisplayMemberPath="Name" MouseDoubleClick="OpenArchiveRuleSetOnDoubleClick"
+                                 ContextMenuOpening="PrepareRuleSetMenu" AutomationProperties.Name="{loc:Text ArchiveRuleSetsTab}">
+                            <ListBox.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="{loc:Text EditArchiveRuleSet}" Click="EditSelectedArchiveRuleSet" />
+                                    <MenuItem Header="{loc:Text RenameArchiveRuleSet}" Click="RenameRuleSet" />
+                                    <MenuItem Header="{loc:Text DuplicateArchiveRuleSet}" Click="DuplicateRuleSet" />
+                                    <MenuItem Header="{loc:Text DeleteArchiveRuleSet}" Click="DeleteRuleSet" />
+                                    <Separator />
+                                    <MenuItem x:Name="RuleSetRunCurrent" Header="{loc:Text RunCurrentCheckpointRules}" Click="RunRuleSetForCurrentCheckpoint" />
+                                    <MenuItem x:Name="RuleSetRunAll" Header="{loc:Text RunAllCheckpointRules}" Click="RunRuleSetForAllCheckpoints" />
+                                    <MenuItem x:Name="RuleSetUseAutomatically" Header="{loc:Text UseArchiveRuleSetAutomatically}" Click="AssignAutomaticRuleSet" />
+                                </ContextMenu>
+                            </ListBox.ContextMenu>
+                        </ListBox>
                     </DockPanel>
                 </TabItem>
             </TabControl>
@@ -456,8 +484,8 @@
                               ToolTip="{loc:Text ResizeImageFilter}" AutomationProperties.Name="{loc:Text ResizeImageFilter}" />
                 <Border x:Name="CommentPane" Grid.Column="2" Padding="12" Visibility="Collapsed"
                         Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
-                    <TabControl x:Name="ImageFilterTabs" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                        <TabItem Header="{loc:Text JpegCommentSearch}" HeaderTemplate="{StaticResource PaneTabHeaderTemplate}">
+                    <TabControl x:Name="ImageFilterTabs" AllowDrop="True" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                        <TabItem x:Name="CommentSearchTab" Header="{loc:Text JpegCommentSearch}" HeaderTemplate="{StaticResource PaneTabHeaderTemplate}">
                             <ScrollViewer x:Name="CommentPaneScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <Grid MinHeight="{Binding ViewportHeight, ElementName=CommentPaneScroll}">
                                     <Grid.RowDefinitions>
@@ -569,7 +597,7 @@
                         </TabItem>
                         <TabItem x:Name="ArchiveRulesTab" Header="{loc:Text ArchiveRulesTab}" HeaderTemplate="{StaticResource PaneTabHeaderTemplate}"
                                  Loaded="LoadArchiveRulesTab">
-                            <Grid Margin="8" IsEnabled="{Binding CanEditProject}">
+                            <Grid Margin="8" IsEnabled="{Binding CanSave}">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition x:Name="ArchiveRulesListRow" Height="55*" MinHeight="28" />
@@ -578,6 +606,9 @@
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
                                 <StackPanel Margin="0,0,0,4">
+                                    <TextBlock x:Name="ArchiveRuleSetTitle" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,4" />
+                                    <TextBlock x:Name="ArchiveRuleSetUsage" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"
+                                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" MaxHeight="38" TextTrimming="CharacterEllipsis" />
                                     <WrapPanel>
                                         <Button x:Name="ArchiveRuleRecordButton" Content="{loc:Text StartArchiveRuleRecording}"
                                                 Click="ToggleArchiveRuleRecording" Margin="0,0,6,3" IsEnabled="False" />
@@ -661,8 +692,8 @@
                                         </CheckBox>
                                     </StackPanel>
                                 </ScrollViewer>
-                                <StackPanel x:Name="ArchiveRuleRunOptions" Grid.Row="4" Margin="0,6,0,0">
-                                    <UniformGrid Columns="2" Margin="0,0,0,4">
+                                <StackPanel Grid.Row="4" Margin="0,6,0,0">
+                                    <UniformGrid x:Name="ArchiveRuleRunOptions" Columns="2" Margin="0,0,0,4">
                                         <Button Click="PreviewCurrentCheckpointRules" Margin="0,0,6,0" HorizontalAlignment="Stretch"
                                                 AutomationProperties.Name="{loc:Text RunCurrentCheckpointRules}">
                                             <TextBlock Text="{loc:Text RunCurrentCheckpointRules}" TextWrapping="Wrap" TextAlignment="Center" />

@@ -45,7 +45,9 @@ internal static partial class ArchiveHistory
         var pending = plan?.Candidates
             .Where(item => item.SourceArchive is null || (item.Rule?.Label ?? label) != ArchiveLabels.Default)
             .ToDictionary(item => item.Image.FullPath, StringComparer.OrdinalIgnoreCase);
-        bool includeDefault = pending?.Values.Any(item => item.SourceArchive is not null) == true;
+        bool automaticDefault = automaticRules?.IncludeDefault == true &&
+            activeRules!.Any(rule => rule.Label != ArchiveLabels.Default);
+        bool includeDefault = automaticDefault || pending?.Values.Any(item => item.SourceArchive is not null) == true;
         var selected = plan?.Rules is null ? null : pending?.Values.Select(item => item.Image).ToLookup(image => image.Root.Id);
         var (catalog, scan) = ScanForArchive(projects, project, holds, automaticRules is null ? CancellationToken.None : token, includeDefault, selected);
         var matchedByRule = new Dictionary<Guid, int>();
@@ -80,7 +82,7 @@ internal static partial class ArchiveHistory
             if (pending is not null && !pending.TryGetValue(image.FullPath, out approved))
                 continue;
             var sourceArchive = approved?.SourceArchive;
-            bool fromDefault = sourceArchive is not null && IsDefaultArchive(image);
+            bool fromDefault = (automaticDefault || sourceArchive is not null) && IsDefaultArchive(image);
             if (automaticRules is null)
                 reportProgress?.Invoke(new(ArchiveProgressStage.Moving, processed, total, result.Moved));
             processed++;
@@ -113,9 +115,12 @@ internal static partial class ArchiveHistory
                 }
                 string sourceRoot = output;
                 string sourceLocation = resolvedOutput;
+                if (automaticDefault && fromDefault)
+                    sourceArchive = ReadArchiveSource(project, image.Root, image.FullPath);
                 if (sourceArchive is not null)
                 {
-                    if (!fromDefault || sourceArchive != ReadArchiveSource(project, image.Root, image.FullPath))
+                    if (!fromDefault || sourceArchive.CheckpointPath != image.CheckpointPath ||
+                        approved is not null && sourceArchive != ReadArchiveSource(project, image.Root, image.FullPath))
                         throw new IOException(UiText.Format("TheOutputOrArchiveLocationChanged", image.FullPath));
                     sourceRoot = sourceArchive.ArchiveRoot;
                     sourceLocation = sourceArchive.ArchiveLocation;
@@ -126,14 +131,16 @@ internal static partial class ArchiveHistory
                     reportProgress?.Invoke(new(ArchiveProgressStage.Checking, processed - 1, total, result.Moved));
                     using var candidate = VerifiedFile.Open(image.FullPath, sourceRoot);
                     expected = candidate.Stamp;
-                    if (!HasArchiveWriteTime(expected.Value, today))
+                    if (!fromDefault && !HasArchiveWriteTime(expected.Value, today))
                         continue;
-                    rule = FirstMatchingRule(activeRules!, false, JpegComments.IsJpeg(image.FullPath),
+                    rule = FirstMatchingRule(activeRules!, fromDefault, JpegComments.IsJpeg(image.FullPath),
                         () => ReadArchiveComment(image, candidate, cache, token));
                     if (rule is not null)
                         matchedByRule[rule.Id] = matchedByRule.GetValueOrDefault(rule.Id) + 1;
                     else
                     {
+                        if (fromDefault)
+                            continue;
                         unmatched++;
                         if (automaticRules.KeepUnmatchedOutput)
                             continue;
@@ -144,6 +151,9 @@ internal static partial class ArchiveHistory
                     !archiveLocation.Equals(ArchiveDirectory.ResolvePhysicalPath(image.Root.ArchivePath, token, allowMissing: true),
                         StringComparison.OrdinalIgnoreCase))
                     throw new IOException(UiText.Format("TheOutputOrArchiveLocationChanged", output));
+                if (sourceArchive is not null && automaticDefault &&
+                    sourceArchive != ReadArchiveSource(project, image.Root, image.FullPath))
+                    throw new IOException(UiText.Format("TheOutputOrArchiveLocationChanged", image.FullPath));
                 using var file = VerifiedFile.Open(image.FullPath, sourceRoot, expected, forMove: true);
                 if ((!fromDefault && !HasArchiveWriteTime(file.Stamp, today)) ||
                     (approved is not null && file.Stamp != approved.Stamp))

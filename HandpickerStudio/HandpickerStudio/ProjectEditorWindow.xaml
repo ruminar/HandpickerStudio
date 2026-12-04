@@ -102,20 +102,26 @@
                     <StackPanel DockPanel.Dock="Top">
                         <TextBlock Text="{loc:Text MoveEligibleOutputImagesFromBeforeTodayInto}"
                                    TextWrapping="Wrap" />
-                        <CheckBox x:Name="AutoArchiveCheckBox" Content="{loc:Text ArchiveImagesAutomaticallyAtAppStartup}" Margin="0,12,0,12" />
-                        <StackPanel Margin="0,0,0,12">
+                        <StackPanel x:Name="AutomaticArchiveOptions" Margin="0,12,0,12" IsEnabled="False">
+                            <CheckBox x:Name="AutoArchiveCheckBox" Content="{loc:Text ArchiveImagesAutomaticallyAtAppStartup}"
+                                      Click="ArchivePreferenceChanged" Margin="0,0,0,8" />
+                            <TextBlock Text="{loc:Text AutomaticArchiveRuleSet}" TextWrapping="Wrap" />
+                            <ComboBox x:Name="AutomaticRuleSetPicker" DisplayMemberPath="Name" SelectionChanged="ArchivePreferenceChanged"
+                                      AutomationProperties.Name="{loc:Text AutomaticArchiveRuleSet}" Margin="0,4,0,8" />
+                            <CheckBox x:Name="AutomaticIncludeDefault" Content="{loc:Text IncludeDefaultArchiveImages}"
+                                      Click="ArchivePreferenceChanged" Margin="0,0,0,8" />
                             <TextBlock Text="{loc:Text ArchiveRulesUnmatchedOutput}" TextWrapping="Wrap" />
                             <DockPanel Margin="0,4,0,0">
-                                <Button x:Name="SaveUnmatchedOutputButton" DockPanel.Dock="Right" Content="{loc:Text Apply}"
-                                        Click="SaveUnmatchedOutput" Margin="8,0,0,0" IsEnabled="False" />
+                                <Button x:Name="ApplyArchivePreferenceButton" DockPanel.Dock="Right" Content="{loc:Text Apply}"
+                                        Click="ApplyArchivePreference" Margin="8,0,0,0" IsEnabled="False" />
                                 <ComboBox x:Name="UnmatchedOutputPicker" AutomationProperties.Name="{loc:Text ArchiveRulesUnmatchedOutput}"
-                                          SelectionChanged="UnmatchedOutputSelectionChanged" IsEnabled="False">
+                                          SelectionChanged="ArchivePreferenceChanged">
                                     <ComboBoxItem Content="{loc:Text ArchiveRulesSaveUnmatchedToDefault}" />
                                     <ComboBoxItem Content="{loc:Text ArchiveRulesKeepUnmatchedInOutput}" />
                                 </ComboBox>
                             </DockPanel>
-                            <TextBlock x:Name="UnmatchedOutputNotice" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
                         </StackPanel>
+                        <TextBlock x:Name="UnmatchedOutputNotice" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
                         <WrapPanel Margin="0,0,0,12">
                             <Button Content="{loc:Text RunArchive}" Click="ArchiveProject" Margin="0,0,8,0" />
                             <Button Content="{loc:Text RestoreArchivedImages}" Click="RestoreProjectArchive" />

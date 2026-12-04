@@ -173,6 +173,7 @@ try
     TestUnfilteredArchive(temporary.CreateSubdirectory("Unfiltered").FullName);
     TestArchiveLabels(temporary.CreateSubdirectory("ArchiveLabels").FullName);
     TestArchiveRules(temporary.CreateSubdirectory("ArchiveRules").FullName);
+    TestSharedArchiveRuleSets(temporary.CreateSubdirectory("ArchiveRuleSets").FullName);
     TestObsoleteArchiveRecords(temporary.CreateSubdirectory("ObsoleteArchiveRecords").FullName);
     TestRelabelDefaultArchive(temporary.CreateSubdirectory("RelabelDefaultArchive").FullName);
     TestArchiveFolderReuse(temporary.CreateSubdirectory("ArchiveFolderReuse").FullName);
@@ -495,6 +496,21 @@ static void TestArchiveRules(string workspace)
         Path.GetFileName(autoUnmatched), SearchOption.AllDirectories).Length == 1 && File.Exists(unreadable),
         "automatic sorting can archive unmatched Output to default without moving unreadable comments");
 
+    string nextStartup = Save("image_Known_0016.jpg", "seed, snow");
+    var defaultAuto = enabled with { Rules = runRules, IncludeDefault = true, KeepUnmatchedOutput = false };
+    string defaultFolder = Path.Combine(ArchiveDirectory.GetPath(project.Id, root), ArchiveLabels.Default);
+    ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, automaticRules: defaultAuto);
+    Check(!File.Exists(archivedPath) && !File.Exists(secondDefaultPath) &&
+        Directory.GetFiles(snowFolder, Path.GetFileName(archived), SearchOption.AllDirectories).Length == 1 &&
+        Directory.GetFiles(defaultFolder, Path.GetFileName(autoUnmatched), SearchOption.AllDirectories).Length == 1 &&
+        Directory.GetFiles(defaultFolder, Path.GetFileName(nextStartup), SearchOption.AllDirectories).Length == 1 &&
+        new[] { unreadable, today, unassigned }.All(File.Exists),
+        "automatic opt-in relabels existing default images, retains unmatched default and protects today's and unassigned Output");
+    ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, automaticRules: defaultAuto);
+    Check(Directory.GetFiles(snowFolder, Path.GetFileName(nextStartup), SearchOption.AllDirectories).Length == 1 &&
+        Directory.GetFiles(defaultFolder, Path.GetFileName(nextStartup), SearchOption.AllDirectories).Length == 0,
+        "an image newly archived to default can be relabeled only on the next automatic pass");
+
     string Save(string name, string comment)
     {
         string folder = Directory.CreateDirectory(Path.Combine(output, "20200101")).FullName;
@@ -503,6 +519,60 @@ static void TestArchiveRules(string workspace)
         File.SetLastWriteTimeUtc(path, new DateTime(2020, 1, 1, 12, 0, 0, DateTimeKind.Utc));
         return path;
     }
+}
+
+static void TestSharedArchiveRuleSets(string workspace)
+{
+    var first = new Project(Guid.NewGuid(), "Same name", workspace, "", "", []);
+    var second = first with { Id = Guid.NewGuid() };
+    var rule = new ArchiveRule(Guid.NewGuid(), true, ["snow"], false, "Snow");
+    string path = Path.Combine(workspace, "archive-rule-sets.json");
+    string legacyPath = Path.Combine(workspace, "archive-rules.json");
+    var legacy = new ArchiveRulesStore(legacyPath);
+    legacy.Save(legacy.Save(legacy.Load(), new(first.Id, [rule], KeepUnmatchedOutput: true)), new(second.Id, [rule]));
+    var originalBytes = File.ReadAllBytes(legacyPath);
+    var legacyPreference = new ArchivePreference(first.Id, Automatic: true, Confirmed: true);
+    var settings = WorkspaceSettings.Empty with { Projects = [first, second], ArchivePreferences = [legacyPreference] };
+    var store = new ArchiveRuleSetsStore(path, legacyPath, readOnly: false);
+    var initial = store.Load(settings);
+    var reordered = store.Load(settings with { Projects = [second, first] });
+    Check(initial.Document.Sets.Select(set => (set.Id, set.Name)).SequenceEqual(reordered.Document.Sets.Select(set => (set.Id, set.Name))) &&
+        initial.Document.Sets.Select(set => set.Name).Distinct().Count() == 2 &&
+        initial.Document.Find(first.Id)?.Rules.Single().Id == rule.Id &&
+        initial.Document.ForProject(first.Id) == legacyPreference with { RuleSetId = first.Id, KeepUnmatchedOutput = true } &&
+        !File.Exists(path), "legacy migration is deterministic, uniquely named and preserves rules and preferences before saving");
+    var probeStore = new ArchiveRuleSetsStore(path, legacyPath, readOnly: true);
+    bool probeBlocked = false;
+    try { probeStore.Save(probeStore.Load(settings), initial.Document); }
+    catch (IOException) { probeBlocked = true; }
+    Check(probeBlocked && !File.Exists(path), "read-only startup verification cannot commit migrated preferences");
+
+    var shared = initial.Document.Find(first.Id)! with { Name = "Shared", Rules = [rule with { Label = "Updated" }] };
+    var otherPreference = new ArchivePreference(second.Id, Automatic: true, RuleSetId: shared.Id, IncludeDefault: true);
+    var saved = store.Save(initial, initial.Document.WithSet(shared).WithPreference(otherPreference));
+    var document = store.Load(settings with { ArchivePreferences = [] }).Document;
+    Check(document.AutomaticRules(document.ForProject(first.Id)).Rules.Single().Label == "Updated" &&
+        document.AutomaticRules(document.ForProject(second.Id)) is { IncludeDefault: true, Rules: [{ Label: "Updated" }] } &&
+        File.ReadAllBytes(legacyPath).SequenceEqual(originalBytes),
+        "both projects follow shared rule edits and the new document supersedes legacy preferences");
+
+    var sameFile = store.Save(saved, document);
+    var changed = store.Save(sameFile, document.WithPreference(document.ForProject(first.Id) with { IncludeDefault = true }));
+    bool conflict = false;
+    try { store.Save(sameFile, document.WithoutSet(shared.Id)); }
+    catch (IOException) { conflict = true; }
+    Check(conflict && store.Load(settings).Document.Find(shared.Id) is not null &&
+        store.Load(settings).Document.ForProject(second.Id).Automatic,
+        "failed deletion keeps the rule set and every automatic assignment");
+    var afterDelete = store.Save(changed, changed.Document.WithoutSet(shared.Id)).Document;
+    Check(afterDelete.Find(shared.Id) is null && afterDelete.Find(second.Id) is not null &&
+        afterDelete.ForProject(first.Id) is { Automatic: false, RuleSetId: null, IncludeDefault: true, KeepUnmatchedOutput: true } &&
+        afterDelete.ForProject(second.Id) == otherPreference with { Automatic = false, RuleSetId = null },
+        "deleting a set disables all referencing projects atomically while retaining their other preferences");
+    bool missingRejected = false;
+    try { afterDelete.AutomaticRules(otherPreference); }
+    catch (InvalidDataException) { missingRejected = true; }
+    Check(missingRejected, "automatic archiving refuses a missing assignment without falling back to default");
 }
 
 static void TestArchiveLabels(string workspace)

@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = viewModel;
+        InitializePaneTabs();
         InitializeCommentSearch();
         InitializeArchiveRules();
         viewModel.PropertyChanged += ViewModelChanged;
@@ -26,6 +27,7 @@ public partial class MainWindow : Window
     {
         if (viewModel.LoadSettings() is { } saved)
             NativeWindowPlacement.Restore(new WindowInteropHelper(this).Handle, saved);
+        RestorePaneTabs();
         double share = viewModel.ArchiveRulesListShare;
         ArchiveRulesListRow.Height = new GridLength(share, GridUnitType.Star);
         ArchiveRulesEditorRow.Height = new GridLength(1 - share, GridUnitType.Star);
@@ -62,7 +64,7 @@ public partial class MainWindow : Window
             if (IsLoaded && obsoleteRecords.Length != 0)
                 ShowReport(UiText.Get("CouldNotRemoveObsoleteArchiveRecord"), string.Join(Environment.NewLine, obsoleteRecords));
             if (IsLoaded && viewModel.SelectedProject is { } project && project.Id == startupProject &&
-                viewModel.GetArchivePreference(project.Id).Automatic)
+                viewModel.CanSave)
                 await RunStartupArchiveAsync(project);
         }
         catch (OperationCanceledException) when (windowLifetime.IsCancellationRequested) { return; }
@@ -140,7 +142,7 @@ public partial class MainWindow : Window
         if (editor.RemoveRequested && project is not null)
             await viewModel.RemoveProjectAsync(project);
         else if (editor.Result is { } edited)
-            await viewModel.SetProjectAsync(edited, editor.AutoArchive);
+            await viewModel.SetProjectAsync(edited);
     }
 
     private async void ToggleRoot(object sender, RoutedEventArgs e)
@@ -237,7 +239,8 @@ public partial class MainWindow : Window
 
     private void ShowReport(string title, string text) => ShowReport(this, title, text);
 
-    private static bool ShowReport(Window owner, string title, string text, string? action = null, ArchiveLabelInput? archiveLabel = null)
+    private static bool ShowReport(Window owner, string title, string text, string? action = null, ArchiveLabelInput? archiveLabel = null,
+        string? cancelLabel = null)
     {
         var report = new Window
         {
@@ -262,7 +265,7 @@ public partial class MainWindow : Window
             confirm.Click += (_, _) => report.DialogResult = true;
             actions.Children.Add(confirm);
         }
-        var close = new Button { Content = action is null ? UiText.Get("Close") : UiText.Get("Cancel"),
+        var close = new Button { Content = cancelLabel ?? UiText.Get(action is null ? "Close" : "Cancel"),
             IsCancel = true, IsDefault = action is not null && archiveLabel is null };
         actions.Children.Add(close);
         DockPanel.SetDock(actions, Dock.Bottom);

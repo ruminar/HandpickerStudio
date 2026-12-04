@@ -37,7 +37,13 @@ public partial class MainWindow
 
         var projects = viewModel.Projects;
         var holds = viewModel.HeldLabels;
-        var preference = viewModel.GetArchivePreference(project.Id);
+        ArchivePreference preference;
+        try { preference = restore ? viewModel.GetArchivePreference(project.Id) : new(project.Id); }
+        catch (Exception error) when (IsOperationError(error))
+        {
+            ShowReport(UiText.Get("CouldNotSaveArchiveSettings"), error.Message);
+            return;
+        }
         var cleanup = BeginCacheCleanup();
         var progress = restore ? BeginRestoreProgress() : null;
         var confirmCopy = ConfirmCopyOnce(this, progress is null ? null : progress.ShowCopyConfirmation);
@@ -59,7 +65,7 @@ public partial class MainWindow
                         restorePlan.Candidates.Select(candidate => candidate.Root.OutputPath), restorePlan.Warnings))
                         return null;
                     if (preference.Automatic)
-                        Dispatcher.Invoke(() => SaveArchivePreference(viewModel, preference with { Automatic = false }));
+                        Dispatcher.Invoke(() => viewModel.SaveArchivePreference(preference, preference with { Automatic = false }));
                     executed = true;
                     return ArchiveHistory.Run(history, projects, project, holds, null, true, confirmCopy, cleanup,
                         restorePlan: restorePlan, reportProgress: progress.Report);
@@ -116,7 +122,7 @@ public partial class MainWindow
             if (!ConfirmArchive(this, viewModel, project, restore))
                 return;
         }
-        catch (IOException error)
+        catch (Exception error) when (IsOperationError(error))
         {
             ShowReport(UiText.Get("CouldNotSaveArchiveSettings"), error.Message);
             return;
@@ -143,13 +149,20 @@ public partial class MainWindow
         ProjectArchiveRules rules;
         try
         {
-            rules = archiveRulesStore.Load().Document.ForProject(project.Id);
+            var snapshot = viewModel.LoadArchiveRuleSets();
+            var document = snapshot.Document;
+            var preference = document.ForProject(project.Id);
+            if (snapshot.Bytes is null)
+                viewModel.SaveArchiveRuleSets(snapshot, document);
+            if (!preference.Automatic)
+                return;
+            rules = document.AutomaticRules(preference);
             if (!ConfirmArchive(this, viewModel, project, restore: false))
                 return;
         }
         catch (Exception error) when (IsOperationError(error))
         {
-            ShowReport(title, error.Message);
+            ShowReport(title, project.Name + Environment.NewLine + error.Message);
             return;
         }
 
@@ -218,30 +231,20 @@ public partial class MainWindow
     internal static bool ConfirmArchive(Window owner, MainViewModel viewModel, Project project, bool restore)
     {
         var preference = viewModel.GetArchivePreference(project.Id);
-        if (restore && preference.Automatic)
+        bool turnOff = restore && preference.Automatic;
+        if (!preference.Confirmed || turnOff)
         {
-            preference = preference with { Automatic = false };
-            SaveArchivePreference(viewModel, preference);
+            string action = UiText.Get(restore ? "ImagesPreviouslyArchivedAndStillInArchiveWill" : "EligibleOutputImagesFromBeforeTodayWillBe");
+            string message = preference.Confirmed ? project.Name + Environment.NewLine + action :
+                UiText.Format("ProjectThisConfirmationWillBeSkippedNextTime", project.Name, action);
+            if (turnOff)
+                message += Environment.NewLine + UiText.Get("RestoreTurnsOffAutomaticArchive");
+            if (MessageBox.Show(owner, message, UiText.Get(restore ? "RestoreArchivedImages" : "RunArchive"),
+                MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) != MessageBoxResult.OK)
+                return false;
         }
-        if (preference.Confirmed)
-            return true;
-
-        string action = restore
-            ? UiText.Get("ImagesPreviouslyArchivedAndStillInArchiveWill")
-            : UiText.Get("EligibleOutputImagesFromBeforeTodayWillBe");
-        if (MessageBox.Show(owner, UiText.Format("ProjectThisConfirmationWillBeSkippedNextTime", project.Name, action),
-            restore ? UiText.Get("RestoreArchivedImages") : UiText.Get("RunArchive"), MessageBoxButton.OKCancel, MessageBoxImage.Question,
-            MessageBoxResult.Cancel) != MessageBoxResult.OK)
-            return false;
-
-        SaveArchivePreference(viewModel, preference with { Confirmed = true });
+        viewModel.SaveArchivePreference(preference, preference with { Confirmed = true, Automatic = !restore && preference.Automatic });
         return true;
-    }
-
-    private static void SaveArchivePreference(MainViewModel viewModel, ArchivePreference preference)
-    {
-        if (!viewModel.SaveArchivePreference(preference))
-            throw new IOException(UiText.Get("CouldNotSaveArchiveSettingsReviewTheWarnings"));
     }
 
     internal static Func<string?> CreateArchiveOperation(Window owner, MainViewModel viewModel, Project project,
