@@ -641,15 +641,15 @@
                                         <TextBlock Text="{loc:Text ArchiveDestinationLabel}" />
                                         <TextBox x:Name="ArchiveRuleLabelInput" TextChanged="ArchiveRuleOptionsChanged"
                                                  AutomationProperties.Name="{loc:Text ArchiveDestinationLabel}" />
+                                        <TextBlock Text="{loc:Text ArchiveRuleConditions}" Margin="0,6,0,0" />
+                                        <TextBox x:Name="ArchiveRuleTermsInput" AcceptsReturn="True" VerticalContentAlignment="Top"
+                                                 MinHeight="52" MaxHeight="100" VerticalScrollBarVisibility="Auto" TextChanged="ArchiveRuleOptionsChanged"
+                                                 AutomationProperties.Name="{loc:Text ArchiveRuleConditions}" />
                                         <CheckBox x:Name="ArchiveRuleMatchAll" Margin="0,6,0,0"
                                                   Checked="ArchiveRuleOptionsChanged" Unchecked="ArchiveRuleOptionsChanged"
                                                   AutomationProperties.Name="{loc:Text ArchiveRuleMatchAll}">
                                             <TextBlock Text="{loc:Text ArchiveRuleMatchAll}" TextWrapping="Wrap" />
                                         </CheckBox>
-                                        <TextBlock Text="{loc:Text ArchiveRuleConditions}" Margin="0,6,0,0" />
-                                        <TextBox x:Name="ArchiveRuleTermsInput" AcceptsReturn="True" VerticalContentAlignment="Top"
-                                                 MinHeight="52" MaxHeight="100" VerticalScrollBarVisibility="Auto" TextChanged="ArchiveRuleOptionsChanged"
-                                                 AutomationProperties.Name="{loc:Text ArchiveRuleConditions}" />
                                     </StackPanel>
                                 </ScrollViewer>
                                 <StackPanel x:Name="ArchiveRuleRunOptions" Grid.Row="4" Margin="0,6,0,0">
