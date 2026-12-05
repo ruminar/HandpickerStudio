@@ -719,22 +719,32 @@
                                         </ControlTemplate>
                                     </GridSplitter.Template>
                                 </GridSplitter>
-                                <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                    <StackPanel x:Name="ArchiveRuleEditor" IsEnabled="False" Margin="0,4,2,4">
-                                        <TextBlock Text="{loc:Text ArchiveDestinationLabel}" />
-                                        <TextBox x:Name="ArchiveRuleLabelInput" TextChanged="ArchiveRuleOptionsChanged"
-                                                 AutomationProperties.Name="{loc:Text ArchiveDestinationLabel}" />
-                                        <TextBlock Text="{loc:Text ArchiveRuleConditions}" Margin="0,6,0,0" />
-                                        <TextBox x:Name="ArchiveRuleTermsInput" AcceptsReturn="True" VerticalContentAlignment="Top"
-                                                 MinHeight="52" MaxHeight="100" VerticalScrollBarVisibility="Auto" TextChanged="ArchiveRuleOptionsChanged"
+                                <ScrollViewer x:Name="ArchiveRuleEditorScroll" Grid.Row="3"
+                                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <Grid x:Name="ArchiveRuleEditor" IsEnabled="False" MinHeight="190"
+                                          Height="{Binding ViewportHeight, ElementName=ArchiveRuleEditorScroll}">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" MinHeight="52" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <StackPanel Margin="0,4,2,0">
+                                            <TextBlock Text="{loc:Text ArchiveDestinationLabel}" TextWrapping="Wrap" />
+                                            <TextBox x:Name="ArchiveRuleLabelInput" TextChanged="ArchiveRuleOptionsChanged"
+                                                     AutomationProperties.Name="{loc:Text ArchiveDestinationLabel}" />
+                                            <TextBlock Text="{loc:Text ArchiveRuleConditions}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <TextBox x:Name="ArchiveRuleTermsInput" Grid.Row="1" Margin="0,0,2,0"
+                                                 AcceptsReturn="True" VerticalAlignment="Stretch" VerticalContentAlignment="Top"
+                                                 VerticalScrollBarVisibility="Auto" TextChanged="ArchiveRuleOptionsChanged"
                                                  PreviewKeyDown="CompleteArchiveRuleLabel"
                                                  AutomationProperties.Name="{loc:Text ArchiveRuleConditions}" />
-                                        <CheckBox x:Name="ArchiveRuleMatchAll" Margin="0,6,0,0"
+                                        <CheckBox x:Name="ArchiveRuleMatchAll" Grid.Row="2" Margin="0,6,2,4"
                                                   Checked="ArchiveRuleOptionsChanged" Unchecked="ArchiveRuleOptionsChanged"
                                                   AutomationProperties.Name="{loc:Text ArchiveRuleMatchAll}">
                                             <TextBlock Text="{loc:Text ArchiveRuleMatchAll}" TextWrapping="Wrap" />
                                         </CheckBox>
-                                    </StackPanel>
+                                    </Grid>
                                 </ScrollViewer>
                                 <StackPanel Grid.Row="4" Margin="0,6,0,0">
                                     <Separator Margin="0,0,0,6" />

@@ -210,9 +210,9 @@
     "zh-Hans": "复制规则"
   },
   "ArchiveRuleConditions": {
-    "ja": "JPEGコメント条件（1行に1条件）",
-    "en": "JPEG comment conditions (one per line)",
-    "zh-Hans": "JPEG 注释条件（每行一个）"
+    "ja": "JPEGコメント条件（1行に1条件、空行は無視、件数上限なし）",
+    "en": "JPEG comment conditions (one per line, blank lines ignored, no limit)",
+    "zh-Hans": "JPEG 注释条件（每行一项，忽略空行，数量不限）"
   },
   "ArchiveRuleMatchAll": {
     "ja": "コメント条件なし（すべての画像が対象となります）",
@@ -435,9 +435,9 @@
     "zh-Hans": "未选择图像来源"
   },
   "ArchiveDestinationLabel": {
-    "ja": "保存先ラベル",
-    "en": "Destination label",
-    "zh-Hans": "目标标签"
+    "ja": "保存先ラベル（Archive内のフォルダー名）",
+    "en": "Destination label (folder name within Archive)",
+    "zh-Hans": "目标标签（Archive 内的文件夹名称）"
   },
   "ArchiveLabelBlankUsesDefault": {
     "ja": "空欄の場合は default に保存します。",
