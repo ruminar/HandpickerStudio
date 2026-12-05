@@ -19,6 +19,7 @@ public partial class MainWindow
     private bool loadingArchiveRuleSet;
     private bool savingArchiveRules;
     private bool confirmingArchiveRuleChanges;
+    private RuleRow? pressedArchiveRule;
     private Point ruleDragStart;
     private RuleRecording? archiveRuleRecording;
 
@@ -279,16 +280,41 @@ public partial class MainWindow
             UpdateArchiveRuleChanges();
     }
 
-    private void BeginArchiveRuleDrag(object sender, MouseButtonEventArgs e) => ruleDragStart = e.GetPosition(ArchiveRulesList);
+    private void BeginArchiveRuleDrag(object sender, MouseButtonEventArgs e)
+    {
+        pressedArchiveRule = null;
+        if (e.OriginalSource is not DependencyObject source ||
+            ItemsControl.ContainerFromElement(ArchiveRulesList, source) is not ListBoxItem { DataContext: RuleRow rule } row)
+            return;
+
+        for (DependencyObject? element = source; element is not null && element != row;
+             element = element is Visual ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element))
+        {
+            if (element is CheckBox)
+                return;
+        }
+
+        pressedArchiveRule = rule;
+        ruleDragStart = e.GetPosition(ArchiveRulesList);
+    }
+
+    private void CancelArchiveRuleDrag(object sender, MouseEventArgs e) => pressedArchiveRule = null;
 
     private void DragArchiveRule(object sender, MouseEventArgs e)
     {
-        if (sender is not FrameworkElement { DataContext: RuleRow row } handle || e.LeftButton != MouseButtonState.Pressed)
+        if (e.LeftButton != MouseButtonState.Pressed)
+            pressedArchiveRule = null;
+        if (pressedArchiveRule is not { } rule || archiveRuleDraft?.Rules.Contains(rule) != true)
             return;
+
         var movement = e.GetPosition(ArchiveRulesList) - ruleDragStart;
-        if (Math.Abs(movement.X) >= SystemParameters.MinimumHorizontalDragDistance ||
-            Math.Abs(movement.Y) >= SystemParameters.MinimumVerticalDragDistance)
-            DragDrop.DoDragDrop(handle, new DataObject(typeof(RuleRow), row), DragDropEffects.Move);
+        if (Math.Abs(movement.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(movement.Y) < SystemParameters.MinimumVerticalDragDistance)
+            return;
+
+        pressedArchiveRule = null;
+        e.Handled = true;
+        DragDrop.DoDragDrop(ArchiveRulesList, new DataObject(typeof(RuleRow), rule), DragDropEffects.Move);
     }
 
     private void DropArchiveRule(object sender, DragEventArgs e)

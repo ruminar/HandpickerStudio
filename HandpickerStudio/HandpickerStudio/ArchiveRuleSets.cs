@@ -1,9 +1,14 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace HandpickerStudio;
 
-internal sealed record ArchiveRuleSet(Guid Id, string Name, ArchiveRule[] Rules);
+internal sealed record ArchiveRuleSet(Guid Id, string Name, ArchiveRule[] Rules)
+{
+    [JsonIgnore]
+    public string DestinationLabels => string.Join(", ", Rules.Select(rule => rule.Label));
+}
 
 internal sealed record ArchiveRuleSetsDocument(int Version, ArchiveRuleSet[] Sets, ArchivePreference[] Projects)
 {

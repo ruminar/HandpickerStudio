@@ -277,8 +277,38 @@
                         </WrapPanel>
                         <TextBlock x:Name="RuleSetsNotice" DockPanel.Dock="Bottom" TextWrapping="Wrap" Margin="0,4,0,0"
                                    Foreground="{DynamicResource SecondaryTextBrush}" />
-                        <ListBox x:Name="RuleSetsList" DisplayMemberPath="Name" PreviewMouseLeftButtonUp="OpenArchiveRuleSetOnClick"
+                        <ListBox x:Name="RuleSetsList" PreviewMouseLeftButtonUp="OpenArchiveRuleSetOnClick"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
                                  ContextMenuOpening="PrepareRuleSetMenu" AutomationProperties.Name="{loc:Text ArchiveRuleSetsTab}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Background="Transparent" AutomationProperties.Name="{Binding Name}">
+                                        <StackPanel.ToolTip>
+                                            <ToolTip MaxWidth="420">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding PlacementTarget.DataContext.Name, RelativeSource={RelativeSource AncestorType=ToolTip}}"
+                                                               FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding PlacementTarget.DataContext.DestinationLabels, RelativeSource={RelativeSource AncestorType=ToolTip}}"
+                                                               TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </ToolTip>
+                                        </StackPanel.ToolTip>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding DestinationLabels}" TextTrimming="CharacterEllipsis"
+                                                   FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding DestinationLabels}" Value="">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
                             <ListBox.ContextMenu>
                                 <ContextMenu>
                                     <MenuItem Header="{loc:Text EditArchiveRuleSet}" Click="EditSelectedArchiveRuleSet" />
@@ -668,6 +698,8 @@
                                                 Command="{x:Static loc:MainWindow.CancelArchiveRulesCommand}" Margin="0,0,0,3" />
                                     </WrapPanel>
                                     <ListBox x:Name="ArchiveRulesList" AllowDrop="True" Drop="DropArchiveRule" SelectionChanged="ArchiveRuleSelectionChanged"
+                                         PreviewMouseLeftButtonDown="BeginArchiveRuleDrag" PreviewMouseMove="DragArchiveRule"
+                                         PreviewMouseLeftButtonUp="CancelArchiveRuleDrag" MouseLeave="CancelArchiveRuleDrag"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
                                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                                     <ListBox.ContextMenu>
@@ -686,8 +718,7 @@
                                                     </ContextMenu>
                                                 </DockPanel.ContextMenu>
                                                 <TextBlock DockPanel.Dock="Left" Text="⠿" Cursor="SizeAll" Padding="2,0,6,0" VerticalAlignment="Center"
-                                                           ToolTip="{loc:Text ReorderArchiveRule}" PreviewMouseLeftButtonDown="BeginArchiveRuleDrag"
-                                                           PreviewMouseMove="DragArchiveRule" />
+                                                           ToolTip="{loc:Text ReorderArchiveRule}" />
                                                 <CheckBox DockPanel.Dock="Left" IsChecked="{Binding Enabled, Mode=OneWay}" VerticalAlignment="Center"
                                                           Click="ToggleArchiveRule" Margin="0,0,5,0" AutomationProperties.Name="{Binding Label}" />
                                                 <StackPanel>
