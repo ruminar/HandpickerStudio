@@ -598,34 +598,76 @@
                         <TabItem x:Name="ArchiveRulesTab" Header="{loc:Text ArchiveRulesTab}" HeaderTemplate="{StaticResource PaneTabHeaderTemplate}"
                                  Loaded="LoadArchiveRulesTab">
                             <Grid Margin="8" IsEnabled="{Binding CanSave}">
+                                <Grid.CommandBindings>
+                                    <CommandBinding Command="{x:Static loc:MainWindow.SaveArchiveRulesCommand}"
+                                                    Executed="SaveArchiveRules" CanExecute="CanCommitArchiveRuleChanges" />
+                                    <CommandBinding Command="{x:Static loc:MainWindow.CancelArchiveRulesCommand}"
+                                                    Executed="CancelArchiveRules" CanExecute="CanCommitArchiveRuleChanges" />
+                                </Grid.CommandBindings>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
-                                    <RowDefinition x:Name="ArchiveRulesListRow" Height="55*" MinHeight="28" />
+                                    <RowDefinition x:Name="ArchiveRulesListRow" Height="55*" MinHeight="68" />
                                     <RowDefinition Height="6" />
                                     <RowDefinition x:Name="ArchiveRulesEditorRow" Height="45*" MinHeight="42" />
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
-                                <StackPanel Margin="0,0,0,4">
-                                    <TextBlock x:Name="ArchiveRuleSetTitle" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,4" />
+                                <StackPanel Margin="0,0,0,6">
+                                    <TextBlock Text="{loc:Text ArchiveRuleSetManagement}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,4" />
+                                    <DockPanel Margin="0,0,0,4" SizeChanged="ArrangeArchiveRuleSetHeader">
+                                        <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
+                                            <Button x:Name="AddArchiveRuleSetButton" Content="{loc:Text Add}"
+                                                    Click="CreateArchiveRuleSet" Margin="6,0,0,0" />
+                                            <Button x:Name="ArchiveRuleRecordButton" Content="{loc:Text StartArchiveRuleRecording}"
+                                                    Click="ToggleArchiveRuleRecording" Margin="6,0,0,0" IsEnabled="False" />
+                                        </WrapPanel>
+                                        <ComboBox x:Name="ArchiveRuleSetPicker" SelectionChanged="ArchiveRuleSetPickerChanged"
+                                                  AutomationProperties.Name="{loc:Text ArchiveRuleSetsTab}">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock TextTrimming="CharacterEllipsis">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Text" Value="{Binding Name}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding Name}" Value="">
+                                                                        <Setter Property="Text" Value="{loc:Text UnnamedArchiveRuleSet}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </DockPanel>
+                                    <DockPanel SizeChanged="ArrangeArchiveRuleSetHeader">
+                                        <WrapPanel DockPanel.Dock="Right" HorizontalAlignment="Right">
+                                            <Button x:Name="SaveArchiveRuleSetHeaderButton" Content="{loc:Text Save}"
+                                                    Command="{x:Static loc:MainWindow.SaveArchiveRulesCommand}" Margin="6,0,0,0" />
+                                            <Button x:Name="CancelArchiveRuleSetHeaderButton" Content="{loc:Text Cancel}"
+                                                    Command="{x:Static loc:MainWindow.CancelArchiveRulesCommand}" Margin="6,0,0,0" />
+                                        </WrapPanel>
+                                        <TextBox x:Name="ArchiveRuleSetNameInput" TextChanged="ArchiveRuleSetNameChanged"
+                                                 AutomationProperties.Name="{loc:Text ArchiveRuleSetName}" ToolTip="{loc:Text ArchiveRuleSetName}" />
+                                    </DockPanel>
                                     <TextBlock x:Name="ArchiveRuleSetUsage" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"
                                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" MaxHeight="38" TextTrimming="CharacterEllipsis" />
-                                    <WrapPanel>
-                                        <Button x:Name="ArchiveRuleRecordButton" Content="{loc:Text StartArchiveRuleRecording}"
-                                                Click="ToggleArchiveRuleRecording" Margin="0,0,6,3" IsEnabled="False" />
-                                        <Button x:Name="DiscardArchiveRuleRecordingButton" Content="{loc:Text DiscardArchiveRuleRecording}"
-                                                Click="DiscardArchiveRuleRecording" Visibility="Collapsed" Margin="0,0,0,3" />
-                                    </WrapPanel>
+                                    <Button x:Name="DiscardArchiveRuleRecordingButton" Content="{loc:Text DiscardArchiveRuleRecording}"
+                                            Click="DiscardArchiveRuleRecording" Visibility="Collapsed" HorizontalAlignment="Right" Margin="0,4,0,3" />
                                     <TextBlock x:Name="ArchiveRuleRecordingStatus" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"
                                                Visibility="Collapsed" Margin="0,0,0,4" />
-                                    <WrapPanel>
-                                        <Button Content="{loc:Text AddArchiveRule}" Click="AddArchiveRule" Margin="0,0,6,3" />
-                                        <Button x:Name="SaveArchiveRulesButton" Content="{loc:Text Save}" Click="SaveArchiveRules" IsEnabled="False" Margin="0,0,6,3" />
-                                        <Button x:Name="CancelArchiveRulesButton" Content="{loc:Text Cancel}" Click="CancelArchiveRules" IsEnabled="False" Margin="0,0,0,3" />
-                                    </WrapPanel>
                                     <TextBlock x:Name="ArchiveRulesNotice" TextWrapping="Wrap" MaxHeight="62" TextTrimming="CharacterEllipsis"
                                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="{DynamicResource SecondaryTextBrush}" />
                                 </StackPanel>
-                                <ListBox x:Name="ArchiveRulesList" Grid.Row="1" AllowDrop="True" Drop="DropArchiveRule" SelectionChanged="ArchiveRuleSelectionChanged"
+                                <DockPanel Grid.Row="1">
+                                    <WrapPanel DockPanel.Dock="Bottom" Margin="0,4,0,0">
+                                        <Button Content="{loc:Text AddArchiveRule}" Click="AddArchiveRule" Margin="0,0,6,3" />
+                                        <Button x:Name="SaveArchiveRulesButton" Content="{loc:Text Save}"
+                                                Command="{x:Static loc:MainWindow.SaveArchiveRulesCommand}" Margin="0,0,6,3" />
+                                        <Button x:Name="CancelArchiveRulesButton" Content="{loc:Text Cancel}"
+                                                Command="{x:Static loc:MainWindow.CancelArchiveRulesCommand}" Margin="0,0,0,3" />
+                                    </WrapPanel>
+                                    <ListBox x:Name="ArchiveRulesList" AllowDrop="True" Drop="DropArchiveRule" SelectionChanged="ArchiveRuleSelectionChanged"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
                                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
                                     <ListBox.ContextMenu>
@@ -656,7 +698,8 @@
                                             </DockPanel>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
-                                </ListBox>
+                                    </ListBox>
+                                </DockPanel>
                                 <GridSplitter Grid.Row="2" Height="6" HorizontalAlignment="Stretch" VerticalAlignment="Center"
                                               ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Cursor="SizeNS"
                                               ToolTip="{loc:Text DragToResizeThePane}" AutomationProperties.Name="{loc:Text DragToResizeThePane}">
@@ -693,6 +736,11 @@
                                     </StackPanel>
                                 </ScrollViewer>
                                 <StackPanel Grid.Row="4" Margin="0,6,0,0">
+                                    <Separator Margin="0,0,0,6" />
+                                    <CheckBox x:Name="ArchiveRuleIncludeDefault" Margin="0,0,0,4"
+                                              AutomationProperties.Name="{loc:Text IncludeDefaultArchiveImages}">
+                                        <TextBlock Text="{loc:Text IncludeDefaultArchiveImages}" TextWrapping="Wrap" />
+                                    </CheckBox>
                                     <UniformGrid x:Name="ArchiveRuleRunOptions" Columns="2" Margin="0,0,0,4">
                                         <Button Click="PreviewCurrentCheckpointRules" Margin="0,0,6,0" HorizontalAlignment="Stretch"
                                                 AutomationProperties.Name="{loc:Text RunCurrentCheckpointRules}">
@@ -703,10 +751,6 @@
                                             <TextBlock Text="{loc:Text RunAllCheckpointRules}" TextWrapping="Wrap" TextAlignment="Center" />
                                         </Button>
                                     </UniformGrid>
-                                    <CheckBox x:Name="ArchiveRuleIncludeDefault" Margin="0,2,0,4"
-                                              AutomationProperties.Name="{loc:Text IncludeDefaultArchiveImages}">
-                                        <TextBlock Text="{loc:Text IncludeDefaultArchiveImages}" TextWrapping="Wrap" />
-                                    </CheckBox>
                                 </StackPanel>
                             </Grid>
                         </TabItem>

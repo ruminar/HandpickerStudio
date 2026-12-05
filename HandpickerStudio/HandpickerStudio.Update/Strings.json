@@ -19,10 +19,15 @@
     "en": "Untitled rule set",
     "zh-Hans": "未命名规则集"
   },
-  "SaveArchiveRuleSet": {
-    "ja": "ルールセットを保存",
-    "en": "Save rule set",
-    "zh-Hans": "保存规则集"
+  "ArchiveRuleSetManagement": {
+    "ja": "ルールセット管理",
+    "en": "Rule set management",
+    "zh-Hans": "规则集管理"
+  },
+  "ArchiveRuleSetNameRequired": {
+    "ja": "ルールセット名を入力してください。",
+    "en": "Enter a name for the rule set.",
+    "zh-Hans": "请输入规则集名称。"
   },
   "ArchiveRuleSetName": {
     "ja": "ルールセット名",

@@ -16,16 +16,18 @@ public partial class MainWindow
 
     private void LoadRuleSetsTab(object sender, RoutedEventArgs e) => RefreshRuleSets();
 
-    private void RefreshRuleSets(ArchiveRuleSetsDocument? document = null)
+    private void RefreshRuleSets(ArchiveRuleSetsDocument? document = null, bool selectDraft = false)
     {
         if (App.IsProbe)
             return;
         try
         {
             document ??= viewModel.LoadArchiveRuleSets().Document;
-            var selectedId = (RuleSetsList.SelectedItem as ArchiveRuleSet)?.Id ?? archiveRuleDraft?.Saved.Id;
+            var selectedId = selectDraft ? archiveRuleDraft?.Saved.Id :
+                (RuleSetsList.SelectedItem as ArchiveRuleSet)?.Id ?? archiveRuleDraft?.Saved.Id;
             RuleSetsList.ItemsSource = OrderedRuleSets(document).ToArray();
             RuleSetsList.SelectedItem = document.Find(selectedId);
+            RefreshArchiveRuleSetPicker();
             RuleSetsNotice.Text = "";
             RefreshRuleSetUsage(document);
         }
@@ -60,7 +62,7 @@ public partial class MainWindow
     private void CreateArchiveRuleSet(object sender, RoutedEventArgs e)
     {
         if (CanManageRuleSets)
-            SwitchArchiveRuleSet(NewRuleSet());
+            SwitchArchiveRuleSet(NewRuleSet(), focusName: true);
     }
 
     private void EditSelectedArchiveRuleSet(object sender, RoutedEventArgs e)
@@ -76,18 +78,49 @@ public partial class MainWindow
             EditSelectedArchiveRuleSet(sender, e);
     }
 
-    private void UseSelectedRuleSet(ArchiveRuleSet set)
+    private void UseSelectedRuleSet(ArchiveRuleSet set, bool focusName = false, bool fromPicker = false)
     {
         try
         {
             var saved = viewModel.LoadArchiveRuleSets().Document.Find(set.Id) ??
                 throw new InvalidOperationException(UiText.Get("ArchiveRuleSetUnavailable"));
-            SwitchArchiveRuleSet(saved);
+            SwitchArchiveRuleSet(saved, focusName);
         }
-        catch (Exception error) when (IsOperationError(error)) { RuleSetsNotice.Text = error.Message; }
+        catch (Exception error) when (IsOperationError(error))
+        {
+            if (fromPicker)
+            {
+                RefreshArchiveRuleSetPicker();
+                ArchiveRulesNotice.Text = error.Message;
+            }
+            else
+                RuleSetsNotice.Text = error.Message;
+        }
     }
 
-    private void SwitchArchiveRuleSet(ArchiveRuleSet set)
+    private void ArchiveRuleSetPickerChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!loadingArchiveRuleSet && CanManageRuleSets && ArchiveRuleSetPicker.SelectedItem is ArchiveRuleSet set &&
+            set.Id != archiveRuleDraft?.Saved.Id)
+            UseSelectedRuleSet(set, fromPicker: true);
+    }
+
+    private void RefreshArchiveRuleSetPicker()
+    {
+        var items = RuleSetsList.Items.OfType<ArchiveRuleSet>().ToList();
+        var active = archiveRuleDraft?.Saved;
+        if (active is { Name.Length: 0 })
+            items.Add(active);
+        loadingArchiveRuleSet = true;
+        try
+        {
+            ArchiveRuleSetPicker.ItemsSource = items;
+            ArchiveRuleSetPicker.SelectedItem = items.FirstOrDefault(set => set.Id == active?.Id);
+        }
+        finally { loadingArchiveRuleSet = false; }
+    }
+
+    private void SwitchArchiveRuleSet(ArchiveRuleSet set, bool focusName = false)
     {
         if (archiveRuleDraft?.Saved.Id != set.Id)
         {
@@ -108,10 +141,16 @@ public partial class MainWindow
         }
         RestoreRuleSetListSelection();
         OpenPaneTab(ArchiveRulesTab);
+        if (focusName)
+            Dispatcher.InvokeAsync(() => { ArchiveRuleSetNameInput.Focus(); ArchiveRuleSetNameInput.SelectAll(); },
+                System.Windows.Threading.DispatcherPriority.Input);
     }
 
-    private void RestoreRuleSetListSelection() => RuleSetsList.SelectedItem =
-        RuleSetsList.Items.OfType<ArchiveRuleSet>().FirstOrDefault(set => set.Id == archiveRuleDraft?.Saved.Id);
+    private void RestoreRuleSetListSelection()
+    {
+        RuleSetsList.SelectedItem = RuleSetsList.Items.OfType<ArchiveRuleSet>().FirstOrDefault(set => set.Id == archiveRuleDraft?.Saved.Id);
+        RefreshArchiveRuleSetPicker();
+    }
 
     private void PrepareRuleSetMenu(object sender, ContextMenuEventArgs e)
     {
@@ -159,16 +198,17 @@ public partial class MainWindow
         catch (Exception error) when (IsOperationError(error)) { RuleSetsNotice.Text = error.Message; }
     }
 
-    private void RenameRuleSet(object sender, RoutedEventArgs e) => SaveRuleSetCopy(rename: true);
+    private void RenameRuleSet(object sender, RoutedEventArgs e)
+    {
+        if (CanManageRuleSets && RuleSetsList.SelectedItem is ArchiveRuleSet set)
+            UseSelectedRuleSet(set, focusName: true);
+    }
 
-    private void DuplicateRuleSet(object sender, RoutedEventArgs e) => SaveRuleSetCopy(rename: false);
-
-    private void SaveRuleSetCopy(bool rename)
+    private void DuplicateRuleSet(object sender, RoutedEventArgs e)
     {
         if (!CanManageRuleSets || RuleSetsList.SelectedItem is not ArchiveRuleSet selected)
             return;
-        string title = UiText.Get(rename ? "RenameArchiveRuleSet" : "DuplicateArchiveRuleSet");
-        string? name = PromptRuleSetName(title, rename ? selected.Name : UiText.Format("CopyArchiveRuleSetName", selected.Name));
+        string? name = PromptRuleSetName(UiText.Get("DuplicateArchiveRuleSet"), UiText.Format("CopyArchiveRuleSetName", selected.Name));
         if (name is null)
             return;
         try
@@ -176,16 +216,10 @@ public partial class MainWindow
             var snapshot = viewModel.LoadArchiveRuleSets();
             var original = snapshot.Document.Find(selected.Id) ??
                 throw new InvalidOperationException(UiText.Get("ArchiveRuleSetUnavailable"));
-            Guid id = rename ? original.Id : Guid.NewGuid();
+            Guid id = Guid.NewGuid();
             RequireAvailableRuleSetName(snapshot.Document, id, name);
-            var rules = rename ? original.Rules :
-                original.Rules.Select(rule => rule with { Id = Guid.NewGuid(), Terms = rule.Terms.ToArray() }).ToArray();
+            var rules = original.Rules.Select(rule => rule with { Id = Guid.NewGuid(), Terms = rule.Terms.ToArray() }).ToArray();
             var saved = viewModel.SaveArchiveRuleSets(snapshot, snapshot.Document.WithSet(new(id, name, rules)));
-            if (rename && archiveRuleDraft is { } draft && draft.Saved.Id == id)
-            {
-                draft.Saved = draft.Saved with { Name = name };
-                ArchiveRuleSetTitle.Text = name;
-            }
             RefreshRuleSets(saved.Document);
             RuleSetsList.SelectedItem = saved.Document.Find(id);
         }
