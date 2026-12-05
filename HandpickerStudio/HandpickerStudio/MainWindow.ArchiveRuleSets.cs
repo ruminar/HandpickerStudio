@@ -71,20 +71,29 @@ public partial class MainWindow
             UseSelectedRuleSet(set);
     }
 
-    private void OpenArchiveRuleSetOnDoubleClick(object sender, MouseButtonEventArgs e)
+    private void OpenArchiveRuleSetOnClick(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is DependencyObject source &&
-            ItemsControl.ContainerFromElement(RuleSetsList, source) is ListBoxItem)
-            EditSelectedArchiveRuleSet(sender, e);
+        if (CanManageRuleSets && e.OriginalSource is DependencyObject source &&
+            ItemsControl.ContainerFromElement(RuleSetsList, source) is ListBoxItem { DataContext: ArchiveRuleSet set })
+        {
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (CanManageRuleSets)
+                {
+                    bool openEditor = LeftPaneTabs.Items.Contains(RuleSetsTab) != LeftPaneTabs.Items.Contains(ArchiveRulesTab);
+                    UseSelectedRuleSet(set, openEditor: openEditor);
+                }
+            }, System.Windows.Threading.DispatcherPriority.Input);
+        }
     }
 
-    private void UseSelectedRuleSet(ArchiveRuleSet set, bool focusName = false, bool fromPicker = false)
+    private void UseSelectedRuleSet(ArchiveRuleSet set, bool focusName = false, bool fromPicker = false, bool openEditor = true)
     {
         try
         {
             var saved = viewModel.LoadArchiveRuleSets().Document.Find(set.Id) ??
                 throw new InvalidOperationException(UiText.Get("ArchiveRuleSetUnavailable"));
-            SwitchArchiveRuleSet(saved, focusName);
+            SwitchArchiveRuleSet(saved, focusName, openEditor);
         }
         catch (Exception error) when (IsOperationError(error))
         {
@@ -120,7 +129,7 @@ public partial class MainWindow
         finally { loadingArchiveRuleSet = false; }
     }
 
-    private void SwitchArchiveRuleSet(ArchiveRuleSet set, bool focusName = false)
+    private void SwitchArchiveRuleSet(ArchiveRuleSet set, bool focusName = false, bool openEditor = true)
     {
         if (archiveRuleDraft?.Saved.Id != set.Id)
         {
@@ -140,7 +149,8 @@ public partial class MainWindow
             EditArchiveRuleSet(set);
         }
         RestoreRuleSetListSelection();
-        OpenPaneTab(ArchiveRulesTab);
+        if (openEditor)
+            OpenPaneTab(ArchiveRulesTab);
         if (focusName)
             Dispatcher.InvokeAsync(() => { ArchiveRuleSetNameInput.Focus(); ArchiveRuleSetNameInput.SelectAll(); },
                 System.Windows.Threading.DispatcherPriority.Input);

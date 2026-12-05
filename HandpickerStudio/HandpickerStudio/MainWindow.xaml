@@ -277,7 +277,7 @@
                         </WrapPanel>
                         <TextBlock x:Name="RuleSetsNotice" DockPanel.Dock="Bottom" TextWrapping="Wrap" Margin="0,4,0,0"
                                    Foreground="{DynamicResource SecondaryTextBrush}" />
-                        <ListBox x:Name="RuleSetsList" DisplayMemberPath="Name" MouseDoubleClick="OpenArchiveRuleSetOnDoubleClick"
+                        <ListBox x:Name="RuleSetsList" DisplayMemberPath="Name" PreviewMouseLeftButtonUp="OpenArchiveRuleSetOnClick"
                                  ContextMenuOpening="PrepareRuleSetMenu" AutomationProperties.Name="{loc:Text ArchiveRuleSetsTab}">
                             <ListBox.ContextMenu>
                                 <ContextMenu>
