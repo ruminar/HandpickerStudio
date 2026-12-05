@@ -648,6 +648,18 @@ static void TestArchiveLabels(string workspace)
         catch (ArgumentException) { refused = true; }
         Check(refused, $"invalid archive label rejected: {bad}");
     }
+    Check(ArchiveLabels.FromCommentCondition(" 白い ドレス 😀 ") == "白い ドレス 😀" &&
+        ArchiveLabels.FromCommentCondition(@"dress:blue/white\lace.") == "dress_blue_white_lace",
+        "suggested archive labels keep Unicode and replace invalid folder characters");
+    Check(ArchiveLabels.FromCommentCondition("CON.jpg") == "_CON.jpg" &&
+        ArchiveLabels.FromCommentCondition("_Unclassified") == "__Unclassified" &&
+        ArchiveLabels.FromCommentCondition("★copy") == "_★copy" &&
+        ArchiveLabels.FromCommentCondition("...") == "_",
+        "suggested archive labels avoid Windows devices and Archive reserved names");
+    string almostFull = new('a', 254);
+    Check(ArchiveLabels.FromCommentCondition(almostFull + "😀") == almostFull &&
+        ArchiveLabels.FromCommentCondition("★" + new string('a', 300)).Length == 255,
+        "suggested archive labels fit the folder limit without splitting surrogate pairs");
 
     var owner = catalog.Checkpoints.Single();
     Check(ImageOperations.FindArchiveFolders(owner, primary).Count(folder =>

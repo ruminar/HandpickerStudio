@@ -7,6 +7,8 @@ internal static class ArchiveLabels
     internal const string Default = "default";
     internal const string MarkerName = ".handpickerstudio-archive-label";
     private const string Marker = "HandpickerStudio Archive Label 1";
+    private const int MaxLabelLength = 255;
+    private static readonly char[] InvalidLabelCharacters = Path.GetInvalidFileNameChars();
 
     internal static string Normalize(string? value)
     {
@@ -14,18 +16,42 @@ internal static class ArchiveLabels
         if (label.Length == 0 || label.Equals(Default, StringComparison.OrdinalIgnoreCase))
             return Default;
 
-        string stem = label.Split('.')[0].TrimEnd().ToUpperInvariant();
-        if (label.Length > 255 || label.EndsWith('.') || label.StartsWith('★') ||
-            label.Equals(ArchiveDirectory.UnassignedFolderName, StringComparison.OrdinalIgnoreCase) ||
-            label.Equals(ArchiveDirectory.CheckpointOwnerFileName, StringComparison.OrdinalIgnoreCase) ||
-            label.Equals(MarkerName, StringComparison.OrdinalIgnoreCase) ||
-            label.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
-            stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" ||
-            (stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) || stem.StartsWith("LPT", StringComparison.Ordinal)) &&
-                "123456789¹²³".Contains(stem[3])))
+        if (label.Length > MaxLabelLength || label.EndsWith('.') ||
+            label.IndexOfAny(InvalidLabelCharacters) >= 0 || IsReservedLabel(label))
             throw new ArgumentException(UiText.Format("InvalidArchiveLabel", label));
 
         return label;
+    }
+
+    internal static string FromCommentCondition(string condition)
+    {
+        string label = new(condition.Trim().Take(MaxLabelLength)
+            .Select(character => InvalidLabelCharacters.Contains(character) ? '_' : character).ToArray());
+        label = TrimFolderEnding(label);
+        if (label.Length == 0)
+            return "_";
+        if (IsReservedLabel(label))
+            label = "_" + TrimFolderEnding(label[..Math.Min(label.Length, MaxLabelLength - 1)]);
+        return Normalize(label);
+    }
+
+    private static string TrimFolderEnding(string label)
+    {
+        if (label.Length != 0 && char.IsHighSurrogate(label[^1]))
+            label = label[..^1];
+        return label.TrimEnd(' ', '.');
+    }
+
+    private static bool IsReservedLabel(string label)
+    {
+        string stem = label.Split('.')[0].TrimEnd().ToUpperInvariant();
+        return label.StartsWith('★') ||
+            label.Equals(ArchiveDirectory.UnassignedFolderName, StringComparison.OrdinalIgnoreCase) ||
+            label.Equals(ArchiveDirectory.CheckpointOwnerFileName, StringComparison.OrdinalIgnoreCase) ||
+            label.Equals(MarkerName, StringComparison.OrdinalIgnoreCase) ||
+            stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" ||
+            (stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) || stem.StartsWith("LPT", StringComparison.Ordinal)) &&
+                "123456789¹²³".Contains(stem[3]));
     }
 
     internal static bool IsLabelFolder(string folder)

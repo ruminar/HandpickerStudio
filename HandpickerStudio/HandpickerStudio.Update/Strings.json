@@ -219,6 +219,11 @@
     "en": "No comment conditions (all eligible images are included)",
     "zh-Hans": "不限注释（所有符合条件的图像均纳入）"
   },
+  "ArchiveRuleLabelRequired": {
+    "ja": "ルールの保存先ラベルを入力してください。",
+    "en": "Enter a destination label for the rule.",
+    "zh-Hans": "请输入规则的目标标签。"
+  },
   "ArchiveRuleNeedsConditions": {
     "ja": "JPEGコメント条件を入力するか、「コメント条件なし」にチェックを入れてください。",
     "en": "Enter a JPEG comment condition or select “No comment conditions.”",

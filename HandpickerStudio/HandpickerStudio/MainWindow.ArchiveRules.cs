@@ -39,7 +39,7 @@ public partial class MainWindow
     {
         internal ArchiveRule Rule { get; private set; } = rule;
         public bool Enabled => Rule.Enabled;
-        public string Label => string.IsNullOrWhiteSpace(Rule.Label) ? ArchiveLabels.Default : Rule.Label.Trim();
+        public string Label => Rule.Label.Trim();
         public string Conditions => Rule.Conditions;
 
         public event PropertyChangedEventHandler? PropertyChanged;
@@ -221,6 +221,12 @@ public partial class MainWindow
 
         bool matchAll = ArchiveRuleMatchAll.IsChecked == true;
         ArchiveRuleTermsInput.IsEnabled = !matchAll;
+        if (ReferenceEquals(sender, ArchiveRuleMatchAll) && matchAll && string.IsNullOrWhiteSpace(ArchiveRuleLabelInput.Text))
+        {
+            loadingArchiveRuleEditor = true;
+            try { ArchiveRuleLabelInput.Text = ArchiveLabels.Default; }
+            finally { loadingArchiveRuleEditor = false; }
+        }
         row.Update(row.Rule with
         {
             Label = ArchiveRuleLabelInput.Text,
@@ -228,6 +234,22 @@ public partial class MainWindow
             MatchAll = matchAll
         });
         UpdateArchiveRuleChanges();
+    }
+
+    private void CompleteArchiveRuleLabel(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || e.KeyboardDevice.Modifiers != ModifierKeys.None ||
+            !string.IsNullOrWhiteSpace(ArchiveRuleLabelInput.Text))
+            return;
+
+        string text = ArchiveRuleTermsInput.Text;
+        int lineEnd = text.AsSpan().IndexOfAny('\r', '\n');
+        int firstLineLength = lineEnd < 0 ? text.Length : lineEnd;
+        if (ArchiveRuleTermsInput.CaretIndex > firstLineLength)
+            return;
+        string condition = text[..firstLineLength];
+        if (!string.IsNullOrWhiteSpace(condition))
+            ArchiveRuleLabelInput.Text = ArchiveLabels.FromCommentCondition(condition);
     }
 
     private void RefreshArchiveRuleRunOptions()
@@ -294,7 +316,13 @@ public partial class MainWindow
     }
 
     private static ArchiveRule[] ValidatedRules(RuleDraft draft) =>
-        draft.Rules.Select(row => row.Rule.Normalize()).ToArray();
+        draft.Rules.Select(row =>
+        {
+            var rule = row.Rule.Normalize();
+            if (string.IsNullOrWhiteSpace(row.Rule.Label))
+                throw new ArgumentException(UiText.Get("ArchiveRuleLabelRequired"));
+            return rule;
+        }).ToArray();
 
     private void ArchiveRuleSetNameChanged(object sender, TextChangedEventArgs e)
     {
