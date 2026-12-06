@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 
 namespace HandpickerStudio;
 
@@ -18,40 +19,43 @@ public partial class MainWindow
 
     private sealed class FolderRootPair(Guid projectId, ImageRoot root) : INotifyPropertyChanged
     {
-        internal const double MinimumHeight = 128;
         internal const double DividerHeight = 7;
-        private double height = MinimumHeight;
-        private FolderRootPair? next;
+        internal const double ExpandedTreeMinimum = 44;
+        private const double CollapsedTreeHeight = 24;
 
         internal ImageRoot Root => root;
         internal double HeightWeight { get; set; } = 1;
+        internal double OutputWeight { get; set; } = 0.5;
         public string Name => root.Name;
         public FolderTreeNode[] Output { get; } = [new(new(projectId, root, false, root.OutputPath))];
         public FolderTreeNode[] Archive { get; } = [new(new(projectId, root, true, ArchiveDirectory.GetPath(projectId, root)))];
-        public bool HasNext => next is not null;
+        private bool OutputOpen => IsOpen(Output[0]);
+        private bool ArchiveOpen => IsOpen(Archive[0]);
+        internal bool HasOpenTree => OutputOpen || ArchiveOpen;
+        public bool HasInnerDivider => OutputOpen && ArchiveOpen;
+        public double HeadingHeight => 26;
         public double ResizeGripHeight => DividerHeight;
-        public double Height
+        public double OutputHeight { get; private set; } = CollapsedTreeHeight;
+        public double ArchiveHeight { get; private set; } = CollapsedTreeHeight;
+        internal double MinimumHeight => HeadingHeight + TreeMinimum(Output[0]) + TreeMinimum(Archive[0]) +
+            (HasInnerDivider ? DividerHeight : 0);
+        internal double ExtraHeight { get; private set; }
+        public bool HasNext => Next is not null;
+        internal FolderRootPair? Next { get; private set; }
+
+        internal void Arrange(double extra, FolderRootPair? next)
         {
-            get => height;
-            internal set
-            {
-                if (height == value)
-                    return;
-                height = value;
-                PropertyChanged?.Invoke(this, new(nameof(Height)));
-            }
+            Next = next;
+            ExtraHeight = extra;
+            double outputExtra = OutputOpen ? (ArchiveOpen ? extra * OutputWeight : extra) : 0;
+            OutputHeight = TreeMinimum(Output[0]) + outputExtra;
+            ArchiveHeight = TreeMinimum(Archive[0]) + (ArchiveOpen ? extra - outputExtra : 0);
+            PropertyChanged?.Invoke(this, new(null));
         }
 
-        internal FolderRootPair? Next
-        {
-            get => next;
-            set
-            {
-                next = value;
-                PropertyChanged?.Invoke(this, new(nameof(HasNext)));
-            }
-        }
-
+        private static bool IsOpen(FolderTreeNode node) => node.IsExpanded && node.Children.Count != 0;
+        private static double TreeMinimum(FolderTreeNode node) =>
+            IsOpen(node) || node.Status.Length != 0 ? ExpandedTreeMinimum : CollapsedTreeHeight;
         public event PropertyChangedEventHandler? PropertyChanged;
     }
 
@@ -60,24 +64,28 @@ public partial class MainWindow
         private bool selected;
         private string status = "";
 
-        internal FolderTreeNode(FolderLocation? location)
+        internal FolderTreeNode(FolderLocation? location, FolderTreeNode? parent = null)
         {
             Location = location;
+            Parent = parent;
             if (location is not null)
                 Children.Add(new(null));
         }
 
         internal FolderLocation? Location { get; }
+        internal FolderTreeNode? Parent { get; }
+        internal bool IsTreeRoot => Parent is null && Location is not null;
         internal int ReadVersion { get; set; }
         public string Name => Location?.Name ?? UiText.Get("Checking");
         public string FullPath => Location?.FullPath ?? "";
+        public string ToolTipText => status.Length == 0 ? FullPath : FullPath + Environment.NewLine + status;
         public bool IsAvailable => Location is not null;
         public ObservableCollection<FolderTreeNode> Children { get; } = [];
         public bool IsExpanded { get; set; }
         public string Status
         {
             get => status;
-            set { status = value; Changed(); }
+            set { status = value; Changed(); Changed(nameof(ToolTipText)); }
         }
         public bool IsSelected
         {
@@ -93,6 +101,22 @@ public partial class MainWindow
 
         public event PropertyChangedEventHandler? PropertyChanged;
         private void Changed([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new(name));
+
+        internal bool IsDescendantOf(FolderTreeNode node)
+        {
+            for (var parent = Parent; parent is not null; parent = parent.Parent)
+                if (parent == node)
+                    return true;
+            return false;
+        }
+
+        internal bool HasExpandedAncestors()
+        {
+            for (var parent = Parent; parent is not null; parent = parent.Parent)
+                if (!parent.IsExpanded)
+                    return false;
+            return true;
+        }
     }
 
     private void RefreshFolderRoots()
@@ -110,8 +134,6 @@ public partial class MainWindow
         folderTreesProjectId = project?.Id;
         folderPairs = project is null ? [] :
             enabledRoots.Select(root => existing.FirstOrDefault(pair => pair.Root == root) ?? new(project.Id, root)).ToArray();
-        for (int index = 0; index < folderPairs.Length; index++)
-            folderPairs[index].Next = index + 1 < folderPairs.Length ? folderPairs[index + 1] : null;
         SynchronizeFolderSelection();
         FolderRootPairs.ItemsSource = folderPairs;
         ArrangeFolderRootPairs();
@@ -128,18 +150,22 @@ public partial class MainWindow
         if (folderPairs.Length == 0)
             return;
 
-        const double minimum = FolderRootPair.MinimumHeight;
-        double dividers = (folderPairs.Length - 1) * FolderRootPair.DividerHeight;
-        double extra = Math.Max(0, FolderPairsScroll.ViewportHeight - dividers - folderPairs.Length * minimum);
-        double totalWeight = folderPairs.Sum(pair => pair.HeightWeight);
-        if (totalWeight == 0)
+        var open = folderPairs.Where(pair => pair.HasOpenTree).ToArray();
+        double dividers = Math.Max(0, open.Length - 1) * FolderRootPair.DividerHeight;
+        double extra = Math.Max(0, FolderPairsScroll.ViewportHeight - dividers - folderPairs.Sum(pair => pair.MinimumHeight));
+        double totalWeight = open.Sum(pair => pair.HeightWeight);
+        FolderRootPair? next = null;
+        for (int index = folderPairs.Length - 1; index >= 0; index--)
         {
-            foreach (var pair in folderPairs)
-                pair.HeightWeight = 1;
-            totalWeight = folderPairs.Length;
+            var pair = folderPairs[index];
+            if (pair.HasOpenTree)
+            {
+                pair.Arrange(totalWeight > 0 ? extra * (pair.HeightWeight / totalWeight) : extra / open.Length, next);
+                next = pair;
+            }
+            else
+                pair.Arrange(0, null);
         }
-        foreach (var pair in folderPairs)
-            pair.Height = minimum + extra * (pair.HeightWeight / totalWeight);
     }
 
     private void ResizeFolderRootPairs(object sender, DragDeltaEventArgs e)
@@ -147,22 +173,69 @@ public partial class MainWindow
         if (sender is not Thumb { DataContext: FolderRootPair { Next: { } next } pair } || !folderPairs.Contains(pair))
             return;
 
-        const double minimum = FolderRootPair.MinimumHeight;
-        double change = Math.Clamp(e.VerticalChange, minimum - pair.Height, next.Height - minimum);
+        double change = Math.Clamp(e.VerticalChange, -pair.ExtraHeight, next.ExtraHeight);
         if (change == 0)
             return;
 
+        var open = folderPairs.Where(item => item.HasOpenTree).ToArray();
+        if (open.All(item => item.HeightWeight == 0))
+            foreach (var item in open)
+                item.HeightWeight = 1;
+
         double weight = pair.HeightWeight + next.HeightWeight;
-        double extra = (pair.Height - minimum) + (next.Height - minimum);
-        pair.HeightWeight = weight * Math.Clamp((pair.Height - minimum + change) / extra, 0, 1);
+        double extra = pair.ExtraHeight + next.ExtraHeight;
+        pair.HeightWeight = weight * Math.Clamp((pair.ExtraHeight + change) / extra, 0, 1);
         next.HeightWeight = weight - pair.HeightWeight;
+        ArrangeFolderRootPairs();
+    }
+
+    private void ResizeFolderTrees(object sender, DragDeltaEventArgs e) =>
+        ResizeFolderTrees((Thumb)sender, e.VerticalChange);
+
+    private void ResizeFolderTreesWithKeyboard(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Up or Key.Down))
+            return;
+
+        ResizeFolderTrees((Thumb)sender, e.Key == Key.Up ? -10 : 10);
+        e.Handled = true;
+    }
+
+    private void ResizeFolderTrees(Thumb grip, double change)
+    {
+        if (grip.DataContext is not FolderRootPair { HasInnerDivider: true, ExtraHeight: > 0 } pair)
+            return;
+
+        pair.OutputWeight = Math.Clamp(pair.OutputWeight + change / pair.ExtraHeight, 0, 1);
         ArrangeFolderRootPairs();
     }
 
     private async void ExpandFolderNode(object sender, RoutedEventArgs e)
     {
-        if (e.OriginalSource is TreeViewItem { DataContext: FolderTreeNode node })
-            await LoadFolderChildrenAsync(node);
+        if (e.OriginalSource is not TreeViewItem { DataContext: FolderTreeNode node })
+            return;
+
+        UpdateTreeExpansion(node, true);
+        if (selectedFolderNode is { } selected && selected.IsDescendantOf(node) && selected.HasExpandedAncestors())
+            selected.IsSelected = true;
+        await LoadFolderChildrenAsync(node);
+    }
+
+    private void CollapseFolderNode(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is not TreeViewItem { DataContext: FolderTreeNode node } item)
+            return;
+
+        UpdateTreeExpansion(node, false);
+        if (item.IsSelected && selectedFolderNode?.IsDescendantOf(node) == true)
+            item.SetCurrentValue(TreeViewItem.IsSelectedProperty, false);
+    }
+
+    private void UpdateTreeExpansion(FolderTreeNode node, bool expanded)
+    {
+        node.IsExpanded = expanded;
+        if (node.IsTreeRoot)
+            ArrangeFolderRootPairs();
     }
 
     private async Task LoadFolderChildrenAsync(FolderTreeNode node)
@@ -187,7 +260,7 @@ public partial class MainWindow
         node.Status = status;
         var previous = node.Children.Where(child => child.Location is not null)
             .ToDictionary(child => child.FullPath, StringComparer.OrdinalIgnoreCase);
-        var current = children.Select(child => previous.GetValueOrDefault(child.FullPath) ?? new(child)).ToArray();
+        var current = children.Select(child => previous.GetValueOrDefault(child.FullPath) ?? new(child, node)).ToArray();
         refreshingFolderTree = true;
         try
         {
@@ -205,16 +278,31 @@ public partial class MainWindow
             }
         }
         finally { refreshingFolderTree = false; }
+        if (node.IsTreeRoot)
+            ArrangeFolderRootPairs();
     }
 
     private async void SelectFolderNode(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
         if (refreshingFolderTree || operationRunning || e.NewValue is not FolderTreeNode { Location: { Root.Enabled: true } folder } node)
             return;
+
+        // WPF selects the collapsed ancestor before raising Collapsed. Keep the explicitly chosen folder.
+        if (sender is TreeView tree && e.OldValue is FolderTreeNode old && old == selectedFolderNode &&
+            old.IsDescendantOf(node) && FindFolderTreeItem(tree, node) is { IsExpanded: false })
+            return;
+        if (selectedFolderNode == node && viewModel.SelectedFolder == folder)
+            return;
         if (selectedFolderNode != node && selectedFolderNode is { } previous)
             previous.IsSelected = false;
         selectedFolderNode = node;
         await viewModel.SelectFolderAsync(folder);
+    }
+
+    private static TreeViewItem? FindFolderTreeItem(ItemsControl tree, FolderTreeNode node)
+    {
+        var parent = node.Parent is { } folder ? FindFolderTreeItem(tree, folder) : tree;
+        return parent?.ItemContainerGenerator.ContainerFromItem(node) as TreeViewItem;
     }
 
     private void SynchronizeFolderSelection()

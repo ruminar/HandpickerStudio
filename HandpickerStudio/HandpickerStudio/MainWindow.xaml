@@ -60,6 +60,9 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Grip" Property="Background" Value="{DynamicResource SecondaryTextBrush}" />
                             </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Grip" Property="Background" Value="{DynamicResource SecondaryTextBrush}" />
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -75,7 +78,7 @@
         </Style>
         <HierarchicalDataTemplate x:Key="FolderViewNodeTemplate" ItemsSource="{Binding Children}"
                                   ItemContainerStyle="{StaticResource FolderViewNodeStyle}">
-            <StackPanel x:Name="FolderHeader" Background="Transparent" ToolTip="{Binding FullPath}" ToolTipService.ShowOnDisabled="True">
+            <StackPanel x:Name="FolderHeader" Background="Transparent" ToolTip="{Binding ToolTipText}" ToolTipService.ShowOnDisabled="True">
                 <StackPanel.ContextMenu>
                     <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
                         <MenuItem Header="{loc:Text FolderViewOpenFolder}" Click="OpenFolderInExplorer" />
@@ -120,6 +123,7 @@
             <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
             <EventSetter Event="TreeViewItem.Expanded" Handler="ExpandFolderNode" />
+            <EventSetter Event="TreeViewItem.Collapsed" Handler="CollapseFolderNode" />
             <EventSetter Event="SelectedItemChanged" Handler="SelectFolderNode" />
         </Style>
         <DataTemplate x:Key="ImageListTemplate">
@@ -354,22 +358,13 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Margin="0,0,2,0">
-                                            <DockPanel Height="{Binding Height}">
-                                                <TextBlock DockPanel.Dock="Top" Text="{Binding Name}" ToolTip="{Binding Name}"
-                                                           FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,4,0,4" />
-                                                <Grid>
-                                                    <Grid.RowDefinitions>
-                                                        <RowDefinition Height="*" MinHeight="44" />
-                                                        <RowDefinition Height="7" />
-                                                        <RowDefinition Height="*" MinHeight="44" />
-                                                    </Grid.RowDefinitions>
-                                                    <TreeView Style="{StaticResource FolderViewTreeStyle}" ItemsSource="{Binding Output}" />
-                                                    <GridSplitter Grid.Row="1" Style="{StaticResource FolderPaneResizeStyle}"
-                                                                  HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                                                                  ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" />
-                                                    <TreeView Grid.Row="2" Style="{StaticResource FolderViewTreeStyle}" ItemsSource="{Binding Archive}" />
-                                                </Grid>
-                                            </DockPanel>
+                                            <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" Height="{Binding HeadingHeight}"
+                                                       FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Padding="0,4,0,0" />
+                                            <TreeView Style="{StaticResource FolderViewTreeStyle}" ItemsSource="{Binding Output}" Height="{Binding OutputHeight}" />
+                                            <Thumb x:Name="FolderTreeResizeGrip" Style="{StaticResource FolderPaneResizeStyle}" Focusable="True"
+                                                   DragDelta="ResizeFolderTrees" KeyDown="ResizeFolderTreesWithKeyboard"
+                                                   Visibility="{Binding HasInnerDivider, Converter={StaticResource BooleanVisibility}}" />
+                                            <TreeView Style="{StaticResource FolderViewTreeStyle}" ItemsSource="{Binding Archive}" Height="{Binding ArchiveHeight}" />
                                             <Thumb Style="{StaticResource FolderPaneResizeStyle}" DragDelta="ResizeFolderRootPairs"
                                                    Height="{Binding ResizeGripHeight}"
                                                    Visibility="{Binding HasNext, Converter={StaticResource BooleanVisibility}}" />
