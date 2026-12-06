@@ -45,13 +45,16 @@
             </Setter>
         </Style>
         <Style x:Key="FolderViewNodeStyle" TargetType="TreeViewItem">
+            <Style.Resources>
+                <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="Transparent" />
+            </Style.Resources>
             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
             <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
             <Setter Property="IsEnabled" Value="{Binding IsAvailable}" />
         </Style>
         <HierarchicalDataTemplate x:Key="FolderViewNodeTemplate" ItemsSource="{Binding Children}"
                                   ItemContainerStyle="{StaticResource FolderViewNodeStyle}">
-            <StackPanel Background="Transparent" ToolTip="{Binding FullPath}" ToolTipService.ShowOnDisabled="True">
+            <StackPanel x:Name="FolderHeader" Background="Transparent" ToolTip="{Binding FullPath}" ToolTipService.ShowOnDisabled="True">
                 <StackPanel.ContextMenu>
                     <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
                         <MenuItem Header="{loc:Text FolderViewOpenFolder}" Click="OpenFolderInExplorer" />
@@ -75,6 +78,13 @@
                         <Condition Binding="{Binding IsSelectionActive, RelativeSource={RelativeSource AncestorType=TreeViewItem}}" Value="True" />
                     </MultiDataTrigger.Conditions>
                     <Setter TargetName="FolderName" Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}" />
+                </MultiDataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TreeViewItem}}" Value="True" />
+                        <Condition Binding="{Binding IsSelectionActive, RelativeSource={RelativeSource AncestorType=TreeViewItem}}" Value="False" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="FolderHeader" Property="Background" Value="{DynamicResource SelectionFillBrush}" />
                 </MultiDataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="">
                     <Setter TargetName="FolderStatus" Property="Visibility" Value="Collapsed" />
