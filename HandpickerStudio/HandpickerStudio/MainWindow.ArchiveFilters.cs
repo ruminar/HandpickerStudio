@@ -85,7 +85,7 @@ public partial class MainWindow
         {
             await RunOperation(title, () =>
             {
-                var plan = ArchiveHistory.PlanLabelRestore(project, label.Name, token, progress.Report, returnToDefault);
+                var plan = ArchiveHistory.PlanLabelRestore(project, label.Name, token, progress.Report, returnToDefault, projects);
                 string warnings = plan.Warnings.Length == 0 ? "" : Environment.NewLine + Environment.NewLine +
                     string.Join(Environment.NewLine, plan.Warnings);
                 if (plan.Candidates.Length == 0)

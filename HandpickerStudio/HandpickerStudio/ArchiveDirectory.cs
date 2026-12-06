@@ -15,20 +15,24 @@ internal static class ArchiveDirectory
     internal static bool IsUnassignedFolder(string name) =>
         name.Equals(UnassignedFolderName, StringComparison.OrdinalIgnoreCase) || name == UnmatchedFolderName;
 
-    public static string GetPath(Guid projectId, ImageRoot root) =>
-        Path.Combine(root.ArchivePath, projectId.ToString("N"), root.Id.ToString("N"));
-
-    public static void EnsureExists(ImageRoot root, string archivePath, CancellationToken token)
+    public static void EnsureExists(ImageRoot root, CancellationToken token)
     {
-        // An archive base can be a mapped drive or a link. Compare the resolved locations
-        // before creating anything, and keep links out of Studio's own namespace.
+        // A configured root can be an alias. Compare the resolved locations before writing.
         if (WorkspacePaths.Overlap(ResolvePhysicalPath(root.OutputPath, token), ResolvePhysicalPath(root.ArchivePath, token, allowMissing: true)))
             throw new IOException(UiText.Get("OutputAndArchivePointToOverlappingLocations"));
 
-        RequireManagedDirectory(Path.GetDirectoryName(archivePath)!);
-        RequireManagedDirectory(archivePath);
         token.ThrowIfCancellationRequested();
-        Directory.CreateDirectory(archivePath);
+        if (!HasDirectory(root.ArchivePath))
+            Directory.CreateDirectory(root.ArchivePath);
+    }
+
+    internal static bool HasDirectory(string path)
+    {
+        if (GetAttributes(path) is not { } attributes)
+            return false;
+        if (!attributes.HasFlag(FileAttributes.Directory))
+            throw new IOException(UiText.Format("ThisPathIsNotAFolder", path));
+        return true;
     }
 
     public static bool RequireManagedDirectory(string path)

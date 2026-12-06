@@ -34,6 +34,16 @@
     "en": "{1} selected checkpoints in “{0}”",
     "zh-Hans": "“{0}”中选中的 {1} 个 Checkpoint"
   },
+  "ManualArchiveUnassignedScope": {
+    "ja": "「{0}」の所属未確定画像",
+    "en": "Unassigned images in “{0}”",
+    "zh-Hans": "“{0}”中的未归属图像"
+  },
+  "ManualArchiveUnassignedSummary": {
+    "ja": "以下のOutputから、所属未確定画像 {0} 枚をArchiveに移動します。",
+    "en": "Move {0} unassigned images from the following Output folders to Archive.",
+    "zh-Hans": "将以下 Output 文件夹中的 {0} 张未归属图像移至归档。"
+  },
   "ManualArchivePreviewSummary": {
     "ja": "画像 {0} 枚をArchiveに移動します。対象のCheckpointは {1} 件です。",
     "en": "Move {0} images to Archive. Checkpoints represented: {1}.",
@@ -823,11 +833,6 @@
     "ja": "一致画像をArchive化（所属未確定）",
     "en": "Archive matches (unassigned)",
     "zh-Hans": "归档匹配图像（未归属）"
-  },
-  "CommentArchiveUnassignedConfirmation": {
-    "ja": "「{0}」の所属未確定画像 {1} 枚を、以下のOutputからArchive化します。",
-    "en": "Archive {1} unassigned images in “{0}” from the following Output locations?",
-    "zh-Hans": "要从以下 Output 位置归档“{0}”中 {1} 张未归属的图像吗？"
   },
   "UnassignedRestoreConfirmation": {
     "ja": "「{0}」の所属未確定画像 {1} 枚を、以下のOutputへ戻します。",
@@ -2103,6 +2108,41 @@
     "ja": "参照先の実体が重複しています",
     "en": "Reference locations overlap",
     "zh-Hans": "引用位置重叠"
+  },
+  "ArchiveMigrationCannotRenameRoot": {
+    "ja": "Archiveフォルダーを安全に改名できません。{0}",
+    "en": "The archive folder could not be safely renamed. {0}",
+    "zh-Hans": "无法安全地重命名归档文件夹。{0}"
+  },
+  "ArchiveMigrationFailed": {
+    "ja": "旧形式のArchiveを移行できませんでした。{0}\n{1}",
+    "en": "The legacy archive could not be migrated. {0}\n{1}",
+    "zh-Hans": "无法迁移旧格式的归档。{0}\n{1}"
+  },
+  "ArchiveMigrationRequired": {
+    "ja": "このArchiveの移行が完了していません。{0}",
+    "en": "Migration has not completed for this archive. {0}",
+    "zh-Hans": "此归档尚未完成迁移。{0}"
+  },
+  "ArchiveMigrationBackupExists": {
+    "ja": "退避先が既に存在します。既存の退避先を別の場所に移してから、プロジェクトを開き直してください。{0}",
+    "en": "The backup location already exists. Move it to another location, then reopen the project. {0}",
+    "zh-Hans": "备份位置已存在。请将其移至其他位置后重新打开项目。{0}"
+  },
+  "ArchiveMigrationOverlapsApplicationData": {
+    "ja": "Archiveまたは退避先がアプリの設定フォルダーと重複しています。{0}",
+    "en": "The archive or backup overlaps the application settings directory. {0}",
+    "zh-Hans": "归档或备份与应用设置文件夹重叠。{0}"
+  },
+  "ArchiveMigrationRecoveryFailed": {
+    "ja": "Archiveの移行を復旧できません。Archiveと退避先の両方を確認してください。\n{0}\n{1}\n{2}",
+    "en": "The archive migration could not be recovered. Check both the archive and backup locations.\n{0}\n{1}\n{2}",
+    "zh-Hans": "无法恢复归档迁移。请检查归档位置和备份位置。\n{0}\n{1}\n{2}"
+  },
+  "ArchiveMigrationInvalidJournal": {
+    "ja": "Archive移行の復旧情報を読み込めません。{0}",
+    "en": "The archive migration recovery information could not be read. {0}",
+    "zh-Hans": "无法读取归档迁移恢复信息。{0}"
   },
   "ReferenceLocationsOverlap2": {
     "ja": "参照先の実体が重複しています。\n{0}\n{1}",

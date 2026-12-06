@@ -120,11 +120,17 @@ internal partial class ManualArchiveWindow : Window
         var lines = new List<string>
         {
             plan.Candidates.Length == 0 ? UiText.Get("NoEligibleArchiveImages") :
-                UiText.Format("ManualArchivePreviewSummary", plan.Candidates.Length, plan.CheckpointCount)
+                plan.UnassignedOnly ? UiText.Format("ManualArchiveUnassignedSummary", plan.Candidates.Length) :
+                    UiText.Format("ManualArchivePreviewSummary", plan.Candidates.Length, plan.CheckpointCount)
         };
-        int noCheckpoint = plan.Candidates.Count(candidate => candidate.Image.HasNoCheckpointMatch);
-        if (noCheckpoint > 0)
-            lines.Add(UiText.Format("FolderArchiveUnmatched", noCheckpoint));
+        if (plan.UnassignedOnly)
+            lines.AddRange(plan.Candidates.Select(candidate => candidate.Image.Root.OutputPath).Distinct(StringComparer.OrdinalIgnoreCase));
+        if (plan.Folder is not null)
+        {
+            int noCheckpoint = plan.Candidates.Count(candidate => candidate.Image.HasNoCheckpointMatch);
+            if (noCheckpoint > 0)
+                lines.Add(UiText.Format("FolderArchiveUnmatched", noCheckpoint));
+        }
         if (ruleSet is not null)
             lines.Add(UiText.Format("ArchiveRuleSetPreviewName", ruleSet.Name));
         foreach (var group in plan.Candidates.GroupBy(candidate => candidate.Rule?.Label ?? label, StringComparer.OrdinalIgnoreCase)

@@ -27,8 +27,10 @@ internal static partial class ArchiveHistory
             displayed.Where(IsUnassignedOutput).Select(image => image.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase),
             terms, token, cache, reportProgress, includeDefault);
 
-    internal static CommentArchivePlan PlanUnassigned(Project[] projects, Project project, HeldLabel[] holds, CancellationToken token) =>
-        PlanArchive(projects, project, holds, selection: null, true, displayedUnassigned: null, [], token, cache: null, reportProgress: null);
+    internal static CommentArchivePlan PlanUnassigned(Project[] projects, Project project, HeldLabel[] holds, CancellationToken token,
+        ArchiveRuleSet? ruleSet = null, PreviewCache? cache = null, Action<ArchiveProgress>? reportProgress = null) =>
+        PlanArchive(projects, project, holds, selection: null, true, displayedUnassigned: null, [], token, cache, reportProgress,
+            rules: ruleSet is null ? null : ActiveRules(ruleSet.Rules));
 
     internal static CommentArchivePlan PlanManualArchive(Project[] projects, Project project, HeldLabel[] holds,
         HashSet<string>? selection, FolderTarget? folder, ArchiveRuleSet? ruleSet, CancellationToken token, PreviewCache? cache = null,
@@ -112,7 +114,7 @@ internal static partial class ArchiveHistory
                 string source = output;
                 if (fromDefault)
                 {
-                    sourceArchive = ReadArchiveSource(project, image.Root, image.FullPath);
+                    sourceArchive = ReadArchiveSource(image.Root, image.FullPath);
                     if (sourceArchive.CheckpointPath != image.CheckpointPath)
                     {
                         unreadable++;
@@ -200,7 +202,7 @@ internal static partial class ArchiveHistory
     {
         var catalog = CatalogService.ReadCatalog(projects, project, token, includeRatings: false);
         return (catalog, CatalogService.ReadImages(project, catalog, [.. holds, .. catalog.ObservedHolds], token,
-            includeArchive: false, archiveLabel: includeDefault ? ArchiveLabels.Default : null, candidates: candidates));
+            includeArchive: false, archiveLabel: includeDefault ? ArchiveLabels.Default : null, candidates: candidates, projects: projects));
     }
 
     private static Dictionary<string, Checkpoint> EligibleCheckpoints(Catalog catalog, HashSet<string>? selection) =>

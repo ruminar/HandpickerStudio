@@ -10,12 +10,13 @@ public partial class MainWindow
 
     private async void RestoreSelectedCheckpoints(object sender, RoutedEventArgs e) => await RunSelectedArchiveAsync(restore: true);
 
-    private async void ArchiveUnassigned(object sender, RoutedEventArgs e) => await RunUnassignedArchiveAsync(restore: false);
+    private async void ArchiveUnassigned(object sender, RoutedEventArgs e)
+    {
+        if (viewModel.SelectedProject is { } project)
+            await RunManualArchiveAsync(project, unassignedOnly: true);
+    }
 
-    private async void RestoreUnassigned(object sender, RoutedEventArgs e) => await RunUnassignedArchiveAsync(restore: true);
-
-    private bool CanRunUnassignedArchive => viewModel.SelectedProject is not null && viewModel.CanSave &&
-        !viewModel.IsLoading && !operationRunning && commentArchivePreparation is null;
+    private bool CanRunUnassignedArchive => viewModel.SelectedProject is not null && CanStartProjectFileOperation;
 
     private ArchiveRestoreStatus BeginRestoreProgress(bool returnToDefault = false)
     {
@@ -30,7 +31,7 @@ public partial class MainWindow
             e.Handled = true;
     }
 
-    private async Task RunUnassignedArchiveAsync(bool restore)
+    private async void RestoreUnassigned(object sender, RoutedEventArgs e)
     {
         if (!CanRunUnassignedArchive || viewModel.SelectedProject is not { } project)
             return;
@@ -38,17 +39,17 @@ public partial class MainWindow
         var projects = viewModel.Projects;
         var holds = viewModel.HeldLabels;
         ArchivePreference preference;
-        try { preference = restore ? viewModel.GetArchivePreference(project.Id) : new(project.Id); }
+        try { preference = viewModel.GetArchivePreference(project.Id); }
         catch (Exception error) when (IsOperationError(error))
         {
             ShowReport(UiText.Get("CouldNotSaveArchiveSettings"), error.Message);
             return;
         }
         var cleanup = BeginCacheCleanup();
-        var progress = restore ? BeginRestoreProgress() : null;
-        var confirmCopy = ConfirmCopyOnce(this, progress is null ? null : progress.ShowCopyConfirmation);
+        var progress = BeginRestoreProgress();
+        var confirmCopy = ConfirmCopyOnce(this, progress.ShowCopyConfirmation);
         string history = WorkspacePaths.ArchiveHistoryPath;
-        string title = UiText.Get(restore ? "UndoArchive" : "ArchiveImages") + " – " + UiText.Get("Unassigned2");
+        string title = UiText.Get("UndoArchive") + " – " + UiText.Get("Unassigned2");
         var token = windowLifetime.Token;
         bool executed = false;
 
@@ -56,53 +57,39 @@ public partial class MainWindow
         {
             await RunOperation(title, () =>
             {
-                if (progress is not null)
-                {
-                    var restorePlan = ArchiveHistory.PlanUnassignedRestore(project, token, progress.Report);
-                    if (restorePlan.Candidates.Length == 0)
-                        return WithWarnings(UiText.Get("NoUnassignedRestoreImages"), restorePlan.Warnings);
-                    if (!Confirm("UnassignedRestoreConfirmation", restorePlan.Candidates.Length,
-                        restorePlan.Candidates.Select(candidate => candidate.Root.OutputPath), restorePlan.Warnings))
-                        return null;
-                    if (preference.Automatic)
-                        Dispatcher.Invoke(() => viewModel.SaveArchivePreference(preference, preference with { Automatic = false }));
-                    executed = true;
-                    return ArchiveHistory.Run(history, projects, project, holds, null, true, confirmCopy, cleanup,
-                        restorePlan: restorePlan, reportProgress: progress.Report);
-                }
-
-                var plan = ArchiveHistory.PlanUnassigned(projects, project, holds, token);
-                if (plan.Candidates.Length == 0)
-                    return WithWarnings(UiText.Get("NoEligibleArchiveImages"), plan.Warnings);
-                if (!Confirm("CommentArchiveUnassignedConfirmation", plan.Candidates.Length,
-                    plan.Candidates.Select(candidate => candidate.Image.Root.OutputPath), plan.Warnings))
+                var restorePlan = ArchiveHistory.PlanUnassignedRestore(project, token, progress.Report, projects);
+                if (restorePlan.Candidates.Length == 0)
+                    return WithWarnings(UiText.Get("NoUnassignedRestoreImages"), restorePlan.Warnings);
+                if (!Confirm(restorePlan))
                     return null;
+                if (preference.Automatic)
+                    Dispatcher.Invoke(() => viewModel.SaveArchivePreference(preference, preference with { Automatic = false }));
                 executed = true;
-                return ArchiveHistory.Run(history, projects, project, holds, null, false, confirmCopy, cleanup, plan: plan);
-            }, cleanup: cleanup, workFinished: () => progress?.Finish(), cacheCleanupStarted: () =>
+                return ArchiveHistory.Run(history, projects, project, holds, null, true, confirmCopy, cleanup,
+                    restorePlan: restorePlan, reportProgress: progress.Report);
+            }, cleanup: cleanup, workFinished: progress.Finish, cacheCleanupStarted: () =>
             {
                 if (executed)
-                    progress?.ShowCacheCleanup();
+                    progress.ShowCacheCleanup();
             }, refreshViews: async () =>
             {
                 if (executed)
                 {
-                    progress?.ShowReload();
+                    progress.ShowReload();
                     await RefreshProjectViewsAsync(project.Id);
                 }
             });
         }
-        finally { progress?.Finish(); }
+        finally { progress.Finish(); }
 
-        bool Confirm(string messageKey, int count, IEnumerable<string> paths, string[] warnings)
+        bool Confirm(ArchiveHistory.ArchiveRestorePlan plan)
         {
-            string text = UiText.Format(messageKey, project.Name, count) + Environment.NewLine +
-                string.Join(Environment.NewLine, paths.Distinct(StringComparer.OrdinalIgnoreCase));
-            if (restore && preference.Automatic)
+            string text = UiText.Format("UnassignedRestoreConfirmation", project.Name, plan.Candidates.Length) + Environment.NewLine +
+                string.Join(Environment.NewLine, plan.Candidates.Select(candidate => candidate.Root.OutputPath).Distinct(StringComparer.OrdinalIgnoreCase));
+            if (preference.Automatic)
                 text += Environment.NewLine + Environment.NewLine + UiText.Get("RestoreTurnsOffAutomaticArchive");
-            return Dispatcher.Invoke(() => progress is null ? Show() : progress.Confirm(Show));
-
-            bool Show() => ShowReport(this, title, WithWarnings(text, warnings), UiText.Get(restore ? "RestoreArchivedImages" : "RunArchive"));
+            return Dispatcher.Invoke(() => progress.Confirm(() =>
+                ShowReport(this, title, WithWarnings(text, plan.Warnings), UiText.Get("RestoreArchivedImages"))));
         }
 
         static string WithWarnings(string message, string[] warnings) => warnings.Length == 0 ? message :

@@ -43,25 +43,21 @@ internal static class FolderOperations
                 token.ThrowIfCancellationRequested();
                 bool ownRoot = target.ProjectId == project.Id && target.Root.Id == root.Id;
                 if ((!ownRoot || target.FromArchive) && Overlaps(root.OutputPath) ||
-                    (!ownRoot || !target.FromArchive) && Overlaps(ArchiveDirectory.GetPath(project.Id, root)) ||
-                    Overlaps(root.ArchivePath, containsOnly: true))
+                    (!ownRoot || !target.FromArchive) && Overlaps(root.ArchivePath))
                     return $"{project.Name} / {root.Name}";
             }
         }
         return null;
 
-        bool Overlaps(string registered, bool containsOnly = false)
+        bool Overlaps(string registered)
         {
-            if (Touches(target.FullPath, registered, containsOnly))
+            if (WorkspacePaths.Overlap(target.FullPath, registered))
                 return true;
             if (!physical)
                 return false;
-            try { return Touches(path, ArchiveDirectory.ResolvePhysicalPath(registered, token, allowMissing), containsOnly); }
+            try { return WorkspacePaths.Overlap(path, ArchiveDirectory.ResolvePhysicalPath(registered, token, allowMissing)); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
         }
-
-        static bool Touches(string candidate, string registered, bool containsOnly) =>
-            containsOnly ? WorkspacePaths.Within(registered, candidate) : WorkspacePaths.Overlap(candidate, registered);
     }
 
     internal static string ValidateName(FolderLocation folder, string name)

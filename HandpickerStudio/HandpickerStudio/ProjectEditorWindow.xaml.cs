@@ -160,6 +160,7 @@ public partial class ProjectEditorWindow : Window
 
     private async Task<bool> ValidateReferenceRootsAsync(Project edited)
     {
+        var projects = viewModel.Projects;
         var previous = (originalProject?.Roots ?? []).ToDictionary(root => root.Id);
         var changed = edited.Roots.Where(root => root.Enabled &&
             (!previous.TryGetValue(root.Id, out var before) || !before.Enabled ||
@@ -171,12 +172,11 @@ public partial class ProjectEditorWindow : Window
         {
             warnings = await Task.Run(() =>
             {
-                var check = ReferenceRootCheck.Inspect(edited, CancellationToken.None, includeDisabledOutputs: true);
+                var check = ReferenceRootCheck.Inspect(edited, CancellationToken.None, includeDisabledOutputs: true, projects: projects);
                 if (check.Conflicts.FirstOrDefault() is { } conflict)
                     throw new ArgumentException(conflict.Message);
 
-                return changed.Where(root => ArchiveDirectory.MayRequireCopy(root.OutputPath,
-                    ArchiveDirectory.GetPath(edited.Id, root))).ToArray();
+                return changed.Where(root => ArchiveDirectory.MayRequireCopy(root.OutputPath, root.ArchivePath)).ToArray();
             });
         }
         finally { IsEnabled = true; }

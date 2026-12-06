@@ -80,6 +80,7 @@ internal static class WorkspacePaths
     }
 
     internal static string ArchiveHistoryPath => Path.Combine(App.Installation?.Data ?? AppContext.BaseDirectory, "archive-history");
+    internal static string ArchiveMigrationPath => Path.Combine(Path.GetDirectoryName(SettingsPath)!, "archive-migration.json");
 
     public static string CacheBase(Project project) => project.CachePath.Length == 0 ? DefaultCachePath : project.CachePath;
 

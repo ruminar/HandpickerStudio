@@ -13,23 +13,23 @@ internal static partial class ArchiveHistory
     internal sealed record ArchiveRestorePlan(Guid ProjectId, RestoreCandidate[] Candidates, string[] Warnings, bool ReturnToDefault = false);
 
     internal static ArchiveRestorePlan PlanUnassignedRestore(Project project, CancellationToken token,
-        Action<ArchiveProgress>? reportProgress = null) =>
-        PlanRestore(project, selection: null, unassignedOnly: true, label: null, token, reportProgress);
+        Action<ArchiveProgress>? reportProgress = null, Project[]? projects = null) =>
+        PlanRestore(project, selection: null, unassignedOnly: true, label: null, token, reportProgress, projects: projects);
 
     internal static ArchiveRestorePlan PlanLabelRestore(Project project, string label, CancellationToken token,
-        Action<ArchiveProgress>? reportProgress = null, bool returnToDefault = false)
+        Action<ArchiveProgress>? reportProgress = null, bool returnToDefault = false, Project[]? projects = null)
     {
         label = ArchiveLabels.Normalize(label);
         if (returnToDefault && label == ArchiveLabels.Default)
             return new(project.Id, [], [], ReturnToDefault: true);
-        return PlanRestore(project, selection: null, unassignedOnly: false, label, token, reportProgress, returnToDefault);
+        return PlanRestore(project, selection: null, unassignedOnly: false, label, token, reportProgress, returnToDefault, projects);
     }
 
     private static ArchiveRestorePlan PlanRestore(Project project, HashSet<string>? selection, bool unassignedOnly, string? label,
-        CancellationToken token, Action<ArchiveProgress>? reportProgress, bool returnToDefault = false)
+        CancellationToken token, Action<ArchiveProgress>? reportProgress, bool returnToDefault = false, Project[]? projects = null)
     {
         reportProgress?.Invoke(new(ArchiveProgressStage.ScanningRestoreFolders));
-        var referenceRoots = ReferenceRootCheck.Inspect(project, token);
+        var referenceRoots = ReferenceRootCheck.Inspect(project, token, projects: projects, validateArchiveLayout: true);
         var paths = new List<(ImageRoot Root, ArchiveSource Source)>();
         var warnings = new HashSet<string>(StringComparer.Ordinal);
         foreach (var root in project.Roots.Where(root => root.Enabled))
@@ -43,9 +43,8 @@ internal static partial class ArchiveHistory
 
             try
             {
-                string archive = ArchiveDirectory.GetPath(project.Id, root);
-                if (!ArchiveDirectory.RequireManagedDirectory(Path.GetDirectoryName(archive)!) ||
-                    !ArchiveDirectory.RequireManagedDirectory(archive))
+                string archive = root.ArchivePath;
+                if (!ArchiveDirectory.HasDirectory(archive))
                     continue;
                 var (archiveLocation, outputLocation) = ReadRestoreLocations(root, archive);
                 IEnumerable<string> folders = label is null ? Directory.EnumerateDirectories(archive) : [Path.Combine(archive, label)];
@@ -105,12 +104,10 @@ internal static partial class ArchiveHistory
         return new(project.Id, candidates.ToArray(), warnings.ToArray(), returnToDefault);
     }
 
-    private static ArchiveSource ReadArchiveSource(Project project, ImageRoot root, string path)
+    private static ArchiveSource ReadArchiveSource(ImageRoot root, string path)
     {
-        string archive = ArchiveDirectory.GetPath(project.Id, root);
+        string archive = root.ArchivePath;
         RequireFileBelow(path, archive);
-        ArchiveDirectory.RequireManagedDirectory(Path.GetDirectoryName(archive)!);
-        ArchiveDirectory.RequireManagedDirectory(archive);
         string[] parts = Path.GetRelativePath(archive, path).Split(Path.DirectorySeparatorChar, 3);
         if (parts.Length != 3 || parts[1].StartsWith('★') || !ArchiveLabels.IsLabelFolder(Path.Combine(archive, parts[0])))
             throw new IOException(UiText.Get("ArchiveImageOutsideManagedFolders"));

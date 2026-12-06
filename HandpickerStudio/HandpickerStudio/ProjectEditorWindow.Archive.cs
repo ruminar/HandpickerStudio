@@ -138,16 +138,16 @@ public partial class ProjectEditorWindow
     {
         if (projectOperationRunning || originalProject is not { } project || ArchiveRootPicker.SelectedItem is not ImageRoot root)
             return;
-        string archive = ArchiveDirectory.GetPath(project.Id, root);
+        string archive = root.ArchivePath;
+        var projects = viewModel.Projects;
         await RunProjectOperationAsync(ArchiveReport, UiText.Get("CheckingArchive"), async () =>
         {
             try
             {
                 await Task.Run(() =>
                 {
-                    ArchiveDirectory.RequireManagedDirectory(Path.GetDirectoryName(archive)!);
-                    ArchiveDirectory.RequireManagedDirectory(archive);
-                    if (!Directory.Exists(archive))
+                    ReferenceRootCheck.Inspect(project, CancellationToken.None, projects: projects, validateArchiveLayout: true).RequireArchive(root.Id);
+                    if (!ArchiveDirectory.HasDirectory(archive))
                         throw new DirectoryNotFoundException(UiText.Format("CouldNotAccessArchive", archive));
                 });
                 using var explorer = Process.Start(new ProcessStartInfo(archive) { UseShellExecute = true });

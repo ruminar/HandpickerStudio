@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using System.Text.Json;
 using HandpickerStudio;
 using HandpickerStudio.Update;
 
@@ -181,6 +182,7 @@ try
     TestObsoleteArchiveRecords(temporary.CreateSubdirectory("ObsoleteArchiveRecords").FullName);
     TestRelabelDefaultArchive(temporary.CreateSubdirectory("RelabelDefaultArchive").FullName);
     TestArchiveFolderReuse(temporary.CreateSubdirectory("ArchiveFolderReuse").FullName);
+    TestDedicatedArchive(temporary.CreateSubdirectory("DedicatedArchive").FullName);
     TestRestoreFolderReuse(temporary.CreateSubdirectory("RestoreFolderReuse").FullName);
 
     string Save(string name, string date)
@@ -427,7 +429,7 @@ static void TestArchiveRules(string workspace)
     File.Move(replacement, replaced, overwrite: true);
     string history = Path.Combine(workspace, "History");
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: plan);
-    string snowFolder = Path.Combine(ArchiveDirectory.GetPath(project.Id, root), "Snow");
+    string snowFolder = Path.Combine(root.ArchivePath, "Snow");
     Check(!File.Exists(both) && Directory.GetFiles(snowFolder, Path.GetFileName(both), SearchOption.AllDirectories).Length == 1 &&
         new[] { replaced, untouched, added }.All(File.Exists),
         "confirmed rule execution moves to the planned label and skips replaced or newly added images");
@@ -440,9 +442,9 @@ static void TestArchiveRules(string workspace)
     Check(firstRun.Candidates.Single(candidate => candidate.Image.FullPath == seed).Rule?.Id == toDefault.Id,
         "a sorting rule can send Output to default");
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: firstRun);
-    string defaultPath = Directory.GetFiles(Path.Combine(ArchiveDirectory.GetPath(project.Id, root), ArchiveLabels.Default),
+    string defaultPath = Directory.GetFiles(Path.Combine(root.ArchivePath, ArchiveLabels.Default),
         Path.GetFileName(seed), SearchOption.AllDirectories).Single();
-    string secondDefaultPath = Directory.GetFiles(Path.Combine(ArchiveDirectory.GetPath(project.Id, root), ArchiveLabels.Default),
+    string secondDefaultPath = Directory.GetFiles(Path.Combine(root.ArchivePath, ArchiveLabels.Default),
         Path.GetFileName(secondSeed), SearchOption.AllDirectories).Single();
     var withoutDefault = ArchiveHistory.PlanByRules([project], project, [], "Known.safetensors", runRules, default);
     Check(withoutDefault.Candidates.All(candidate => candidate.SourceArchive is null) && File.Exists(defaultPath),
@@ -467,7 +469,7 @@ static void TestArchiveRules(string workspace)
     string archived = Save("image_Known_0006.jpg", "seed, snow");
     var seedPlan = ArchiveHistory.PlanByComment([project], project, [], null, ["seed"], default);
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: seedPlan);
-    string archivedPath = Directory.GetFiles(Path.Combine(ArchiveDirectory.GetPath(project.Id, root), ArchiveLabels.Default),
+    string archivedPath = Directory.GetFiles(Path.Combine(root.ArchivePath, ArchiveLabels.Default),
         Path.GetFileName(archived), SearchOption.AllDirectories).Single();
     string autoSnow = Save("image_Known_0010.jpg", "snow, portrait");
     string autoPortrait = Save("image_Known_0011.jpg", "portrait");
@@ -486,7 +488,7 @@ static void TestArchiveRules(string workspace)
             if (progress.Stage == ArchiveProgressStage.Checking && !File.Exists(autoSnow) && File.Exists(autoPortrait))
                 movedBeforeNextCheck = true;
         });
-    string portraitFolder = Path.Combine(ArchiveDirectory.GetPath(project.Id, root), "Portrait");
+    string portraitFolder = Path.Combine(root.ArchivePath, "Portrait");
     Check(movedBeforeNextCheck && !File.Exists(autoSnow) && !File.Exists(autoPortrait) &&
         Directory.GetFiles(snowFolder, Path.GetFileName(autoSnow), SearchOption.AllDirectories).Length == 1 &&
         Directory.GetFiles(portraitFolder, Path.GetFileName(autoPortrait), SearchOption.AllDirectories).Length == 1,
@@ -496,13 +498,13 @@ static void TestArchiveRules(string workspace)
         "automatic sorting preserves default Archive, unmatched, unreadable, today's and unassigned images");
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null,
         automaticRules: enabled with { KeepUnmatchedOutput = false });
-    Check(!File.Exists(autoUnmatched) && Directory.GetFiles(Path.Combine(ArchiveDirectory.GetPath(project.Id, root), ArchiveLabels.Default),
+    Check(!File.Exists(autoUnmatched) && Directory.GetFiles(Path.Combine(root.ArchivePath, ArchiveLabels.Default),
         Path.GetFileName(autoUnmatched), SearchOption.AllDirectories).Length == 1 && File.Exists(unreadable),
         "automatic sorting can archive unmatched Output to default without moving unreadable comments");
 
     string nextStartup = Save("image_Known_0016.jpg", "seed, snow");
     var defaultAuto = enabled with { Rules = runRules, IncludeDefault = true, KeepUnmatchedOutput = false };
-    string defaultFolder = Path.Combine(ArchiveDirectory.GetPath(project.Id, root), ArchiveLabels.Default);
+    string defaultFolder = Path.Combine(root.ArchivePath, ArchiveLabels.Default);
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, automaticRules: defaultAuto);
     Check(!File.Exists(archivedPath) && !File.Exists(secondDefaultPath) &&
         Directory.GetFiles(snowFolder, Path.GetFileName(archived), SearchOption.AllDirectories).Length == 1 &&
@@ -598,7 +600,7 @@ static void TestFolderBrowser(string workspace)
             .ToHashSet(StringComparer.Ordinal).SetEquals(["Direct.jpg", "Day/Nested.jpg"]),
         "the folder gallery supports both direct and recursive images rooted at the registered Output");
 
-    string archiveRoot = ArchiveDirectory.GetPath(projectId, root);
+    string archiveRoot = root.ArchivePath;
     var archiveFolder = new FolderLocation(projectId, root, true, archiveRoot);
     bool unavailable = false;
     try { FolderBrowser.ReadChildren(archiveFolder, default); }
@@ -613,7 +615,7 @@ static void TestFolderBrowser(string workspace)
 
     string retired = Directory.CreateDirectory(Path.Combine(archiveRoot, "Snow", "★Retired")).FullName;
     File.WriteAllBytes(Path.Combine(retired, "Archived.jpg"), Jpeg("archived"));
-    Directory.CreateDirectory(ArchiveDirectory.GetPath(Guid.NewGuid(), root));
+    Directory.CreateDirectory(Path.Combine(workspace, "OtherArchive"));
     Check(FolderBrowser.ReadChildren(archiveFolder, default).Select(child => child.Name).SequenceEqual(["Snow"]) &&
         FolderBrowser.ReadImages(archiveFolder, true, default).Images is [{ RelativePath: "Snow/★Retired/Archived.jpg", FromArchive: true }],
         "physical Archive browsing stays within the selected project and includes retired folders");
@@ -630,7 +632,7 @@ static void TestFolderOperations(string workspace)
     var root = new ImageRoot(Guid.NewGuid(), "Images", output, archive, true);
     var project = new Project(Guid.NewGuid(), "Current", models.FullName, "", "", [root]);
     var other = new Project(Guid.NewGuid(), "Other", otherModels.FullName, "", "",
-        [root with { Id = Guid.NewGuid() }]);
+        [root with { Id = Guid.NewGuid(), ArchivePath = Path.Combine(workspace, "OtherArchive") }]);
     string selected = Path.Combine(output, "Selected");
     Directory.CreateDirectory(selected);
     var folder = new FolderLocation(project.Id, root, false, selected);
@@ -655,7 +657,7 @@ static void TestFolderOperations(string workspace)
     File.Delete(removed);
     string history = Path.Combine(workspace, "Runtime");
     ArchiveHistory.Run(history, [project, other], project, holds, null, false, (_, _) => false, null, plan: plan, label: "Folder test");
-    string managed = ArchiveDirectory.GetPath(project.Id, root);
+    string managed = root.ArchivePath;
     string moved = Directory.EnumerateFiles(managed, "image_Cat_0001.jpg", SearchOption.AllDirectories).Single();
     string expectedSuffix = Path.Combine("Selected", "20200101", "extra", "image_Cat_0001.jpg");
     Check(moved.EndsWith(expectedSuffix, StringComparison.Ordinal) && !File.Exists(eligible) &&
@@ -757,7 +759,7 @@ static void TestManualArchive(string workspace)
         folderPlan.Candidates.Single(item => item.Image.FullPath == none).Rule?.Label == "Snow",
         "manual folder rules can match a saved label for images with no checkpoint");
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => false, null, plan: folderPlan);
-    Check(File.Exists(Path.Combine(ArchiveDirectory.GetPath(project.Id, root), "Snow", "$$$", "20200101", Path.GetFileName(none))) &&
+    Check(File.Exists(Path.Combine(root.ArchivePath, "Snow", "$$$", "20200101", Path.GetFileName(none))) &&
         File.Exists(noRule),
         "manual folder rules route no-checkpoint images to the matching label's reserved folder");
 
@@ -788,7 +790,7 @@ static void TestArchiveLabels(string workspace)
     var primary = Root("Primary");
     var secondary = Root("Secondary");
     var project = new Project(Guid.NewGuid(), "Archive labels", models, "", "", [primary, secondary]);
-    string primaryArchive = ArchiveDirectory.GetPath(project.Id, primary);
+    string primaryArchive = primary.ArchivePath;
     string oldAssigned = OldImage(primary, "Known-legacy", "image_Known_0001.jpg", "Known.safetensors");
     string oldUnassigned = OldImage(secondary, ArchiveDirectory.UnassignedFolderName, "image_Unknown_0001.jpg", null);
     string unrecorded = OldImage(primary, "Loose", "without-receipt.jpg", null);
@@ -838,7 +840,7 @@ static void TestArchiveLabels(string workspace)
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: plan, label: "Fantasy");
     ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, null, restorePlan: labelRestore);
     Check(File.Exists(fantasy) && File.Exists(secondFantasy) && File.Exists(unknown) && !File.Exists(portrait) && !File.Exists(late) &&
-        !Directory.Exists(Path.Combine(ArchiveDirectory.GetPath(project.Id, secondary), "Fantasy")) &&
+        !Directory.Exists(Path.Combine(secondary.ArchivePath, "Fantasy")) &&
         new[] { oldAssigned, oldUnassigned, retired, unrecorded }.All(File.Exists),
         "confirmed label restore keeps other labels and late moves out of scope and prunes empty label folders");
 
@@ -876,7 +878,7 @@ static void TestArchiveLabels(string workspace)
         "retirement preserves the label and excludes starred images from restoration");
 
     ImageRoot Root(string name) => new(Guid.NewGuid(), name, Directory.CreateDirectory(Path.Combine(workspace, name)).FullName,
-        Path.Combine(workspace, "Archive"), true);
+        Path.Combine(workspace, "Archive", name), true);
 
     string Save(ImageRoot root, string name, string comment)
     {
@@ -889,7 +891,7 @@ static void TestArchiveLabels(string workspace)
 
     string OldImage(ImageRoot root, string folder, string name, string? checkpoint)
     {
-        string archive = ArchiveDirectory.GetPath(project.Id, root);
+        string archive = root.ArchivePath;
         string dest = Path.Combine(archive, folder, "20200101", name);
         Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
         string output = Save(root, name, "legacy");
@@ -898,6 +900,114 @@ static void TestArchiveLabels(string workspace)
             File.WriteAllText(Path.Combine(archive, folder, ArchiveDirectory.CheckpointOwnerFileName),
                 System.Text.Json.JsonSerializer.Serialize(new { checkpointRelativePath = checkpoint }));
         return dest;
+    }
+}
+
+static void TestDedicatedArchive(string workspace)
+{
+    string models = Directory.CreateDirectory(Path.Combine(workspace, "Models")).FullName;
+    File.WriteAllText(Path.Combine(models, "Cat.safetensors"), "checkpoint");
+    string output = Directory.CreateDirectory(Path.Combine(workspace, "Output")).FullName;
+    var root = new ImageRoot(Guid.NewGuid(), "Images", output, Path.Combine(workspace, "Archive"), true);
+    var project = new Project(Guid.NewGuid(), "Current", models, "", "", [root]);
+    string journal = Path.Combine(Directory.CreateDirectory(Path.Combine(workspace, "Data")).FullName, "archive-migration.json");
+    string relative = Path.Combine("nested", "20200101", "image_Cat_0001.jpg");
+    string labelRelative = Path.Combine("Snow", "Cat", relative);
+    string legacy = ArchiveMigration.LegacyPath(root.ArchivePath, project.Id, root.Id);
+    string backup = ArchiveMigration.BackupPath(root.ArchivePath);
+    string previousImage = CreateLegacy(project, root);
+    string otherScope = ArchiveMigration.LegacyPath(root.ArchivePath, Guid.NewGuid(), Guid.NewGuid());
+    string otherFile = Path.Combine(Directory.CreateDirectory(otherScope).FullName, "keep.txt");
+    File.WriteAllText(otherFile, "unregistered data");
+
+    var other = new Project(Guid.NewGuid(), "Other", models, "", "", [root with { Id = Guid.NewGuid(), ArchivePath = Path.Combine(workspace, "OtherArchive") }]);
+    Check(ReferenceRootCheck.Inspect(project, default, projects: [project, other]).Conflicts.Count == 0,
+        "projects can share an Output when their Archive folders are dedicated");
+    foreach (string conflict in new[] { root.ArchivePath, Path.Combine(root.ArchivePath, "nested"), workspace, output })
+    {
+        var overlap = other with { Roots = [other.Roots[0] with { ArchivePath = conflict, Enabled = false }] };
+        Check(ReferenceRootCheck.Inspect(project, default, projects: [project, overlap]).Conflicts.Any(item => item.Affects(root.Id)) &&
+            ReferenceRootCheck.Inspect(overlap, default, projects: [project, overlap]).Conflicts.Count > 0,
+            $"archive overlap is detected across projects in both directions ({Path.GetFileName(conflict)})");
+    }
+    var shared = other with { Roots = [other.Roots[0] with { ArchivePath = root.ArchivePath }] };
+    Check(ArchiveMigration.Run([project, shared], project, journal, default).Length > 0 && File.Exists(previousImage) && !Directory.Exists(backup),
+        "migration leaves a registered shared Archive untouched");
+    var aliased = other with { Roots = [other.Roots[0] with { ArchivePath = @"\\?\" + root.ArchivePath }] };
+    Check(!WorkspacePaths.Overlap(root.ArchivePath, aliased.Roots[0].ArchivePath) &&
+        ReferenceRootCheck.Inspect(project, default, projects: [project, aliased]).Conflicts.Any(item => item.Affects(root.Id)),
+        "a different Windows path spelling of the same Archive is rejected after physical resolution");
+    File.WriteAllText(backup, "existing backup");
+    Check(ArchiveMigration.Run([project], project, journal, default).Length > 0 && File.Exists(previousImage) && File.ReadAllText(backup) == "existing backup",
+        "migration leaves an existing backup location untouched");
+    File.Delete(backup);
+
+    var oldCatalog = CatalogService.ReadCatalog([project], project, default);
+    Check(!CatalogService.ReadImages(project, oldCatalog, [], default, prepareArchive: false).Images.Any(image => image.FromArchive) &&
+        File.Exists(previousImage) && !Path.Exists(backup), "read-only Archive scan leaves the legacy directory untouched");
+
+    SaveInterrupted(project, root);
+    Directory.Move(root.ArchivePath, backup);
+    Directory.CreateDirectory(root.ArchivePath);
+    string replacement = Path.Combine(root.ArchivePath, "foreign.txt");
+    File.WriteAllText(replacement, "replacement data");
+    string savedUnderBackup = Path.Combine(ArchiveMigration.LegacyPath(backup, project.Id, root.Id), labelRelative);
+    Check(ArchiveMigration.Run([project], project, journal, default).Length > 0 && File.Exists(journal) &&
+        File.Exists(savedUnderBackup) && File.ReadAllText(replacement) == "replacement data",
+        "recovery refuses to overwrite a replacement Archive after the first rename");
+    File.Delete(replacement);
+    Directory.Delete(root.ArchivePath);
+
+    string[] warnings = ArchiveMigration.Run([project], project, journal, default);
+    if (warnings.Length != 0)
+        throw new InvalidOperationException(string.Join(Environment.NewLine, warnings));
+    string archived = Path.Combine(root.ArchivePath, labelRelative);
+    Check(File.ReadAllBytes(archived).SequenceEqual(Jpeg("preserve this")) &&
+        File.Exists(Path.Combine(backup, Path.GetRelativePath(root.ArchivePath, otherFile))) &&
+        ArchiveLabels.IsLabelFolder(Path.Combine(root.ArchivePath, "Snow")) &&
+        !Directory.Exists(legacy) && !File.Exists(savedUnderBackup) && !File.Exists(journal) &&
+        !Directory.EnumerateFiles(root.ArchivePath).Any() && !Directory.EnumerateFileSystemEntries(output).Any(),
+        "migration preserves labels, relative paths and bytes, and leaves unrelated data exclusively in the backup");
+    Check(ArchiveMigration.Run([project], project, journal, default).Length == 0 && File.Exists(archived),
+        "reopening an already migrated archive leaves both directories in place");
+
+    var restore = ArchiveHistory.PlanLabelRestore(project, "Snow", default, projects: [project, other]);
+    Check(restore.Candidates is [{ Source.OutputPath: var restored }] && restored == Path.Combine(output, relative),
+        "normal Archive restore can resolve the original Output after migration");
+
+    var secondRoot = root with { Id = Guid.NewGuid(), ArchivePath = Path.Combine(workspace, "SecondArchive") };
+    var second = project with { Id = Guid.NewGuid(), Roots = [secondRoot] };
+    CreateLegacy(second, secondRoot);
+    SaveInterrupted(second, secondRoot);
+    string secondBackup = ArchiveMigration.BackupPath(secondRoot.ArchivePath);
+    Directory.Move(secondRoot.ArchivePath, secondBackup);
+    Directory.Move(ArchiveMigration.LegacyPath(secondBackup, second.Id, secondRoot.Id), secondRoot.ArchivePath);
+    Check(ArchiveMigration.Run([project, second], project, journal, default).Length == 0 && !File.Exists(journal) &&
+        File.Exists(Path.Combine(secondRoot.ArchivePath, labelRelative)),
+        "recovery recognizes both completed renames even when another project opens first");
+
+    string CreateLegacy(Project owner, ImageRoot source)
+    {
+        string location = ArchiveMigration.LegacyPath(source.ArchivePath, owner.Id, source.Id);
+        string label = ArchiveLabels.Prepare(location, "Snow");
+        const string ownerPath = "Cat.safetensors";
+        string folder = Directory.CreateDirectory(Path.Combine(label, "Cat")).FullName;
+        File.WriteAllText(Path.Combine(folder, ArchiveDirectory.CheckpointOwnerFileName),
+            JsonSerializer.Serialize(new { checkpointRelativePath = ownerPath }));
+        string image = Path.Combine(folder, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(image)!);
+        File.WriteAllBytes(image, Jpeg("preserve this"));
+        return image;
+    }
+
+    void SaveInterrupted(Project owner, ImageRoot source)
+    {
+        string physicalParent = ArchiveDirectory.ResolveExistingPath(workspace);
+        string archive = ArchiveDirectory.ResolveExistingPath(source.ArchivePath);
+        using var original = VerifiedFile.OpenDirectory(archive, physicalParent);
+        using var contents = VerifiedFile.OpenDirectory(ArchiveMigration.LegacyPath(archive, owner.Id, source.Id), physicalParent);
+        var state = new ArchiveMigration.State(owner.Id, source.Id, source.ArchivePath, original.Stamp, contents.Stamp);
+        SettingsStore.SaveAtomic(journal, expected: null, JsonSerializer.SerializeToUtf8Bytes(state));
     }
 }
 
@@ -1015,7 +1125,7 @@ static void TestUnassignedArchive(string workspace)
     Check(menuPlan.Candidates.Select(candidate => candidate.Image.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase)
         .SetEquals([.. planned, hidden, miss]), "right-click Archive includes unassigned images outside the comment filter");
 
-    string unclassified = Path.Combine(ArchiveDirectory.GetPath(project.Id, root), ArchiveLabels.Default, ArchiveDirectory.UnassignedFolderName);
+    string unclassified = Path.Combine(root.ArchivePath, ArchiveLabels.Default, ArchiveDirectory.UnassignedFolderName);
     string destination = Path.Combine(unclassified, old, "nested", Path.GetFileName(retired));
     string occupied = Path.Combine(unclassified, old, Path.GetFileName(collision));
     Directory.CreateDirectory(Path.GetDirectoryName(occupied)!);
@@ -1063,6 +1173,21 @@ static void TestUnassignedArchive(string workspace)
     Check(File.Exists(retired) && File.Exists(known) && !File.Exists(destination) && File.Exists(occupied) &&
         !Directory.Exists(Path.GetDirectoryName(destination)!),
         "project restore uses the original relative path and prunes empty folders while keeping other files");
+
+    string ruleMatch = Save(Path.Combine(old, "nested", "image_Sorted_0001.jpg"), "new sorter term");
+    string todaysMatch = Save(Path.Combine(today, "image_Sorted_0002.jpg"), "new sorter term");
+    var rules = new ArchiveRuleSet(Guid.NewGuid(), "Unassigned sorting", [
+        new(Guid.NewGuid(), true, ["new sorter term"], false, "First label"),
+        new(Guid.NewGuid(), true, ["new sorter term"], false, "Second label")]);
+    var sortedMenuPlan = ArchiveHistory.PlanUnassigned(projects, project, [], default, rules);
+    Check(sortedMenuPlan.UnassignedOnly && sortedMenuPlan.Unmatched > 0 &&
+        sortedMenuPlan.Candidates is [{ Image.FullPath: var sortedFile, Rule.Label: "First label" }] && sortedFile == ruleMatch &&
+        File.Exists(ruleMatch), "right-click Archive checks the rule set in order on eligible unassigned images before moving them");
+    string afterConfirmation = Save(Path.Combine(old, "image_Added_0002.jpg"), "new sorter term");
+    ArchiveHistory.Run(history, projects, project, [], null, false, (_, _) => true, null, plan: sortedMenuPlan);
+    Check(!File.Exists(ruleMatch) && File.Exists(Path.Combine(root.ArchivePath, "First label", ArchiveDirectory.UnassignedFolderName,
+        Path.GetRelativePath(output, ruleMatch))) && new[] { todaysMatch, afterConfirmation, retired, known, elsewhere }.All(File.Exists),
+        "right-click rule execution preserves unassigned ownership and leaves unapproved images in Output");
 
     string Save(string relative, string comment = "match", DateTime? modified = null)
     {

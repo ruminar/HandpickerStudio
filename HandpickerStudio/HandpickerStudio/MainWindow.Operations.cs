@@ -99,14 +99,16 @@ public partial class MainWindow
         {
             var cleanup = BeginCacheCleanup();
             var confirmCopy = ConfirmCopyOnce();
-            await RunOperation(UiText.Get("MoveImages"), () => MoveImagesToProject(project, destination, root, dialog.Confirmed, cleanup, confirmCopy),
+            var projects = viewModel.Projects;
+            await RunOperation(UiText.Get("MoveImages"), () => MoveImagesToProject(project, destination, root, dialog.Confirmed, cleanup, confirmCopy, projects),
                 cleanup: cleanup);
         }
     }
 
     private static string? MoveImagesToProject(Project source, Project destination, ImageRoot root, ImageMoveMatch[] confirmed,
-        PreviewCache.RemovalBatch? cleanup, Func<string, string, bool> confirmCopy)
+        PreviewCache.RemovalBatch? cleanup, Func<string, string, bool> confirmCopy, Project[] projects)
     {
+        ReferenceRootCheck.Inspect(destination, CancellationToken.None, projects: projects, validateArchiveLayout: true).RequireArchive(root.Id);
         var matches = ImageOperations.RecheckProjectMove(destination, confirmed, CancellationToken.None);
         var targets = matches.Where(match => match.Checkpoint is not null)
             .ToDictionary(match => match.Image.FullPath, match => match.Checkpoint!, StringComparer.OrdinalIgnoreCase);
@@ -325,7 +327,8 @@ public partial class MainWindow
         if (viewModel.SelectedProject is { } project)
         {
             var cleanup = BeginCacheCleanup();
-            await RunOperation(UiText.Get("ResumeRetirementCleanup"), () => CheckpointDisposal.Resume(project, cleanup), cleanup: cleanup);
+            var projects = viewModel.Projects;
+            await RunOperation(UiText.Get("ResumeRetirementCleanup"), () => CheckpointDisposal.Resume(project, cleanup, projects), cleanup: cleanup);
         }
     }
 

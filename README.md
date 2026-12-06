@@ -16,8 +16,8 @@ Windows 11 x64 と **.NET 10 Windows Desktop Runtime（x64）** が必要です�
 ## 画像を閲覧する
 
 1. **登録**からプロジェクト名とComfyUIフォルダーを指定します。ポータブル版の `ComfyUI_windows_portable` と、その中の `ComfyUI` 本体のどちらも選べます。標準フォルダーと `extra_model_paths.yaml` のCheckpoint参照先を確認し、検出したHandpickerSuiteの評価JSONと連携情報を表示します。手動で登録する場合は、**手動設定・キャッシュ保存先** を開きます。
-2. **参照ルート**で画像のOutputをフォルダ選択または直接入力で指定します。入力を確定したときにArchiveが空欄なら、Outputと同じ階層に `_archive` を付けたパスが入ります。Archiveは変更できます。保存後、有効なルートのOutputに接続できると、Archive配下にプロジェクト・ルートごとの保存先を作成します。ルートはカードから有効・無効を切り替えられます。
-   同じプロジェクトでOutput同士、またはOutputとArchive・cacheが同じフォルダーや親子関係を指す場合、ジャンクションや自分のPCのSMB共有など、実体を確認できた別名のパスでも該当箇所を表示して保存を止めます。保存後に重複が判明した場合は、該当ルートの画像走査とArchive化・解除を保留します。別プロジェクトから同じOutputを参照できます。
+2. **参照ルート**で画像のOutputをフォルダ選択または直接入力で指定します。入力を確定したときにArchiveが空欄なら、Outputと同じ階層に `_archive` を付けたパスが入ります。Archiveは変更できます。各参照ルートに専用のArchiveを指定し、その直下に `default` や任意のラベルを保存します。ルートはカードから有効・無効を切り替えられます。
+   全プロジェクトのArchiveと他のArchive・Outputが同じフォルダーや親子関係を指す場合は、保存を止めます。ジャンクションや自分のPCのSMB共有など、実体を確認できる別名も検査します。別プロジェクトから同じOutputを参照できます。検査の範囲はこの展開先のHandpickerStudioに登録したプロジェクトです。
 3. 評価別の一覧でCheckpointを選択します。画像は **一覧**、**タイル**、画像だけの **タイル(簡易)** で表示できます。ホイール1目盛りで画像を1段送ります。タイルでは `Ctrl`＋ホイールで画像の大きさを変えられます。
 4. 画像をダブルクリックして個別ビューワを開きます。左右キー、またはホイールを上に回して前の画像、下に回して次の画像へ移動できます。所属を判定できない画像は **所属未確定** から確認できます。
 
@@ -53,7 +53,7 @@ Archive化と解除では、作成済みのサムネイル・コメントキャ�
 
 **フォルダビュー** の右クリックメニューで、前日以前のOutput画像をまとめてArchiveへ移動できます。現在のプロジェクトのCheckpointに属する画像はCheckpoint別に、候補が見つからない画像は保存先ラベル配下の `$$$` に入ります。`$$$` の画像も元のOutputへ戻せます。OutputとArchiveのサブフォルダは改名やごみ箱への移動もできます。登録ルートや共有範囲、廃棄済みCheckpointのフォルダは改名・削除から保護されます。
 
-フォルダとCheckpointの右クリックの **アーカイブ化** では、ラベルの直接指定または登録済みのルールセットでの振り分けを選べます。**対象を確認** でラベルごとの枚数を確認し、**Archive実行** で移動します。ルールに一致しない画像はOutputに残ります。承認時の保存方法・ラベル・ルールセットはプロジェクトごとに記憶します。
+フォルダ、Checkpoint、**所属未確定** の右クリックの **アーカイブ化** では、ラベルの直接指定または登録済みのルールセットでの振り分けを選べます。**対象を確認** でラベルごとの枚数を確認し、**Archive実行** で移動します。ルールに一致しない画像はOutputに残ります。承認時の保存方法・ラベル・ルールセットはプロジェクトごとに記憶します。フォルダにルールを適用するときは、対象のOutputフォルダを右クリックします。
 
 Archive化やOutputへの復元、ラベルから `default` へ戻す操作の後は、**更新** と同じ処理でフォルダツリーと画像一覧を自動的に読み直します。
 
@@ -86,7 +86,11 @@ Archive化やOutputへの復元、ラベルから `default` へ戻す操作の�
 
 ## アプリの更新
 
-**0.1.2以前から0.1.3以降へ更新する前に**、Archiveに画像がある場合は、旧版の全プロジェクトで **アーカイブ設定** の **Archiveを戻す** を実行してください。0.1.5へ直接更新する場合も同じです。自動更新の確認画面はいったんキャンセルし、復元が完了してから更新してください。
+**0.1.2以前から0.1.3以降へ更新する前に**、Archiveに画像がある場合は、旧版の全プロジェクトで **アーカイブ設定** の **Archiveを戻す** を実行してください。自動更新の確認画面はいったんキャンセルし、復元が完了してから更新してください。
+
+0.1.3〜0.1.5のラベル付きArchiveは、0.1.6で該当プロジェクトを開いたときに移行します。たとえば `jpeg_archive` を同じ階層の `$jpeg_archive` に退避し、対象のプロジェクトID・ルートID以下の内容を、新しい `jpeg_archive` の直下に移します。ラベル、Checkpoint、画像の相対パスは引き継がれます。`$jpeg_archive` に残ったデータはエクスプローラーで確認できます。
+
+既に同名の退避先がある場合は、それを別の場所に移してからプロジェクトを開き直してください。複数の登録が旧Archiveを共有している場合は、参照ルートごとに専用の保存先を指定してください。元の場所を継続して使うルートが移行した後、ほかのルートの画像は `$` 付きのフォルダに残ります。該当するプロジェクトID・ルートID配下の内容を、そのルートの専用Archiveへ移せます。
 
 0.1.4の振り分けルールと自動Archive設定は、0.1.5の通常起動時に `data/archive-rule-sets.json` へ移行します。元のルールファイルと自動Archive設定は旧版へ戻す場合に使えるよう保持します。0.1.5でのルールや自動Archive設定の変更は、新形式に保存します。
 
@@ -124,6 +128,8 @@ HandpickerStudio organizes ComfyUI images by checkpoint. Install the **.NET 10 W
 2. Select **Add** to register your ComfyUI folder. Under **Reference roots**, add the image Output folder and check where Archive images will be stored.
 3. Select a checkpoint to browse its images. Double-click an image to open the viewer. Use **Unassigned** for images that could not be matched. Open **Image filters** to search JPEG comments, combine Output and Archive labels, or restore a label from its context menu.
 
+Use a dedicated Archive folder for each reference root. In 0.1.6, opening a project migrates its labeled archives from 0.1.3–0.1.5. Studio renames the old folder with a `$` prefix and moves the matching root's labels into the configured Archive folder. The `$` folder keeps anything left behind. A shared archive or an existing backup folder pauses the migration.
+
 For rating edits, imports, and checkpoint retirement, install **Checkpoint Handpicker Suite 0.3.4** from ComfyUI Manager and restart ComfyUI. In the Studio project settings, select the detected ratings JSON. [Comfy Registry](https://registry.comfy.org/nodes/checkpoint-handpicker-suite)
 
 ## 快速入门
@@ -133,5 +139,7 @@ HandpickerStudio 可以按 Checkpoint 浏览和整理 ComfyUI 图像。在 Windo
 1. 在 **应用设置 → 显示语言** 中选择 **简体中文**，然后重新启动应用。
 2. 点击 **添加** 来注册 ComfyUI 文件夹。在 **引用根目录** 中添加图像的 Output 文件夹，并检查归档图像的保存位置。
 3. 选择 Checkpoint 来浏览图像。双击图像可打开查看器。无法匹配的图像可在 **未归属** 中查看。打开 **图像筛选** 可搜索 JPEG 注释、组合显示 Output 和 Archive 标签，或通过标签的右键菜单还原归档。
+
+请为每个引用根目录设置专用的 Archive 文件夹。在 0.1.6 中，打开项目时会迁移 0.1.3 至 0.1.5 的标签归档。Studio 会为旧文件夹添加 `$` 前缀，并将对应根目录的标签移至设置的 Archive 文件夹。其他内容保留在带 `$` 前缀的文件夹中。如果旧归档被共享或备份文件夹已存在，迁移将暂停。
 
 如需修改或导入评分、淘汰 Checkpoint，请从 ComfyUI Manager 安装 **Checkpoint Handpicker Suite 0.3.4** 并重新启动 ComfyUI。然后在 Studio 的项目设置中选择检测到的评分 JSON。 [Comfy Registry](https://registry.comfy.org/nodes/checkpoint-handpicker-suite)

@@ -121,11 +121,11 @@ internal static partial class ArchiveHistory
                 string sourceRoot = output;
                 string sourceLocation = resolvedOutput;
                 if (automaticDefault && fromDefault)
-                    sourceArchive = ReadArchiveSource(project, image.Root, image.FullPath);
+                    sourceArchive = ReadArchiveSource(image.Root, image.FullPath);
                 if (sourceArchive is not null)
                 {
                     if (!fromDefault || sourceArchive.CheckpointPath != image.CheckpointPath ||
-                        approved is not null && sourceArchive != ReadArchiveSource(project, image.Root, image.FullPath))
+                        approved is not null && sourceArchive != ReadArchiveSource(image.Root, image.FullPath))
                         throw new IOException(UiText.Format("TheOutputOrArchiveLocationChanged", image.FullPath));
                     sourceRoot = sourceArchive.ArchiveRoot;
                     sourceLocation = sourceArchive.ArchiveLocation;
@@ -157,7 +157,7 @@ internal static partial class ArchiveHistory
                         StringComparison.OrdinalIgnoreCase))
                     throw new IOException(UiText.Format("TheOutputOrArchiveLocationChanged", output));
                 if (sourceArchive is not null && automaticDefault &&
-                    sourceArchive != ReadArchiveSource(project, image.Root, image.FullPath))
+                    sourceArchive != ReadArchiveSource(image.Root, image.FullPath))
                     throw new IOException(UiText.Format("TheOutputOrArchiveLocationChanged", image.FullPath));
                 using var file = VerifiedFile.Open(image.FullPath, sourceRoot, expected, forMove: true);
                 if ((!fromDefault && !HasArchiveWriteTime(file.Stamp, today)) ||
@@ -177,7 +177,7 @@ internal static partial class ArchiveHistory
                 token.ThrowIfCancellationRequested();
                 if (automaticRules is not null)
                     reportProgress?.Invoke(new(ArchiveProgressStage.Moving, processed - 1, total, result.Moved));
-                MoveWithCache(cleanup, file, image.FullPath, destination, ArchiveDirectory.GetPath(project.Id, image.Root), confirmCopy);
+                MoveWithCache(cleanup, file, image.FullPath, destination, image.Root.ArchivePath, confirmCopy);
                 result.Moved++;
                 if (rule is not null)
                     movedByRule[rule.Id] = movedByRule.GetValueOrDefault(rule.Id) + 1;
@@ -246,8 +246,9 @@ internal static partial class ArchiveHistory
         Func<string, string, bool> confirmCopy, PreviewCache.RemovalBatch? cleanup, Result result, ArchiveRestorePlan? plan,
         Action<ArchiveProgress>? reportProgress)
     {
-        var approved = plan ?? PlanRestore(project, selection, unassignedOnly: false, label: null, CancellationToken.None, reportProgress);
-        var referenceRoots = ReferenceRootCheck.Inspect(project, CancellationToken.None);
+        var approved = plan ?? PlanRestore(project, selection, unassignedOnly: false, label: null, CancellationToken.None, reportProgress,
+            projects: projects);
+        var referenceRoots = ReferenceRootCheck.Inspect(project, CancellationToken.None, projects: projects, validateArchiveLayout: true);
         var sources = new HashSet<CleanupSource>();
         var preparedOutputFolders = new Dictionary<(string Root, string Directory), string[]>();
         var checkpointFolders = new Dictionary<(Guid RootId, string CheckpointPath), string>();
@@ -270,7 +271,7 @@ internal static partial class ArchiveHistory
                     result.Missing++;
                     continue;
                 }
-                if (source != ReadArchiveSource(project, root, source.FullPath))
+                if (source != ReadArchiveSource(root, source.FullPath))
                     throw new IOException(UiText.Format("TheOutputOrArchiveLocationChanged", source.FullPath));
 
                 using var file = VerifiedFile.Open(source.FullPath, source.ArchiveRoot, candidate.Stamp, forMove: true);

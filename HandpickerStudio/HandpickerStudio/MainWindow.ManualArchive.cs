@@ -9,7 +9,8 @@ public partial class MainWindow
     private bool CanStartProjectFileOperation => viewModel.CanSave && !viewModel.IsLoading && !operationRunning &&
         !manualArchiveRunning && commentArchivePreparation is null;
 
-    private async Task RunManualArchiveAsync(Project project, HashSet<string>? selection = null, FolderLocation? folder = null)
+    private async Task RunManualArchiveAsync(Project project, HashSet<string>? selection = null, FolderLocation? folder = null,
+        bool unassignedOnly = false)
     {
         if (!CanStartProjectFileOperation)
             return;
@@ -18,7 +19,10 @@ public partial class MainWindow
         var holds = viewModel.HeldLabels;
         var cache = viewModel.GalleryCache;
         string title = UiText.Get(folder is null ? "ArchiveImages" : "FolderArchiveTitle");
-        string scope = folder?.FullPath ?? UiText.Format("ManualArchiveCheckpointScope", project.Name, selection!.Count);
+        if (unassignedOnly)
+            title += " – " + UiText.Get("Unassigned2");
+        string scope = unassignedOnly ? UiText.Format("ManualArchiveUnassignedScope", project.Name) :
+            folder?.FullPath ?? UiText.Format("ManualArchiveCheckpointScope", project.Name, selection!.Count);
         if (selection is { Count: 1 })
             scope += Environment.NewLine + selection.Single();
 
@@ -85,8 +89,10 @@ public partial class MainWindow
         }
 
         Task<CommentArchivePlan> Prepare(ArchiveRuleSet? rules, CancellationToken token, Action<ArchiveProgress> report) =>
-            Task.Run(() => ArchiveHistory.PlanManualArchive(projects, project, holds, selection,
-                folder is null ? null : FolderOperations.Capture(folder, token), rules, token, cache, report), token);
+            Task.Run(() => unassignedOnly
+                ? ArchiveHistory.PlanUnassigned(projects, project, holds, token, rules, cache, report)
+                : ArchiveHistory.PlanManualArchive(projects, project, holds, selection,
+                    folder is null ? null : FolderOperations.Capture(folder, token), rules, token, cache, report), token);
 
         void FinishProgress()
         {

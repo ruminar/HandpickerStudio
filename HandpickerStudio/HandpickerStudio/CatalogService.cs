@@ -280,11 +280,11 @@ internal static partial class CatalogService
 
     public static ImageScan ReadImages(Project active, Catalog catalog, HeldLabel[] holds, CancellationToken token,
         bool includeArchive = true, string? archiveLabel = null, ILookup<Guid, ImageEntry>? candidates = null,
-        bool prepareArchive = true)
+        bool prepareArchive = true, Project[]? projects = null)
     {
         List<ImageEntry> images = [];
         List<RootStatus> roots = [];
-        var referenceRoots = ReferenceRootCheck.Inspect(active, token);
+        var referenceRoots = ReferenceRootCheck.Inspect(active, token, projects: projects, validateArchiveLayout: true);
         var warnings = referenceRoots.Conflicts.Select(conflict => conflict.Message).ToList();
         var holdPaths = holds.Select(hold => hold.OutputPath).Distinct(StringComparer.OrdinalIgnoreCase).ToDictionary(path => path,
             path => (catalog.OutputFolders.GetValueOrDefault(path) ?? ResolveOutputFolder(path, token)).PhysicalPath,
@@ -313,7 +313,7 @@ internal static partial class CatalogService
             if (referenceRoots.ArchiveErrors.TryGetValue(root.Id, out var archiveError))
                 warnings.Add(archiveError);
             else if (includeArchive || outputAvailable && archiveLabel is not null)
-                ReadArchive(active.Id, root, catalog.Checkpoints, images, warnings,
+                ReadArchive(root, catalog.Checkpoints, images, warnings,
                     prepareArchive && candidates is null && includeArchive && outputAvailable, token, archiveLabel, selected);
             if (!outputAvailable || (!includeArchive && archiveError is not null))
             {
@@ -385,17 +385,15 @@ internal static partial class CatalogService
             .ThenBy(image => image.Location, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    private static void ReadArchive(Guid projectId, ImageRoot root, Checkpoint[] checkpoints,
+    private static void ReadArchive(ImageRoot root, Checkpoint[] checkpoints,
         List<ImageEntry> images, List<string> warnings, bool prepare, CancellationToken token,
         string? archiveLabel, IEnumerable<ImageEntry>? candidates)
     {
-        string archive = ArchiveDirectory.GetPath(projectId, root);
+        string archive = root.ArchivePath;
         try
         {
             if (prepare && !Directory.Exists(archive))
-                ArchiveDirectory.EnsureExists(root, archive, token);
-            else
-                ArchiveDirectory.RequireManagedDirectory(Path.GetDirectoryName(archive)!);
+                ArchiveDirectory.EnsureExists(root, token);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -420,8 +418,7 @@ internal static partial class CatalogService
             }
         }
 
-        if (!DirectoryAvailable(root.ArchivePath, error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), allowMissing: !prepare) ||
-            !DirectoryAvailable(archive, error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), allowMissing: true, rejectLink: true))
+        if (!DirectoryAvailable(archive, error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), allowMissing: !prepare))
             return;
 
         var owners = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);

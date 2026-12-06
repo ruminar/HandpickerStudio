@@ -339,13 +339,16 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             if (project is null)
                 return;
 
+            string[] migrationWarnings = prepareArchive && CanSave
+                ? await Task.Run(() => ArchiveMigration.Run(projects, project, WorkspacePaths.ArchiveMigrationPath, token), token)
+                : [];
             var catalog = await Task.Run(() => CatalogService.ReadCatalog(projects, project, token), token);
             token.ThrowIfCancellationRequested();
             Groups = catalog.Groups;
             string? selectedPath = selectedCheckpoint?.RelativePath;
             selectedCheckpoint = catalog.Checkpoints.FirstOrDefault(item => item.RelativePath == selectedPath);
             CollisionReport = catalog.CollisionReport;
-            scanWarnings = catalog.Warnings;
+            scanWarnings = [.. migrationWarnings, .. catalog.Warnings];
 
             observedHolds = observedHolds.Concat(catalog.ObservedHolds).DistinctBy(CatalogService.HoldKey).ToArray();
             var heldLabels = HeldLabels;
@@ -356,13 +359,14 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             if (!keepGallery)
                 _ = UpdateGalleryAsync();
 
-            var scan = await Task.Run(() => CatalogService.ReadImages(project, catalog, heldLabels, token, prepareArchive: prepareArchive), token);
+            var scan = await Task.Run(() => CatalogService.ReadImages(project, catalog, heldLabels, token,
+                prepareArchive: prepareArchive, projects: projects), token);
             token.ThrowIfCancellationRequested();
             allImages = scan.Images;
             RefreshArchiveSources();
             hasScannedImages = true;
             Roots = scan.Roots;
-            scanWarnings = catalog.Warnings.Concat(scan.Warnings).ToArray();
+            scanWarnings = [.. migrationWarnings, .. catalog.Warnings, .. scan.Warnings];
             NotifyScan();
             beforeGalleryUpdate?.Invoke();
             await UpdateGalleryAsync();

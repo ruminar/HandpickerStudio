@@ -28,7 +28,7 @@ public partial class MainWindow
         internal double OutputWeight { get; set; } = 0.5;
         public string Name => root.Name;
         public FolderTreeNode[] Output { get; } = [new(new(projectId, root, false, root.OutputPath))];
-        public FolderTreeNode[] Archive { get; } = [new(new(projectId, root, true, ArchiveDirectory.GetPath(projectId, root)))];
+        public FolderTreeNode[] Archive { get; } = [new(new(projectId, root, true, root.ArchivePath))];
         private bool OutputOpen => IsOpen(Output[0]);
         private bool ArchiveOpen => IsOpen(Archive[0]);
         internal bool HasOpenTree => OutputOpen || ArchiveOpen;

@@ -113,7 +113,7 @@ internal static class CheckpointDisposal
 
         ImageScan ScanForDisposal()
         {
-            var current = CatalogService.ReadImages(project, catalog, held, CancellationToken.None);
+            var current = CatalogService.ReadImages(project, catalog, held, CancellationToken.None, projects: projects);
             if (current.Warnings.Length != 0 || current.Images.Any(image => !image.FromArchive && image.Problem is not null &&
                 image.PossibleOwners.Contains(checkpoint.RelativePath)))
                 throw new IOException(UiText.Get("CouldNotVerifyAnActiveReferenceRootOr"));
@@ -121,7 +121,7 @@ internal static class CheckpointDisposal
         }
     }
 
-    public static string? Resume(Project project, PreviewCache.RemovalBatch? cleanup)
+    public static string? Resume(Project project, PreviewCache.RemovalBatch? cleanup, Project[]? projects = null)
     {
         DisposalRecord[] pending;
         using (var suite = new SuiteEvaluation(project))
@@ -144,10 +144,21 @@ internal static class CheckpointDisposal
                 continue;
             }
             var checkpoint = new Checkpoint(project, record.Key, record.OriginalPath, CatalogService.SafeName(record.Key));
+            if (CheckArchiveAccess(project, projects) is { } archiveError)
+            {
+                notices.Add(archiveError);
+                break;
+            }
             if (Finish(checkpoint, record, cleanup) is { } warning)
                 notices.Add(warning);
         }
         return notices.Count == 0 ? null : string.Join(Environment.NewLine, notices);
+    }
+
+    private static string? CheckArchiveAccess(Project project, Project[]? projects)
+    {
+        var check = ReferenceRootCheck.Inspect(project, CancellationToken.None, projects: projects, validateArchiveLayout: true);
+        return check.Conflicts.FirstOrDefault()?.Message ?? check.ArchiveErrors.Values.FirstOrDefault();
     }
 
     private static void RestoreInterrupted(Project project, DisposalRecord record)

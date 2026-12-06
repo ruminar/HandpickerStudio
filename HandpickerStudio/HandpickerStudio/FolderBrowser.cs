@@ -4,7 +4,7 @@ namespace HandpickerStudio;
 
 internal sealed record FolderLocation(Guid ProjectId, ImageRoot Root, bool FromArchive, string FullPath)
 {
-    internal string RootPath => FromArchive ? ArchiveDirectory.GetPath(ProjectId, Root) : Root.OutputPath;
+    internal string RootPath => FromArchive ? Root.ArchivePath : Root.OutputPath;
     internal string SourceName => FromArchive ? "Archive" : "Output";
     internal bool IsRoot => FullPath.Equals(RootPath, StringComparison.OrdinalIgnoreCase);
     internal string Name => IsRoot ? SourceName : Path.GetFileName(FullPath);
@@ -54,12 +54,11 @@ internal static class FolderBrowser
             !folder.FullPath.Equals(Path.GetFullPath(folder.FullPath), StringComparison.OrdinalIgnoreCase))
             throw new IOException(UiText.Format("FolderViewUnavailable", folder.FullPath));
 
-        if (folder.FromArchive && (!ArchiveDirectory.RequireManagedDirectory(Path.GetDirectoryName(root)!) ||
-            !ArchiveDirectory.RequireManagedDirectory(root)))
-            throw new DirectoryNotFoundException(UiText.Format("FolderViewUnavailable", root));
         token.ThrowIfCancellationRequested();
-        if (!File.GetAttributes(root).HasFlag(FileAttributes.Directory))
-            throw new IOException(UiText.Format("FolderViewUnavailable", root));
+        if (folder.FromArchive)
+            ArchiveMigration.RequireReady(folder.ProjectId, folder.Root);
+        if (!ArchiveDirectory.HasDirectory(root))
+            throw new DirectoryNotFoundException(UiText.Format("FolderViewUnavailable", root));
 
         string relative = Path.GetRelativePath(root, folder.FullPath);
         if (relative == ".")

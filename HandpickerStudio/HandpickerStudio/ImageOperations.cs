@@ -25,7 +25,7 @@ internal static class ImageOperations
     {
         var root = project.Roots.SingleOrDefault(item => item.Id == image.Root.Id && item.Enabled) ??
             throw new IOException(UiText.Get("TheImageReferenceRootIsDisabled"));
-        string rootPath = image.FromArchive ? ArchiveDirectory.GetPath(project.Id, root) : root.OutputPath;
+        string rootPath = image.FromArchive ? root.ArchivePath : root.OutputPath;
         if (!Path.GetFullPath(Path.Combine(rootPath, image.RelativePath)).Equals(image.FullPath, StringComparison.OrdinalIgnoreCase))
             throw new IOException(UiText.Get("TheImageReferenceLocationChanged"));
         return rootPath;
@@ -100,8 +100,8 @@ internal static class ImageOperations
         if (!root.Enabled || !project.Roots.Contains(root) || !Directory.Exists(root.OutputPath))
             throw new IOException(UiText.Get("SelectAnEnabledConnectedReferenceRoot"));
 
-        string archive = ArchiveDirectory.GetPath(project.Id, root);
-        ArchiveDirectory.EnsureExists(root, archive, CancellationToken.None);
+        string archive = root.ArchivePath;
+        ArchiveDirectory.EnsureExists(root, CancellationToken.None);
         string folder = PrepareUnassignedArchiveFolder(archive, label, ownerFolder);
         return PrepareArchiveFilePath(image.FullPath, folder, image.RelativePath);
     }
@@ -341,10 +341,9 @@ internal static class ImageOperations
 
     public static IEnumerable<string> FindArchiveFolders(Checkpoint checkpoint, ImageRoot root)
     {
-        string archive = ArchiveDirectory.GetPath(checkpoint.Project.Id, root);
-        ArchiveDirectory.RequireManagedDirectory(Path.GetDirectoryName(archive)!);
-        ArchiveDirectory.RequireManagedDirectory(archive);
-        if (!Directory.Exists(archive))
+        ArchiveMigration.RequireReady(checkpoint.Project.Id, root);
+        string archive = root.ArchivePath;
+        if (!ArchiveDirectory.HasDirectory(archive))
             yield break;
 
         foreach (var folder in new DirectoryInfo(archive).EnumerateDirectories())
@@ -406,8 +405,8 @@ internal static class ImageOperations
         if (!root.Enabled || !checkpoint.Project.Roots.Contains(root) || !Directory.Exists(root.OutputPath))
             throw new IOException(UiText.Get("SelectAnEnabledConnectedReferenceRoot"));
         using (VerifiedFile.Open(checkpoint.FullPath, checkpoint.RootPath)) { }
-        string archive = ArchiveDirectory.GetPath(checkpoint.Project.Id, root);
-        ArchiveDirectory.EnsureExists(root, archive, CancellationToken.None);
+        string archive = root.ArchivePath;
+        ArchiveDirectory.EnsureExists(root, CancellationToken.None);
         return PrepareCheckpointArchiveFolder(archive, root.Id, label, checkpoint.RelativePath, checkpoint.SafeName, checkpointFolders);
     }
 

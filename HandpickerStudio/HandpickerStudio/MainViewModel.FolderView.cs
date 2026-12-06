@@ -42,7 +42,7 @@ internal sealed partial class MainViewModel
 
     internal async Task ReloadFolderAsync()
     {
-        if (selectedFolder is not { } folder || selectedProject?.Id != folder.ProjectId)
+        if (selectedFolder is not { } folder || selectedProject is not { } project || project.Id != folder.ProjectId)
             return;
 
         folderLoad?.Cancel();
@@ -51,12 +51,18 @@ internal sealed partial class MainViewModel
         folderImages = [];
         folderWarning = "";
         bool include = IncludeSubfolders;
+        var projects = Projects;
         NotifyFolderActivity();
         await UpdateGalleryAsync();
 
         try
         {
-            var result = await Task.Run(() => FolderBrowser.ReadImages(folder, include, load.Token), load.Token);
+            var result = await Task.Run(() =>
+            {
+                if (folder.FromArchive)
+                    ReferenceRootCheck.Inspect(project, load.Token, projects: projects).RequireArchive(folder.Root.Id);
+                return FolderBrowser.ReadImages(folder, include, load.Token);
+            }, load.Token);
             if (ReferenceEquals(folderLoad, load) && !load.IsCancellationRequested)
             {
                 folderImages = result.Images;
