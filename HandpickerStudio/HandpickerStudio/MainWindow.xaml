@@ -58,9 +58,28 @@
                         <MenuItem Header="{loc:Text FolderViewReload}" Click="ReloadFolderNode" />
                     </ContextMenu>
                 </StackPanel.ContextMenu>
-                <TextBlock Text="{Binding Name}" />
-                <TextBlock Text="{Binding Status}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" MaxWidth="194" />
+                <TextBlock x:Name="FolderName" Text="{Binding Name}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock x:Name="FolderStatus" Text="{Binding Status}" Foreground="{DynamicResource SecondaryTextBrush}"
+                           TextWrapping="Wrap" MaxWidth="194" />
             </StackPanel>
+            <HierarchicalDataTemplate.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=TreeViewItem}}" Value="True" />
+                        <Condition Binding="{Binding IsSelectionActive, RelativeSource={RelativeSource AncestorType=TreeViewItem}}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="FolderName" Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}" />
+                </MultiDataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="">
+                    <Setter TargetName="FolderStatus" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </HierarchicalDataTemplate.Triggers>
         </HierarchicalDataTemplate>
         <Style x:Key="FolderViewTreeStyle" TargetType="TreeView">
             <Setter Property="ItemTemplate" Value="{StaticResource FolderViewNodeTemplate}" />
