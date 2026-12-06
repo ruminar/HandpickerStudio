@@ -6,7 +6,8 @@ internal sealed record FolderLocation(Guid ProjectId, ImageRoot Root, bool FromA
 {
     internal string RootPath => FromArchive ? ArchiveDirectory.GetPath(ProjectId, Root) : Root.OutputPath;
     internal string SourceName => FromArchive ? "Archive" : "Output";
-    internal string Name => FullPath.Equals(RootPath, StringComparison.OrdinalIgnoreCase) ? SourceName : Path.GetFileName(FullPath);
+    internal bool IsRoot => FullPath.Equals(RootPath, StringComparison.OrdinalIgnoreCase);
+    internal string Name => IsRoot ? SourceName : Path.GetFileName(FullPath);
 }
 
 internal static class FolderBrowser

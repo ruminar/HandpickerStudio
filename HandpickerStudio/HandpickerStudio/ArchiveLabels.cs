@@ -42,14 +42,17 @@ internal static class ArchiveLabels
         return label.TrimEnd(' ', '.');
     }
 
-    private static bool IsReservedLabel(string label)
-    {
-        string stem = label.Split('.')[0].TrimEnd().ToUpperInvariant();
-        return label.StartsWith('★') ||
+    private static bool IsReservedLabel(string label) =>
+        label.StartsWith('★') ||
             label.Equals(ArchiveDirectory.UnassignedFolderName, StringComparison.OrdinalIgnoreCase) ||
             label.Equals(ArchiveDirectory.CheckpointOwnerFileName, StringComparison.OrdinalIgnoreCase) ||
             label.Equals(MarkerName, StringComparison.OrdinalIgnoreCase) ||
-            stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" ||
+            IsWindowsDeviceName(label);
+
+    internal static bool IsWindowsDeviceName(string name)
+    {
+        string stem = name.Split('.')[0].TrimEnd().ToUpperInvariant();
+        return stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" ||
             (stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) || stem.StartsWith("LPT", StringComparison.Ordinal)) &&
                 "123456789¹²³".Contains(stem[3]));
     }

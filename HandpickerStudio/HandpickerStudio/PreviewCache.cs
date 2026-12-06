@@ -67,6 +67,13 @@ public sealed partial class PreviewCache
             removed.Add(original);
         }
 
+        internal void AfterRemovingMany(IEnumerable<string> paths, Action remove)
+        {
+            var originals = paths.Select(Capture).ToArray();
+            try { remove(); }
+            finally { removed.AddRange(originals); }
+        }
+
         internal void AfterMoving(string path, FileStamp sourceStamp, string destination, string destinationRoot, Func<FileStamp> move)
         {
             var original = Capture(path);
@@ -77,10 +84,8 @@ public sealed partial class PreviewCache
         internal void MoveArchiveFolder(string source, string destination)
         {
             List<string> scanProblems = [];
-            var originals = CatalogService.EnumerateFiles(source, scanProblems.Add, CancellationToken.None)
-                .Where(CatalogService.IsImage).Select(Capture).ToArray();
-            Directory.Move(source, destination);
-            removed.AddRange(originals);
+            AfterRemovingMany(CatalogService.EnumerateFiles(source, scanProblems.Add, CancellationToken.None)
+                .Where(CatalogService.IsImage), () => Directory.Move(source, destination));
             problems.AddRange(scanProblems);
         }
 

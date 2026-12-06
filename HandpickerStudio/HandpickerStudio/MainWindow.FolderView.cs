@@ -260,7 +260,8 @@ public partial class MainWindow
         node.Status = status;
         var previous = node.Children.Where(child => child.Location is not null)
             .ToDictionary(child => child.FullPath, StringComparer.OrdinalIgnoreCase);
-        var current = children.Select(child => previous.GetValueOrDefault(child.FullPath) ?? new(child, node)).ToArray();
+        var current = children.Select(child => previous.GetValueOrDefault(child.FullPath) is { } existing &&
+            existing.FullPath == child.FullPath ? existing : new(child, node)).ToArray();
         refreshingFolderTree = true;
         try
         {
@@ -293,10 +294,17 @@ public partial class MainWindow
             return;
         if (selectedFolderNode == node && viewModel.SelectedFolder == folder)
             return;
+        await ShowFolderNodeAsync(node, folder);
+    }
+
+    private Task ShowFolderNodeAsync(FolderTreeNode node, FolderLocation folder)
+    {
         if (selectedFolderNode != node && selectedFolderNode is { } previous)
             previous.IsSelected = false;
         selectedFolderNode = node;
-        await viewModel.SelectFolderAsync(folder);
+        var show = viewModel.SelectFolderAsync(folder);
+        node.IsSelected = true;
+        return show;
     }
 
     private static TreeViewItem? FindFolderTreeItem(ItemsControl tree, FolderTreeNode node)
@@ -324,7 +332,7 @@ public partial class MainWindow
             if (viewModel.SelectedFolder is { } selected && selected.ProjectId == folder.ProjectId &&
                 selected.Root.Id == folder.Root.Id && selected.FromArchive == folder.FromArchive &&
                 WorkspacePaths.Within(selected.FullPath, folder.FullPath))
-                await viewModel.ReloadFolderAsync();
+                await ReloadVisibleFolderAsync();
         }
     }
 
@@ -341,7 +349,27 @@ public partial class MainWindow
         foreach (var node in pairs.SelectMany(pair => pair.Output.Concat(pair.Archive)))
             await RefreshExpandedFoldersAsync(node);
         if (ReferenceEquals(pairs, folderPairs))
-            await viewModel.ReloadFolderAsync();
+            await ReloadVisibleFolderAsync();
+    }
+
+    private Task ReloadVisibleFolderAsync()
+    {
+        if (selectedFolderNode is { } selected && !IsAttachedFolderNode(selected) &&
+            FindAttachedAncestor(selected) is { Location: { } parent } survivor)
+            return ShowFolderNodeAsync(survivor, parent);
+        return viewModel.ReloadFolderAsync();
+    }
+
+    private bool IsAttachedFolderNode(FolderTreeNode node) => node.Parent is { } parent
+        ? parent.Children.Contains(node) && IsAttachedFolderNode(parent)
+        : folderPairs.Any(pair => pair.Output[0] == node || pair.Archive[0] == node);
+
+    private FolderTreeNode? FindAttachedAncestor(FolderTreeNode node)
+    {
+        for (var parent = node.Parent; parent is not null; parent = parent.Parent)
+            if (IsAttachedFolderNode(parent))
+                return parent;
+        return null;
     }
 
     private async void OpenFolderInExplorer(object sender, RoutedEventArgs e)

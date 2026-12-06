@@ -273,7 +273,10 @@ public partial class MainWindow
             throw new ArgumentException(UiText.Get("ArchiveRuleSetNameAlreadyUsed"));
     }
 
-    private string? PromptRuleSetName(string title, string initial)
+    private string? PromptRuleSetName(string title, string initial) =>
+        PromptName(title, UiText.Get("ArchiveRuleSetName"), initial, UiText.Get("Save"))?.Trim();
+
+    private string? PromptName(string title, string label, string initial, string action, string? detail = null)
     {
         var owner = OwnedWindows.OfType<Window>().FirstOrDefault(window => window.IsActive) ?? this;
         var dialog = new Window
@@ -283,12 +286,14 @@ public partial class MainWindow
         };
         var panel = new StackPanel { Margin = new Thickness(16) };
         var input = new TextBox { Text = initial, Margin = new Thickness(0, 4, 0, 12) };
-        panel.Children.Add(new Label { Content = UiText.Get("ArchiveRuleSetName"), Target = input });
+        if (detail is not null)
+            panel.Children.Add(new TextBlock { Text = detail, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+        panel.Children.Add(new Label { Content = label, Target = input });
         panel.Children.Add(input);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         var save = new Button
         {
-            Content = UiText.Get("Save"), IsDefault = true, IsEnabled = !string.IsNullOrWhiteSpace(initial),
+            Content = action, IsDefault = true, IsEnabled = !string.IsNullOrWhiteSpace(initial),
             Margin = new Thickness(0, 0, 6, 0)
         };
         input.TextChanged += (_, _) => save.IsEnabled = !string.IsNullOrWhiteSpace(input.Text);
@@ -298,6 +303,6 @@ public partial class MainWindow
         panel.Children.Add(buttons);
         dialog.Content = panel;
         dialog.Loaded += (_, _) => { input.Focus(); input.SelectAll(); };
-        return dialog.ShowDialog() == true ? input.Text.Trim() : null;
+        return dialog.ShowDialog() == true ? input.Text : null;
     }
 }

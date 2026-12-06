@@ -1,4 +1,79 @@
 {
+  "FolderArchiveTitle": {
+    "ja": "フォルダをアーカイブ化",
+    "en": "Archive a folder",
+    "zh-Hans": "归档文件夹"
+  },
+  "FolderArchiveConfirmation": {
+    "ja": "このフォルダと配下のフォルダから、{1} 件のCheckpointに属する {0} 枚の画像をArchiveに移動します。",
+    "en": "Move {0} images from this folder and its subfolders to Archive, grouped under {1} checkpoints.",
+    "zh-Hans": "将此文件夹及其子文件夹中属于 {1} 个 Checkpoint 的 {0} 张图像移至归档。"
+  },
+  "FolderArchiveOwnershipExcluded": {
+    "ja": "所属を一意に確認できない画像や他のプロジェクトに属する画像を {0} 枚除外しました。",
+    "en": "Excluded {0} images with unconfirmed ownership or belonging to another project.",
+    "zh-Hans": "已排除 {0} 张归属未确认或属于其他项目的图像。"
+  },
+  "FolderArchiveDateExcluded": {
+    "ja": "日付フォルダやファイルの更新日が条件を満たさない画像を {0} 枚除外しました。",
+    "en": "Excluded {0} images whose dated folder or modification time did not meet the archive requirements.",
+    "zh-Hans": "已排除 {0} 张日期文件夹或修改时间不符合归档条件的图像。"
+  },
+  "FolderRename": {
+    "ja": "フォルダ名の変更",
+    "en": "Rename folder",
+    "zh-Hans": "重命名文件夹"
+  },
+  "FolderRecycle": {
+    "ja": "フォルダの削除",
+    "en": "Delete folder",
+    "zh-Hans": "删除文件夹"
+  },
+  "FolderNewName": {
+    "ja": "新しいフォルダ名",
+    "en": "New folder name",
+    "zh-Hans": "新文件夹名称"
+  },
+  "FolderRenameArchiveNotice": {
+    "ja": "Archive内の名前を変更すると、画像の所属判定に影響する場合があります。Checkpointフォルダより下の名前を変更すると、Outputに戻すときの相対パスも変わります。",
+    "en": "Renaming a folder in Archive can affect image ownership. Renaming below a checkpoint folder also changes the relative path used to restore images to Output.",
+    "zh-Hans": "重命名归档中的文件夹可能影响图像归属。重命名 Checkpoint 文件夹下的目录也会改变还原到 Output 时使用的相对路径。"
+  },
+  "FolderRenameOutputNotice": {
+    "ja": "画像を生成中のフォルダを変更すると、保存処理に影響する場合があります。",
+    "en": "Renaming a folder while images are being generated may affect saving.",
+    "zh-Hans": "生成图像期间重命名文件夹可能影响图像保存。"
+  },
+  "FolderRecycleConfirmation": {
+    "ja": "このフォルダ全体を、サブフォルダや画像以外のファイルも含めてごみ箱に移動します。",
+    "en": "Move this entire folder to the Recycle Bin, including all subfolders and non-image files.",
+    "zh-Hans": "将整个文件夹移入回收站，包括所有子文件夹和非图像文件。"
+  },
+  "InvalidFolderName": {
+    "ja": "このフォルダ名は使用できません。{0}",
+    "en": "This folder name cannot be used. {0}",
+    "zh-Hans": "无法使用此文件夹名称。{0}"
+  },
+  "FolderOperationProtected": {
+    "ja": "保護されているフォルダを変更できません。{0}",
+    "en": "This operation would affect a protected folder. {0}",
+    "zh-Hans": "此操作会影响受保护的文件夹。{0}"
+  },
+  "FolderOperationShared": {
+    "ja": "参照ルート「{0}」と重なるため、このフォルダを変更できません。{1}",
+    "en": "This folder overlaps the reference root “{0}” and cannot be changed. {1}",
+    "zh-Hans": "此文件夹与引用根目录“{0}”重叠，无法更改。{1}"
+  },
+  "FolderOperationLink": {
+    "ja": "リンクまたは再解析ポイントが含まれるため、このフォルダを変更できません。{0}",
+    "en": "This folder contains a link or reparse point and cannot be changed. {0}",
+    "zh-Hans": "此文件夹包含链接或重解析点，无法更改。{0}"
+  },
+  "FolderChangedAfterConfirmation": {
+    "ja": "確認した後に対象フォルダが変わりました。{0}",
+    "en": "The folder changed after confirmation. {0}",
+    "zh-Hans": "确认后文件夹已发生变化。{0}"
+  },
   "FolderView": {
     "ja": "フォルダビュー",
     "en": "Folders",

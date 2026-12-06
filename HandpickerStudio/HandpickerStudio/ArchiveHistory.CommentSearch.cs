@@ -6,7 +6,7 @@ internal sealed record ArchiveCandidate(ImageEntry Image, FileStamp Stamp, strin
     ArchiveHistory.ArchiveSource? SourceArchive = null, ArchiveRule? Rule = null, string? DestinationRootLocation = null);
 
 internal sealed record CommentArchivePlan(Guid ProjectId, ArchiveCandidate[] Candidates, string[] Warnings, bool UnassignedOnly,
-    ArchiveRule[]? Rules = null, int Unmatched = 0)
+    ArchiveRule[]? Rules = null, int Unmatched = 0, FolderTarget? Folder = null)
 {
     public int CheckpointCount => Candidates.Select(candidate => candidate.Image.CheckpointPath).OfType<string>()
         .Distinct(StringComparer.Ordinal).Count();
@@ -30,6 +30,11 @@ internal static partial class ArchiveHistory
     internal static CommentArchivePlan PlanUnassigned(Project[] projects, Project project, HeldLabel[] holds, CancellationToken token) =>
         PlanArchive(projects, project, holds, checkpointPath: null, true, displayedUnassigned: null, [], token, cache: null, reportProgress: null);
 
+    internal static CommentArchivePlan PlanByFolder(Project[] projects, Project project, HeldLabel[] holds, FolderTarget target,
+        CancellationToken token) =>
+        PlanArchive(projects, project, holds, checkpointPath: null, false, displayedUnassigned: null, [], token,
+            cache: null, reportProgress: null, folder: target);
+
     internal static CommentArchivePlan PlanByRules(Project[] projects, Project project, HeldLabel[] holds,
         string? checkpointPath, ArchiveRule[] rules, CancellationToken token, PreviewCache? cache = null,
         Action<ArchiveProgress>? reportProgress = null, bool includeDefault = false)
@@ -41,22 +46,40 @@ internal static partial class ArchiveHistory
 
     private static CommentArchivePlan PlanArchive(Project[] projects, Project project, HeldLabel[] holds,
         string? checkpointPath, bool unassignedOnly, HashSet<string>? displayedUnassigned, string[] terms, CancellationToken token,
-        PreviewCache? cache, Action<ArchiveProgress>? reportProgress, bool includeDefault = false, ArchiveRule[]? rules = null)
+        PreviewCache? cache, Action<ArchiveProgress>? reportProgress, bool includeDefault = false, ArchiveRule[]? rules = null,
+        FolderTarget? folder = null)
     {
         if (displayedUnassigned is { Count: 0 } && !includeDefault)
             return new(project.Id, [], [], unassignedOnly);
 
         reportProgress?.Invoke(new(ArchiveProgressStage.Scanning));
-        var (catalog, scan) = ScanForArchive(projects, project, holds, token, includeDefault);
+        ImageEntry[]? folderImages = null;
+        string[] folderWarnings = [];
+        if (folder is not null)
+        {
+            if (folder.Folder.FromArchive || folder.Folder.ProjectId != project.Id || !project.Roots.Contains(folder.Folder.Root))
+                throw new ArgumentException(UiText.Get("CommentArchivePlanInvalid"));
+            FolderOperations.Revalidate(folder, token);
+            (folderImages, folderWarnings) = FolderBrowser.ReadImages(folder.Folder, includeSubfolders: true, token);
+        }
+        var (catalog, scan) = ScanForArchive(projects, project, holds, token, includeDefault, folderImages?.ToLookup(image => image.Root.Id));
         var checkpoints = EligibleCheckpoints(catalog, checkpointPath is null ? null : new(StringComparer.Ordinal) { checkpointPath });
         if (rules is not null && checkpointPath is not null && !checkpoints.ContainsKey(checkpointPath))
             throw new IOException(UiText.Get("ArchiveRuleCheckpointUnavailable"));
         var candidates = new List<ArchiveCandidate>();
         var archiveLocations = new Dictionary<Guid, string>();
-        var warnings = catalog.Warnings.Concat(scan.Warnings).Distinct().ToList();
+        var warnings = folderWarnings.Concat(catalog.Warnings).Concat(scan.Warnings).Distinct().ToList();
+        if (folderImages is not null)
+        {
+            int ownerExcluded = folderImages.Length - scan.Images.Count(image =>
+                image.CheckpointPath is { } path && image.Problem is null && checkpoints.ContainsKey(path));
+            if (ownerExcluded > 0)
+                warnings.Insert(0, UiText.Format("FolderArchiveOwnershipExcluded", ownerExcluded));
+        }
         bool filterByComment = terms.Length != 0;
         int unreadable = 0;
         int unmatched = 0;
+        int excludedByDate = 0;
         var today = DateOnly.FromDateTime(DateTime.Today);
         for (int index = 0; index < scan.Images.Length; index++)
         {
@@ -71,7 +94,11 @@ internal static partial class ArchiveHistory
                 : image.CheckpointPath is { } owner && checkpoints.TryGetValue(owner, out checkpoint) &&
                     (fromDefault || HasArchiveDate(image, today));
             if (!eligible || (filterByComment && !JpegComments.IsJpeg(image.FullPath)))
+            {
+                if (folder is not null && checkpoint is not null && image.Problem is null)
+                    excludedByDate++;
                 continue;
+            }
 
             try
             {
@@ -91,7 +118,11 @@ internal static partial class ArchiveHistory
                 using var file = VerifiedFile.Open(image.FullPath, source);
                 var stamp = file.Stamp;
                 if (!fromDefault && !HasArchiveWriteTime(stamp, today))
+                {
+                    if (folder is not null)
+                        excludedByDate++;
                     continue;
+                }
                 ArchiveRule? rule = null;
                 if (rules is not null)
                 {
@@ -106,7 +137,7 @@ internal static partial class ArchiveHistory
                 else if (filterByComment && !JpegComments.Matches(ReadArchiveComment(image, file, cache, token), terms))
                     continue;
                 string? archiveLocation = null;
-                if (rule is not null && !archiveLocations.TryGetValue(image.Root.Id, out archiveLocation))
+                if ((rule is not null || folder is not null) && !archiveLocations.TryGetValue(image.Root.Id, out archiveLocation))
                 {
                     archiveLocation = ArchiveDirectory.ResolvePhysicalPath(image.Root.ArchivePath, token, allowMissing: true);
                     archiveLocations.Add(image.Root.Id, archiveLocation);
@@ -120,7 +151,9 @@ internal static partial class ArchiveHistory
         reportProgress?.Invoke(new(ArchiveProgressStage.Checking, scan.Images.Length, scan.Images.Length));
         if (unreadable > 0)
             warnings.Add(UiText.Format(filterByComment || rules is not null ? "JpegCommentsUnreadable" : "ArchiveImagesUnreadable", unreadable));
-        return new(project.Id, candidates.ToArray(), warnings.ToArray(), unassignedOnly, rules, unmatched);
+        if (excludedByDate > 0)
+            warnings.Add(UiText.Format("FolderArchiveDateExcluded", excludedByDate));
+        return new(project.Id, candidates.ToArray(), warnings.ToArray(), unassignedOnly, rules, unmatched, folder);
     }
 
     private static string? ReadArchiveComment(ImageEntry image, VerifiedFile file, PreviewCache? cache, CancellationToken token)

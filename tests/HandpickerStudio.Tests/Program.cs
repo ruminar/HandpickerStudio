@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using HandpickerStudio;
+using HandpickerStudio.Update;
 
 const string prefix = "日本語、简体中文、😀\nTiamillis, white dress\n";
 const string suffix = "\nEND_OF_COMMENT";
@@ -175,6 +176,7 @@ try
     TestArchiveRules(temporary.CreateSubdirectory("ArchiveRules").FullName);
     TestSharedArchiveRuleSets(temporary.CreateSubdirectory("ArchiveRuleSets").FullName);
     TestFolderBrowser(temporary.CreateSubdirectory("FolderBrowser").FullName);
+    TestFolderOperations(temporary.CreateSubdirectory("FolderOperations").FullName);
     TestObsoleteArchiveRecords(temporary.CreateSubdirectory("ObsoleteArchiveRecords").FullName);
     TestRelabelDefaultArchive(temporary.CreateSubdirectory("RelabelDefaultArchive").FullName);
     TestArchiveFolderReuse(temporary.CreateSubdirectory("ArchiveFolderReuse").FullName);
@@ -608,6 +610,87 @@ static void TestFolderBrowser(string workspace)
     Check(FolderBrowser.ReadChildren(archiveFolder, default).Select(child => child.Name).SequenceEqual(["Snow"]) &&
         FolderBrowser.ReadImages(archiveFolder, true, default).Images is [{ RelativePath: "Snow/★Retired/Archived.jpg", FromArchive: true }],
         "physical Archive browsing stays within the selected project and includes retired folders");
+}
+
+static void TestFolderOperations(string workspace)
+{
+    var models = Directory.CreateDirectory(Path.Combine(workspace, "Models"));
+    File.WriteAllText(Path.Combine(models.FullName, "Cat.safetensors"), "current project");
+    var otherModels = Directory.CreateDirectory(Path.Combine(workspace, "OtherModels"));
+    File.WriteAllText(Path.Combine(otherModels.FullName, "Dog.safetensors"), "other project");
+    string output = Directory.CreateDirectory(Path.Combine(workspace, "Output")).FullName;
+    string archive = Path.Combine(workspace, "Archive");
+    var root = new ImageRoot(Guid.NewGuid(), "Images", output, archive, true);
+    var project = new Project(Guid.NewGuid(), "Current", models.FullName, "", "", [root]);
+    var other = new Project(Guid.NewGuid(), "Other", otherModels.FullName, "", "",
+        [root with { Id = Guid.NewGuid() }]);
+    string selected = Path.Combine(output, "Selected");
+    Directory.CreateDirectory(selected);
+    var folder = new FolderLocation(project.Id, root, false, selected);
+    string eligible = Save("Selected/20200101/extra/image_Cat_0001.jpg");
+    string removed = Save("Selected/20200101/extra/image_Cat_0002.jpg");
+    string foreign = Save("Selected/20200101/image_Dog_0001.jpg");
+    string unknown = Save("Selected/20200101/image_Missing_0001.jpg");
+    string today = Save($"Selected/{DateTime.Today:yyyyMMdd}/image_Cat_0002.jpg");
+    string currentWrite = Save("Selected/20200101/image_Cat_today.jpg");
+    File.SetLastWriteTime(currentWrite, DateTime.Now);
+    string outside = Save("Outside/20200101/image_Cat_0003.jpg");
+    var plan = ArchiveHistory.PlanByFolder([project, other], project, [], FolderOperations.Capture(folder, default), default);
+    Check(plan.Candidates.Select(candidate => candidate.Image.FullPath).ToHashSet().SetEquals([eligible, removed]) &&
+        plan.Warnings.Contains(UiText.Format("FolderArchiveOwnershipExcluded", 2)) &&
+        plan.Warnings.Contains(UiText.Format("FolderArchiveDateExcluded", 2)) && !Directory.Exists(archive),
+        "folder archive scopes recursively and counts foreign, unassigned and date exclusions without writing");
+    string late = Save("Selected/20200101/extra/image_Cat_0004.jpg");
+    File.Delete(removed);
+    string history = Path.Combine(workspace, "Runtime");
+    ArchiveHistory.Run(history, [project, other], project, [], null, false, (_, _) => false, null, plan: plan, label: "Folder test");
+    string managed = ArchiveDirectory.GetPath(project.Id, root);
+    string moved = Directory.EnumerateFiles(managed, "image_Cat_0001.jpg", SearchOption.AllDirectories).Single();
+    string expectedSuffix = Path.Combine("Selected", "20200101", "extra", "image_Cat_0001.jpg");
+    Check(moved.EndsWith(expectedSuffix, StringComparison.Ordinal) && !File.Exists(eligible) &&
+        new[] { foreign, unknown, today, currentWrite, outside, late }.All(File.Exists),
+        "folder archive moves approved files to the chosen label with Output-relative paths and leaves later additions alone");
+
+    var mutable = folder with { FullPath = Directory.CreateDirectory(Path.Combine(output, "Mutable")).FullName };
+    File.WriteAllText(Path.Combine(mutable.FullPath, "note.txt"), "keep this");
+    var verified = FolderOperations.Capture(mutable, default);
+    Reject(() => FolderOperations.Rename(verified, "New", [project, other], null, default));
+    Check(File.Exists(Path.Combine(mutable.FullPath, "note.txt")), "folder rename preserves a shared reference root");
+    Reject(() => FolderOperations.Rename(verified, "Outside", [project], null, default));
+    Reject(() => FolderOperations.Rename(verified, "CON.json", [project], null, default));
+    var renamed = FolderOperations.Rename(verified, "Renamed", [project], null, default);
+    Check(!Directory.Exists(mutable.FullPath) && File.ReadAllText(Path.Combine(renamed.FullPath, "note.txt")) == "keep this",
+        "folder rename rejects collisions and reserved names and preserves non-image files");
+    var preview = FolderOperations.Capture(renamed, default);
+    Directory.Move(renamed.FullPath, Path.Combine(output, "Moved externally"));
+    Directory.CreateDirectory(renamed.FullPath);
+    Reject(() => FolderOperations.Rename(preview, "Was replaced", [project], null, default));
+    Check(Directory.Exists(renamed.FullPath) && !Directory.Exists(Path.Combine(output, "Was replaced")),
+        "folder rename rejects a different directory substituted after confirmation");
+
+    string label = Path.Combine(managed, "Folder test");
+    string retired = Directory.CreateDirectory(Path.Combine(label, "★Retired")).FullName;
+    var labelFolder = new FolderLocation(project.Id, root, true, label);
+    Reject(() => FolderOperations.Rename(FolderOperations.Capture(labelFolder, default), "New Label", [project], null, default));
+    Reject(() => FolderOperations.Rename(FolderOperations.Capture(folder with { FullPath = output }, default), "New Output", [project], null, default));
+    Check(Directory.Exists(retired) && Directory.Exists(output),
+        "folder mutations protect the registered root and parent folders containing retired checkpoints");
+
+    string Save(string relative)
+    {
+        string path = Path.Combine(output, relative.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, Jpeg(null));
+        File.SetLastWriteTimeUtc(path, new DateTime(2020, 1, 1, 12, 0, 0, DateTimeKind.Utc));
+        return path;
+    }
+
+    static void Reject(Action attempt)
+    {
+        try { attempt(); }
+        catch (Exception error) when (error is IOException or ArgumentException) { return; }
+        throw new InvalidOperationException("Unsafe folder modification succeeded.");
+    }
 }
 
 static void TestArchiveLabels(string workspace)

@@ -13,6 +13,7 @@ internal sealed class VerifiedFile : IDisposable
     private const uint DeleteAccess = 0x00010000;
     private const uint ReadAccess = 0x80000000;
     private const uint OpenReparsePoint = 0x00200000;
+    private const uint BackupSemantics = 0x02000000;
     private const int NotSameDevice = 17;
 
     private readonly string path;
@@ -22,24 +23,37 @@ internal sealed class VerifiedFile : IDisposable
 
     public FileStamp Stamp { get; }
 
-    public static VerifiedFile Open(string path, string root, FileStamp? expected = null, bool forMove = false)
+    public static VerifiedFile Open(string path, string root, FileStamp? expected = null, bool forMove = false) =>
+        OpenEntry(path, root, expected, forMove, directory: false, pin: false);
+
+    // A directory snapshot tracks identity, independent of changes to entries inside it.
+    internal static VerifiedFile OpenDirectory(string physicalPath, string physicalRoot, FileStamp? expected = null,
+        bool forMove = false, bool pin = false) => OpenEntry(physicalPath, physicalRoot, expected, forMove, directory: true, pin);
+
+    private static VerifiedFile OpenEntry(string path, string root, FileStamp? expected, bool forMove, bool directory, bool pin)
     {
+        FileShare share = forMove ? FileShare.Read : FileShare.ReadWrite;
+        if (!forMove && !pin)
+            share |= FileShare.Delete;
         var handle = CreateFile(WorkspacePaths.ForNativeFileApi(path), forMove ? ReadAccess | DeleteAccess : ReadAccess,
-            forMove ? FileShare.Read : FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, OpenReparsePoint, IntPtr.Zero);
+            share, IntPtr.Zero, FileMode.Open, OpenReparsePoint | (directory ? BackupSemantics : 0), IntPtr.Zero);
         try
         {
             if (handle.IsInvalid || !GetFileInformationByHandle(handle, out var information))
                 throw Win32Error(UiText.Format("CouldNotOpenTheFile", path));
-            if ((information.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0 ||
-                !WorkspacePaths.Within(ArchiveDirectory.ResolveHandlePath(handle, path), ArchiveDirectory.ResolveExistingPath(root)))
-                throw new IOException(UiText.Format("SelectARegularFileWithinTheDestinationFolder", path));
+            string resolved = ArchiveDirectory.ResolveHandlePath(handle, path);
+            if (information.Attributes.HasFlag(FileAttributes.ReparsePoint) ||
+                information.Attributes.HasFlag(FileAttributes.Directory) != directory ||
+                (directory ? !resolved.Equals(path, StringComparison.OrdinalIgnoreCase) || !WorkspacePaths.Within(resolved, root) :
+                    !WorkspacePaths.Within(resolved, ArchiveDirectory.ResolveExistingPath(root))))
+                throw new IOException(UiText.Format(directory ? "FolderViewUnavailable" : "SelectARegularFileWithinTheDestinationFolder", path));
             if (!GetFileInformationByHandleEx(handle, 18, out var id, (uint)Marshal.SizeOf<FileId>()))
                 throw Win32Error(UiText.Format("CouldNotIdentifyTheFile", path));
-            var stamp = new FileStamp(id.Volume, id.Low, id.High,
+            var stamp = directory ? new FileStamp(id.Volume, id.Low, id.High, 0, 0) : new FileStamp(id.Volume, id.Low, id.High,
                 ((long)information.SizeHigh << 32) | information.SizeLow,
                 ((long)information.WriteHigh << 32) | information.WriteLow);
             if (expected is { } value && stamp != value)
-                throw new IOException(UiText.Format("TheFileChangedAfterConfirmation", path));
+                throw new IOException(UiText.Format(directory ? "FolderChangedAfterConfirmation" : "TheFileChangedAfterConfirmation", path));
             return new VerifiedFile(path, handle, stamp);
         }
         catch
