@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -337,9 +338,7 @@ public partial class ProjectEditorWindow : Window
         if (selectArchive)
             root.ArchivePath = selected;
         else
-            root.SelectOutput(selected);
-        RootsGrid.Items.Refresh();
-        RootsGrid.SelectedItem = root;
+            root.OutputPath = selected;
         ErrorText.Text = "";
     }
 
@@ -357,23 +356,42 @@ public partial class ProjectEditorWindow : Window
         RootsGrid.CommitEdit(DataGridEditingUnit.Row, exitEditingMode: true);
     }
 
-    public sealed class RootDraft
+    public sealed class RootDraft : INotifyPropertyChanged
     {
         private readonly Guid id;
-        internal RootDraft(ImageRoot root) => (id, Name, OutputPath, ArchivePath, Enabled) =
+        private string outputPath;
+        private string archivePath;
+
+        internal RootDraft(ImageRoot root) => (id, Name, outputPath, archivePath, Enabled) =
             (root.Id, root.Name, root.OutputPath, root.ArchivePath, root.Enabled);
 
         public string Name { get; set; }
-        public string OutputPath { get; set; }
-        public string ArchivePath { get; set; }
-        public bool Enabled { get; set; }
-
-        internal void SelectOutput(string path)
+        public string OutputPath
         {
-            OutputPath = path;
-            if (string.IsNullOrWhiteSpace(ArchivePath))
-                ArchivePath = SuggestArchivePath(path);
+            get => outputPath;
+            set
+            {
+                outputPath = value;
+                PropertyChanged?.Invoke(this, new(nameof(OutputPath)));
+                if (string.IsNullOrWhiteSpace(ArchivePath))
+                    ArchivePath = SuggestArchivePath(value);
+            }
         }
+
+        public string ArchivePath
+        {
+            get => archivePath;
+            set
+            {
+                if (archivePath == value)
+                    return;
+                archivePath = value;
+                PropertyChanged?.Invoke(this, new(nameof(ArchivePath)));
+            }
+        }
+
+        public bool Enabled { get; set; }
+        public event PropertyChangedEventHandler? PropertyChanged;
 
         internal ImageRoot ToSettings() => new(id, Name, OutputPath,
             string.IsNullOrWhiteSpace(ArchivePath) ? SuggestArchivePath(OutputPath) : ArchivePath, Enabled);
@@ -383,8 +401,15 @@ public partial class ProjectEditorWindow : Window
             if (!Path.IsPathFullyQualified(outputPath.Trim()))
                 return "";
 
-            string output = WorkspacePaths.Normalize(outputPath);
-            return Path.GetDirectoryName(output) is null ? "" : output + "_archive";
+            try
+            {
+                string output = WorkspacePaths.Normalize(outputPath);
+                return Path.GetDirectoryName(output) is null ? "" : output + "_archive";
+            }
+            catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return "";
+            }
         }
     }
 }

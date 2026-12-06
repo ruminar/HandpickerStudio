@@ -79,7 +79,7 @@
                         <DataGrid.Columns>
                             <DataGridCheckBoxColumn Header="{loc:Text Enabled}" Binding="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}" Width="55" />
                             <DataGridTextColumn Header="{loc:Text Name}" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="110" />
-                            <DataGridTextColumn Header="Output" Binding="{Binding OutputPath, UpdateSourceTrigger=PropertyChanged}" Width="*" />
+                            <DataGridTextColumn Header="Output" Binding="{Binding OutputPath, UpdateSourceTrigger=LostFocus}" Width="*" />
                             <DataGridTextColumn Header="Archive" Binding="{Binding ArchivePath, UpdateSourceTrigger=PropertyChanged}" Width="*" />
                         </DataGrid.Columns>
                     </DataGrid>
