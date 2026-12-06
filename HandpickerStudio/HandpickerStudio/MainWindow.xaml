@@ -910,14 +910,25 @@
                                 <StackPanel Grid.Row="4" Margin="0,6,0,0">
                                     <Separator Margin="0,0,0,6" />
                                     <UniformGrid x:Name="ArchiveRuleRunOptions" Columns="2" Margin="0,0,0,4">
+                                        <UniformGrid.Resources>
+                                            <Style x:Key="ArchiveRuleRunLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                <Setter Property="TextWrapping" Value="Wrap" />
+                                                <Setter Property="TextAlignment" Value="Center" />
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsEnabled" Value="False">
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </UniformGrid.Resources>
                                         <Button Click="PreviewCurrentCheckpointRules" Margin="0,0,6,0" HorizontalAlignment="Stretch"
                                                 IsEnabled="{Binding CanChooseGallerySources}"
                                                 AutomationProperties.Name="{loc:Text RunCurrentCheckpointRules}">
-                                            <TextBlock Text="{loc:Text RunCurrentCheckpointRules}" TextWrapping="Wrap" TextAlignment="Center" />
+                                            <TextBlock Text="{loc:Text RunCurrentCheckpointRules}" Style="{StaticResource ArchiveRuleRunLabelStyle}" />
                                         </Button>
                                         <Button Click="PreviewAllCheckpointRules" HorizontalAlignment="Stretch"
                                                 AutomationProperties.Name="{loc:Text RunAllCheckpointRules}">
-                                            <TextBlock Text="{loc:Text RunAllCheckpointRules}" TextWrapping="Wrap" TextAlignment="Center" />
+                                            <TextBlock Text="{loc:Text RunAllCheckpointRules}" Style="{StaticResource ArchiveRuleRunLabelStyle}" />
                                         </Button>
                                     </UniformGrid>
                                     <CheckBox x:Name="ArchiveRuleIncludeDefault" Margin="0,2,0,4"
