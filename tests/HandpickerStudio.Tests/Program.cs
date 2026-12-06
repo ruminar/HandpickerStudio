@@ -631,25 +631,46 @@ static void TestFolderOperations(string workspace)
     string removed = Save("Selected/20200101/extra/image_Cat_0002.jpg");
     string foreign = Save("Selected/20200101/image_Dog_0001.jpg");
     string unknown = Save("Selected/20200101/image_Missing_0001.jpg");
+    string held = Save("Selected/20200101/image_Held_0001.jpg");
     string today = Save($"Selected/{DateTime.Today:yyyyMMdd}/image_Cat_0002.jpg");
+    string unmatchedToday = Save($"Selected/{DateTime.Today:yyyyMMdd}/image_Missing_0002.jpg");
     string currentWrite = Save("Selected/20200101/image_Cat_today.jpg");
     File.SetLastWriteTime(currentWrite, DateTime.Now);
     string outside = Save("Outside/20200101/image_Cat_0003.jpg");
-    var plan = ArchiveHistory.PlanByFolder([project, other], project, [], FolderOperations.Capture(folder, default), default);
-    Check(plan.Candidates.Select(candidate => candidate.Image.FullPath).ToHashSet().SetEquals([eligible, removed]) &&
+    HeldLabel[] holds = [new(output, "Held")];
+    var plan = ArchiveHistory.PlanByFolder([project, other], project, holds, FolderOperations.Capture(folder, default), default);
+    Check(plan.Candidates.Select(candidate => candidate.Image.FullPath).ToHashSet().SetEquals([eligible, removed, unknown]) &&
         plan.Warnings.Contains(UiText.Format("FolderArchiveOwnershipExcluded", 2)) &&
-        plan.Warnings.Contains(UiText.Format("FolderArchiveDateExcluded", 2)) && !Directory.Exists(archive),
-        "folder archive scopes recursively and counts foreign, unassigned and date exclusions without writing");
+        plan.Warnings.Contains(UiText.Format("FolderArchiveDateExcluded", 3)) && !Directory.Exists(archive),
+        "folder archive includes unmatched older images and excludes held, foreign, and date-ineligible images without writing");
     string late = Save("Selected/20200101/extra/image_Cat_0004.jpg");
     File.Delete(removed);
     string history = Path.Combine(workspace, "Runtime");
-    ArchiveHistory.Run(history, [project, other], project, [], null, false, (_, _) => false, null, plan: plan, label: "Folder test");
+    ArchiveHistory.Run(history, [project, other], project, holds, null, false, (_, _) => false, null, plan: plan, label: "Folder test");
     string managed = ArchiveDirectory.GetPath(project.Id, root);
     string moved = Directory.EnumerateFiles(managed, "image_Cat_0001.jpg", SearchOption.AllDirectories).Single();
     string expectedSuffix = Path.Combine("Selected", "20200101", "extra", "image_Cat_0001.jpg");
     Check(moved.EndsWith(expectedSuffix, StringComparison.Ordinal) && !File.Exists(eligible) &&
-        new[] { foreign, unknown, today, currentWrite, outside, late }.All(File.Exists),
+        new[] { foreign, held, today, unmatchedToday, currentWrite, outside, late }.All(File.Exists),
         "folder archive moves approved files to the chosen label with Output-relative paths and leaves later additions alone");
+
+    string unknownRelative = Path.GetRelativePath(output, unknown);
+    string archivedUnknown = Path.Combine(managed, "Folder test", "$$$", unknownRelative);
+    var catalog = CatalogService.ReadCatalog([project, other], project, default);
+    var scan = CatalogService.ReadImages(project, catalog, holds, default);
+    Check(!File.Exists(unknown) && File.Exists(archivedUnknown) && scan.Images.Any(image => image.FullPath == archivedUnknown &&
+        image.CheckpointPath is null && image.Problem == UiText.Get("ArchivedAsUnassigned")),
+        "folder archive stores unmatched images under the reserved owner and keeps them visible as unassigned");
+    var toDefault = ArchiveHistory.PlanLabelRestore(project, "Folder test", default, returnToDefault: true);
+    ArchiveHistory.Run(history, [project, other], project, holds, null, true, (_, _) => false, null, restorePlan: toDefault);
+    string defaultUnknown = Path.Combine(managed, "default", "$$$", unknownRelative);
+    Check(File.Exists(defaultUnknown) && !File.Exists(archivedUnknown),
+        "returning the label to default preserves the reserved owner and original relative path");
+    var restore = ArchiveHistory.PlanUnassignedRestore(project, default);
+    Check(restore.Candidates.Length == 1 && restore.Candidates[0].Source.OutputPath == unknown,
+        "unassigned restore recognizes the reserved owner and recovers the registered Output path");
+    ArchiveHistory.Run(history, [project, other], project, holds, null, true, (_, _) => false, null, restorePlan: restore);
+    Check(File.Exists(unknown) && !File.Exists(defaultUnknown), "the reserved owner round-trips to the original Output file");
 
     var mutable = folder with { FullPath = Directory.CreateDirectory(Path.Combine(output, "Mutable")).FullName };
     File.WriteAllText(Path.Combine(mutable.FullPath, "note.txt"), "keep this");

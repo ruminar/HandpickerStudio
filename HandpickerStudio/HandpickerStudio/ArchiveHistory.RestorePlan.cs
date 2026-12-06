@@ -6,7 +6,7 @@ namespace HandpickerStudio;
 internal static partial class ArchiveHistory
 {
     internal sealed record ArchiveSource(string FullPath, string OutputPath, string ArchiveRoot, string ArchiveLocation,
-        string OutputLocation, string Label, string? CheckpointPath);
+        string OutputLocation, string Label, string? CheckpointPath, string? UnassignedFolder);
 
     internal sealed record RestoreCandidate(ArchiveSource Source, ImageRoot Root, FileStamp Stamp);
 
@@ -61,7 +61,7 @@ internal static partial class ArchiveHistory
                             token.ThrowIfCancellationRequested();
                             string name = Path.GetFileName(owner);
                             if (name.StartsWith('★') || (unassignedOnly &&
-                                !name.Equals(ArchiveDirectory.UnassignedFolderName, StringComparison.OrdinalIgnoreCase)))
+                                !ArchiveDirectory.IsUnassignedFolder(name)))
                                 continue;
                             try
                             {
@@ -125,7 +125,7 @@ internal static partial class ArchiveHistory
     {
         string destination = Path.GetFullPath(Path.Combine(output, Path.GetRelativePath(owner, path)));
         RequireFileBelow(destination, output);
-        return new(path, destination, archive, archiveLocation, outputLocation, label, checkpoint);
+        return new(path, destination, archive, archiveLocation, outputLocation, label, checkpoint, checkpoint is null ? Path.GetFileName(owner) : null);
     }
 
     private static (string ArchiveLocation, string OutputLocation) ReadRestoreLocations(ImageRoot root, string archive)
@@ -143,7 +143,7 @@ internal static partial class ArchiveHistory
             throw new DirectoryNotFoundException(directory);
 
         string path = Path.Combine(directory, ArchiveDirectory.CheckpointOwnerFileName);
-        if (Path.GetFileName(directory).Equals(ArchiveDirectory.UnassignedFolderName, StringComparison.OrdinalIgnoreCase) && !Exists(path))
+        if (ArchiveDirectory.IsUnassignedFolder(Path.GetFileName(directory)) && !Exists(path))
             return null;
         using var file = VerifiedFile.Open(path, directory);
         using var stream = file.OpenStream();

@@ -90,10 +90,12 @@ internal static partial class ArchiveHistory
             processed++;
             DateOnly today = DateOnly.FromDateTime(DateTime.Today);
             Checkpoint? checkpoint = null;
+            bool folderUnmatched = plan?.Folder is not null && image.HasNoCheckpointMatch;
             bool eligible = plan?.UnassignedOnly == true
                 ? fromDefault && image.CheckpointPath is null || HasUnassignedArchiveDate(image, today)
-                : image.CheckpointPath is { } owner && checkpoints.TryGetValue(owner, out checkpoint) &&
-                    (fromDefault || HasArchiveDate(image, today));
+                : folderUnmatched ? HasPastOutputDate(image, today) :
+                    image.CheckpointPath is { } owner && checkpoints.TryGetValue(owner, out checkpoint) &&
+                        (fromDefault || HasArchiveDate(image, today));
             if (!eligible)
                 continue;
 
@@ -165,7 +167,8 @@ internal static partial class ArchiveHistory
                 string destinationLabel = rule?.Label ?? label;
                 string originalOutput = sourceArchive?.OutputPath ?? image.FullPath;
                 string destination = checkpoint is null ? ImageOperations.PrepareUnassignedArchiveDestination(project,
-                    image with { RelativePath = Path.GetRelativePath(output, originalOutput) }, destinationLabel) :
+                    image with { RelativePath = Path.GetRelativePath(output, originalOutput) }, destinationLabel,
+                    folderUnmatched ? ArchiveDirectory.UnmatchedFolderName : sourceArchive?.UnassignedFolder ?? ArchiveDirectory.UnassignedFolderName) :
                     ImageOperations.PrepareArchiveDestination(image, checkpoint, image.Root, destinationLabel, checkpointFolders);
                 if (Exists(destination))
                     throw new IOException(UiText.Format("AFileWithTheSameNameExistsIn", destination));

@@ -94,7 +94,7 @@ internal static class ImageOperations
         return PrepareArchiveFilePath(image.FullPath, checkpointFolder, relativePath);
     }
 
-    internal static string PrepareUnassignedArchiveDestination(Project project, ImageEntry image, string label)
+    internal static string PrepareUnassignedArchiveDestination(Project project, ImageEntry image, string label, string ownerFolder)
     {
         var root = image.Root;
         if (!root.Enabled || !project.Roots.Contains(root) || !Directory.Exists(root.OutputPath))
@@ -102,13 +102,16 @@ internal static class ImageOperations
 
         string archive = ArchiveDirectory.GetPath(project.Id, root);
         ArchiveDirectory.EnsureExists(root, archive, CancellationToken.None);
-        string folder = PrepareUnassignedArchiveFolder(archive, label);
+        string folder = PrepareUnassignedArchiveFolder(archive, label, ownerFolder);
         return PrepareArchiveFilePath(image.FullPath, folder, image.RelativePath);
     }
 
-    private static string PrepareUnassignedArchiveFolder(string archive, string label)
+    private static string PrepareUnassignedArchiveFolder(string archive, string label, string ownerFolder)
     {
-        string folder = Path.Combine(ArchiveLabels.Prepare(archive, label), ArchiveDirectory.UnassignedFolderName);
+        if (!ArchiveDirectory.IsUnassignedFolder(ownerFolder))
+            throw new IOException(UiText.Get("ArchiveImageOutsideManagedFolders"));
+
+        string folder = Path.Combine(ArchiveLabels.Prepare(archive, label), ownerFolder);
         ArchiveDirectory.RequireManagedDirectory(folder);
         if (Path.Exists(Path.Combine(folder, ArchiveDirectory.CheckpointOwnerFileName)))
             throw new IOException(UiText.Format("CouldNotUseTheManagedArchiveFolder", folder));
@@ -131,7 +134,7 @@ internal static class ImageOperations
                 : !FindCheckpointFolders(checkpointPath, [ownerFolder]).Any()))
             throw new IOException(UiText.Get("ArchiveImageOutsideManagedFolders"));
 
-        string destinationFolder = checkpointPath is null ? PrepareUnassignedArchiveFolder(archive, ArchiveLabels.Default) :
+        string destinationFolder = checkpointPath is null ? PrepareUnassignedArchiveFolder(archive, ArchiveLabels.Default, parts[1]) :
             PrepareCheckpointArchiveFolder(archive, root.Id, ArchiveLabels.Default, checkpointPath,
                 CatalogService.SafeName(checkpointPath), checkpointFolders);
         return PrepareArchiveFilePath(source, destinationFolder, relative);

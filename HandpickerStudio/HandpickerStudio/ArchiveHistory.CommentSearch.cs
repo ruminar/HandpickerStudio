@@ -72,7 +72,7 @@ internal static partial class ArchiveHistory
         if (folderImages is not null)
         {
             int ownerExcluded = folderImages.Length - scan.Images.Count(image =>
-                image.CheckpointPath is { } path && image.Problem is null && checkpoints.ContainsKey(path));
+                image.HasNoCheckpointMatch || image.CheckpointPath is { } path && image.Problem is null && checkpoints.ContainsKey(path));
             if (ownerExcluded > 0)
                 warnings.Insert(0, UiText.Format("FolderArchiveOwnershipExcluded", ownerExcluded));
         }
@@ -88,14 +88,16 @@ internal static partial class ArchiveHistory
             var image = scan.Images[index];
             Checkpoint? checkpoint = null;
             bool fromDefault = IsDefaultArchive(image);
+            bool folderUnmatched = folder is not null && image.HasNoCheckpointMatch;
             bool eligible = unassignedOnly
                 ? (fromDefault && image.CheckpointPath is null) ||
                     (displayedUnassigned is null || displayedUnassigned.Contains(image.FullPath)) && HasUnassignedArchiveDate(image, today)
-                : image.CheckpointPath is { } owner && checkpoints.TryGetValue(owner, out checkpoint) &&
-                    (fromDefault || HasArchiveDate(image, today));
+                : folderUnmatched ? HasPastOutputDate(image, today) :
+                    image.CheckpointPath is { } owner && checkpoints.TryGetValue(owner, out checkpoint) &&
+                        (fromDefault || HasArchiveDate(image, today));
             if (!eligible || (filterByComment && !JpegComments.IsJpeg(image.FullPath)))
             {
-                if (folder is not null && checkpoint is not null && image.Problem is null)
+                if (folderUnmatched || folder is not null && checkpoint is not null && image.Problem is null)
                     excludedByDate++;
                 continue;
             }

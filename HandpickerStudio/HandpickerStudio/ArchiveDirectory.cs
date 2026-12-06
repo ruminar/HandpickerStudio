@@ -10,6 +10,10 @@ internal static class ArchiveDirectory
 {
     internal const string CheckpointOwnerFileName = "_checkpoint.json";
     internal const string UnassignedFolderName = "_Unclassified";
+    internal const string UnmatchedFolderName = "$$$";
+
+    internal static bool IsUnassignedFolder(string name) =>
+        name.Equals(UnassignedFolderName, StringComparison.OrdinalIgnoreCase) || name == UnmatchedFolderName;
 
     public static string GetPath(Guid projectId, ImageRoot root) =>
         Path.Combine(root.ArchivePath, projectId.ToString("N"), root.Id.ToString("N"));

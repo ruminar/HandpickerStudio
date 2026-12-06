@@ -5,14 +5,19 @@
     "zh-Hans": "归档文件夹"
   },
   "FolderArchiveConfirmation": {
-    "ja": "このフォルダと配下のフォルダから、{1} 件のCheckpointに属する {0} 枚の画像をArchiveに移動します。",
-    "en": "Move {0} images from this folder and its subfolders to Archive, grouped under {1} checkpoints.",
-    "zh-Hans": "将此文件夹及其子文件夹中属于 {1} 个 Checkpoint 的 {0} 张图像移至归档。"
+    "ja": "このフォルダと配下のフォルダから {0} 枚の画像をArchiveに移動します。対象のCheckpointは {1} 件です。",
+    "en": "Move {0} images from this folder and its subfolders to Archive. Checkpoints represented: {1}.",
+    "zh-Hans": "将此文件夹及其子文件夹中的 {0} 张图像移至归档，涉及 {1} 个 Checkpoint。"
+  },
+  "FolderArchiveUnmatched": {
+    "ja": "Checkpointの候補が見つからなかった {0} 枚は、保存先ラベルの $$$ に入ります。",
+    "en": "{0} images without a matching checkpoint will go into $$$ under the destination label.",
+    "zh-Hans": "未找到匹配 Checkpoint 的 {0} 张图像将放入目标标签下的 $$$ 文件夹。"
   },
   "FolderArchiveOwnershipExcluded": {
-    "ja": "所属を一意に確認できない画像や他のプロジェクトに属する画像を {0} 枚除外しました。",
-    "en": "Excluded {0} images with unconfirmed ownership or belonging to another project.",
-    "zh-Hans": "已排除 {0} 张归属未确认或属于其他项目的图像。"
+    "ja": "他のプロジェクトに属する画像や、重複保留などで所属を判定できない画像を {0} 枚除外しました。",
+    "en": "Excluded {0} images belonging to another project or whose ownership could not be resolved.",
+    "zh-Hans": "已排除 {0} 张属于其他项目或无法确定归属的图像。"
   },
   "FolderArchiveDateExcluded": {
     "ja": "日付フォルダやファイルの更新日が条件を満たさない画像を {0} 枚除外しました。",

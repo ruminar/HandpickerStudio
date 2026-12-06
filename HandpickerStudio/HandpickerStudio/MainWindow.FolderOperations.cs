@@ -82,8 +82,11 @@ public partial class MainWindow
                 if (plan.Candidates.Length == 0)
                     return AddWarnings(UiText.Get("NoEligibleArchiveImages"), plan.Warnings);
 
-                string message = AddWarnings(folder.FullPath + Environment.NewLine + Environment.NewLine +
-                    UiText.Format("FolderArchiveConfirmation", plan.Candidates.Length, plan.CheckpointCount), plan.Warnings);
+                string summary = UiText.Format("FolderArchiveConfirmation", plan.Candidates.Length, plan.CheckpointCount);
+                int unmatched = plan.Candidates.Count(candidate => candidate.Image.HasNoCheckpointMatch);
+                if (unmatched > 0)
+                    summary += Environment.NewLine + UiText.Format("FolderArchiveUnmatched", unmatched);
+                string message = AddWarnings(folder.FullPath + Environment.NewLine + Environment.NewLine + summary, plan.Warnings);
                 var input = new ArchiveLabelInput(labels, message, message, hasOutput: true, allowDefaultSource: false);
                 if (!Dispatcher.Invoke(() => ShowReport(this, title, message, UiText.Get("RunArchive"), input)))
                     return null;

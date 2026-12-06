@@ -29,7 +29,7 @@ internal sealed record RootStatus(ImageRoot Root, string Status)
 
 internal sealed record ImageEntry(string FullPath, string RelativePath, string Location, string? CheckpointPath, string? Problem,
     ImageRoot Root, bool FromArchive, string[] PossibleOwners, HeldLabel[]? LegacyHolds = null, ImageVersion? ContentVersion = null,
-    string? ArchiveLabel = null)
+    string? ArchiveLabel = null, bool HasNoCheckpointMatch = false)
 {
     private static readonly long UnknownCreationTime = DateTime.FromFileTimeUtc(0).Ticks;
     public string Name => Path.GetFileName(FullPath);
@@ -362,7 +362,8 @@ internal static partial class CatalogService
                     reason += " · " + string.Join("、", matches.Select(item => $"{item.Project.Name}/{item.RelativePath}"));
                 var legacyHolds = onlyLegacy && isComplete && matches is [var current] && current.Project.Id == active.Id ? imageHolds : null;
                 images.Add(new(path, relativePath, $"{root.Name} / Output", owner, reason, root, false,
-                    matches.Where(item => item.Project.Id == active.Id).Select(item => item.RelativePath).ToArray(), legacyHolds, ReadImageVersion(file)));
+                    matches.Where(item => item.Project.Id == active.Id).Select(item => item.RelativePath).ToArray(), legacyHolds, ReadImageVersion(file),
+                    HasNoCheckpointMatch: matches.Length == 0 && !isHeld && isComplete));
             }
             roots.Add(new(root, previousWarnings == warnings.Count ? UiText.Get("Connected") : UiText.Get("SomeItemsCouldNotBeRead")));
         }
@@ -457,7 +458,7 @@ internal static partial class CatalogService
             string directory = Path.Combine(archive, label, parts[1]);
             if (!owners.TryGetValue(directory, out string? owner))
                 owners.Add(directory, owner = ReadOwner(directory));
-            bool unclassified = owner is null && parts[1].Equals(ArchiveDirectory.UnassignedFolderName, StringComparison.OrdinalIgnoreCase);
+            bool unclassified = owner is null && ArchiveDirectory.IsUnassignedFolder(parts[1]);
             images.Add(new(path, relativePath, $"{root.Name} / Archive / {label}", owner,
                 owner is null ? UiText.Get(unclassified ? "ArchivedAsUnassigned" : "CouldNotDetermineWhichCheckpointOwnsTheArchived") : null,
                 root, true, owner is null ? [] : [owner],
