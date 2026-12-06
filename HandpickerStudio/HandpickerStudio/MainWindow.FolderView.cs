@@ -343,12 +343,24 @@ public partial class MainWindow
             await RefreshExpandedFoldersAsync(child);
     }
 
-    private async Task ReloadFolderViewAsync()
+    private async Task RefreshProjectViewsAsync(Guid? projectId, FolderTreeNode? original = null, FolderLocation? renamed = null)
     {
+        if (viewModel.SelectedProject?.Id != projectId)
+            return;
         var pairs = folderPairs;
+        await viewModel.ReloadAsync(keepGallery: true, prepareArchive: !viewModel.IsShowingFolder);
+        if (viewModel.SelectedProject?.Id != projectId || !ReferenceEquals(pairs, folderPairs))
+            return;
+
         foreach (var node in pairs.SelectMany(pair => pair.Output.Concat(pair.Archive)))
             await RefreshExpandedFoldersAsync(node);
-        if (ReferenceEquals(pairs, folderPairs))
+        if (!ReferenceEquals(pairs, folderPairs))
+            return;
+
+        if (renamed is not null && selectedFolderNode == original && original?.Parent is { } parent &&
+            parent.Children.FirstOrDefault(child => child.Location == renamed) is { } replacement)
+            await ShowFolderNodeAsync(replacement, renamed);
+        else
             await ReloadVisibleFolderAsync();
     }
 

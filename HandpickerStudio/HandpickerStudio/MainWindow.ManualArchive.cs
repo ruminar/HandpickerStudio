@@ -65,12 +65,11 @@ public partial class MainWindow
             });
             await RunOperation(title, () => ArchiveHistory.Run(WorkspacePaths.ArchiveHistoryPath, projects, project, holds,
                 selection, false, confirmCopy, cleanup, plan: plan, label: label, reportProgress: report, token: operation.Token),
-                reload: false, cleanup: cleanup, workFinished: FinishProgress, cacheCleanupStarted: () =>
+                cleanup: cleanup, workFinished: FinishProgress, cacheCleanupStarted: () =>
                 {
                     progressActive = false;
                     SetCommentArchiveProgress(UiText.Get("CommentArchiveCleaningCache"));
-                });
-            await RefreshAfterFolderOperationAsync(project.Id);
+                }, refreshViews: () => RefreshProjectViewsAsync(project.Id));
         }
         catch (OperationCanceledException) when (operation.IsCancellationRequested) { }
         catch (Exception error) when (IsOperationError(error))

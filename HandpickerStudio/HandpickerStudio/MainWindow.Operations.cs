@@ -355,7 +355,7 @@ public partial class MainWindow
 
     private async Task RunOperation(string title, Func<string?> action, bool shell = false, bool keepGallery = false, bool reload = true,
         PreviewCache.RemovalBatch? cleanup = null, Action? workFinished = null, Action? cacheCleanupStarted = null,
-        bool allowProgressCancel = false)
+        bool allowProgressCancel = false, Func<Task>? refreshViews = null)
     {
         if (operationRunning || viewModel.IsLoading)
             return;
@@ -374,6 +374,8 @@ public partial class MainWindow
                 if (await Task.Run(cleanup.Complete) is { } warning)
                     notice = notice is null ? warning : notice + Environment.NewLine + Environment.NewLine + warning;
             }
+            if (refreshViews is not null)
+                await refreshViews();
         }
         finally
         {
@@ -384,7 +386,7 @@ public partial class MainWindow
 
         if (notice is not null)
             ShowReport(title, notice);
-        if (reload)
+        if (reload && refreshViews is null)
             await viewModel.ReloadAsync(keepGallery);
 
         void SetInteraction(bool enabled)

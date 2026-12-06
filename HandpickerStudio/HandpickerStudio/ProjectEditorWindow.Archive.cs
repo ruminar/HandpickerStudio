@@ -118,7 +118,7 @@ public partial class ProjectEditorWindow
                             report += Environment.NewLine + warning;
                     }
                     progress?.ShowReload();
-                    await viewModel.ReloadAsync(keepGallery: true);
+                    await refreshProjectViews(project.Id);
                 }
                 return report ?? "";
             }

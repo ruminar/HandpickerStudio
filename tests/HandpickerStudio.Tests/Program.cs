@@ -604,6 +604,12 @@ static void TestFolderBrowser(string workspace)
     try { FolderBrowser.ReadChildren(archiveFolder, default); }
     catch (DirectoryNotFoundException) { unavailable = true; }
     Check(unavailable && !Directory.Exists(archive), "reading an absent Archive leaves it absent");
+    string models = Directory.CreateDirectory(Path.Combine(workspace, "Models")).FullName;
+    var project = new Project(projectId, "Folders", models, "", "", [root]);
+    var catalog = CatalogService.ReadCatalog([project], project, default);
+    var refreshed = CatalogService.ReadImages(project, catalog, [], default, prepareArchive: false);
+    Check(refreshed.Images.Length == 2 && !Directory.Exists(archive),
+        "a read-only project refresh reloads Output without recreating the absent Archive");
 
     string retired = Directory.CreateDirectory(Path.Combine(archiveRoot, "Snow", "★Retired")).FullName;
     File.WriteAllBytes(Path.Combine(retired, "Archived.jpg"), Jpeg("archived"));

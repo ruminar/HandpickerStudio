@@ -138,7 +138,7 @@ public partial class MainWindow : Window
 
     private async Task EditProjectAsync(Project? project, bool showRoots = false)
     {
-        var editor = new ProjectEditorWindow(project, showRoots, viewModel) { Owner = this };
+        var editor = new ProjectEditorWindow(project, showRoots, viewModel, id => RefreshProjectViewsAsync(id)) { Owner = this };
         if (editor.ShowDialog() != true)
             return;
         if (editor.RemoveRequested && project is not null)
@@ -153,13 +153,7 @@ public partial class MainWindow : Window
             await viewModel.ToggleRootAsync(root);
     }
 
-    private async void Reload(object sender, RoutedEventArgs e)
-    {
-        if (viewModel.IsShowingFolder)
-            await ReloadFolderViewAsync();
-        else
-            await viewModel.ReloadAsync();
-    }
+    private async void Reload(object sender, RoutedEventArgs e) => await RefreshProjectViewsAsync(viewModel.SelectedProject?.Id);
 
     private void SetGalleryPickerCursor(object sender, QueryCursorEventArgs e)
     {

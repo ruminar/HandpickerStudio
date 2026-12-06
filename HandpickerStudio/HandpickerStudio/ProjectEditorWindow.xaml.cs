@@ -12,17 +12,19 @@ public partial class ProjectEditorWindow : Window
     private readonly ObservableCollection<RootDraft> roots;
     private readonly Project? originalProject;
     private readonly MainViewModel viewModel;
+    private readonly Func<Guid, Task> refreshProjectViews;
     private CancellationTokenSource? pendingDetection;
     private ComfyUiInstallation? installation;
     private string preferredSuite = "";
     private bool initialized;
     private bool projectOperationRunning;
 
-    internal ProjectEditorWindow(Project? project, bool showRoots, MainViewModel viewModel)
+    internal ProjectEditorWindow(Project? project, bool showRoots, MainViewModel viewModel, Func<Guid, Task> refreshProjectViews)
     {
         InitializeComponent();
         originalProject = project;
         this.viewModel = viewModel;
+        this.refreshProjectViews = refreshProjectViews;
         projectId = project?.Id ?? Guid.NewGuid();
         Title = project is null ? UiText.Get("AddProject") : UiText.Get("ProjectSettings");
         NameInput.Text = project?.Name ?? "";

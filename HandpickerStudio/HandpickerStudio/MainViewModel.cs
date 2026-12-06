@@ -310,7 +310,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
 
     internal bool SavePaneTabs(PaneTabsLayout layout) => TrySave(settings with { PaneTabs = layout });
 
-    public async Task ReloadAsync(bool keepGallery = false, Action? beforeGalleryUpdate = null)
+    public async Task ReloadAsync(bool keepGallery = false, Action? beforeGalleryUpdate = null, bool prepareArchive = true)
     {
         currentLoad?.Cancel();
         using var load = new CancellationTokenSource();
@@ -356,7 +356,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             if (!keepGallery)
                 _ = UpdateGalleryAsync();
 
-            var scan = await Task.Run(() => CatalogService.ReadImages(project, catalog, heldLabels, token), token);
+            var scan = await Task.Run(() => CatalogService.ReadImages(project, catalog, heldLabels, token, prepareArchive: prepareArchive), token);
             token.ThrowIfCancellationRequested();
             allImages = scan.Images;
             RefreshArchiveSources();

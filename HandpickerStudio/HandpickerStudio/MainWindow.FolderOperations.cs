@@ -88,27 +88,6 @@ public partial class MainWindow
         }, shell: !rename, reload: false, cleanup: cleanup);
 
         if (executed)
-            await RefreshAfterFolderOperationAsync(project.Id, node, renamed);
-    }
-
-    private async Task RefreshAfterFolderOperationAsync(Guid projectId, FolderTreeNode? original = null, FolderLocation? renamed = null)
-    {
-        if (viewModel.SelectedProject?.Id != projectId)
-            return;
-        await viewModel.ReloadAsync(keepGallery: true);
-        if (viewModel.SelectedProject?.Id != projectId)
-            return;
-
-        var pairs = folderPairs;
-        foreach (var node in pairs.SelectMany(pair => pair.Output.Concat(pair.Archive)))
-            await RefreshExpandedFoldersAsync(node);
-        if (!ReferenceEquals(pairs, folderPairs))
-            return;
-
-        if (renamed is not null && selectedFolderNode == original && original?.Parent is { } parent &&
-            parent.Children.FirstOrDefault(child => child.Location == renamed) is { } replacement)
-            await ShowFolderNodeAsync(replacement, renamed);
-        else
-            await ReloadVisibleFolderAsync();
+            await RefreshProjectViewsAsync(project.Id, node, renamed);
     }
 }

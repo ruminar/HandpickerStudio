@@ -79,16 +79,20 @@ public partial class MainWindow
                     return null;
                 executed = true;
                 return ArchiveHistory.Run(history, projects, project, holds, null, false, confirmCopy, cleanup, plan: plan);
-            }, reload: false, cleanup: cleanup, workFinished: () => progress?.Finish(), cacheCleanupStarted: () =>
+            }, cleanup: cleanup, workFinished: () => progress?.Finish(), cacheCleanupStarted: () =>
             {
                 if (executed)
                     progress?.ShowCacheCleanup();
+            }, refreshViews: async () =>
+            {
+                if (executed)
+                {
+                    progress?.ShowReload();
+                    await RefreshProjectViewsAsync(project.Id);
+                }
             });
         }
         finally { progress?.Finish(); }
-
-        if (executed)
-            await viewModel.ReloadAsync(keepGallery: true);
 
         bool Confirm(string messageKey, int count, IEnumerable<string> paths, string[] warnings)
         {
@@ -136,7 +140,11 @@ public partial class MainWindow
             await RunOperation(UiText.Get("UndoArchive"),
                 CreateArchiveOperation(this, viewModel, project, selection, restore: true, cleanup,
                     reportProgress: progress.Report, copyConfirmation: progress.ShowCopyConfirmation),
-                keepGallery: true, cleanup: cleanup, workFinished: progress.Finish, cacheCleanupStarted: progress.ShowCacheCleanup);
+                cleanup: cleanup, workFinished: progress.Finish, cacheCleanupStarted: progress.ShowCacheCleanup, refreshViews: () =>
+                {
+                    progress.ShowReload();
+                    return RefreshProjectViewsAsync(project.Id);
+                });
         }
         finally { progress.Finish(); }
     }
@@ -208,12 +216,12 @@ public partial class MainWindow
                         reportProgress: reportProgress, token: operation.Token, automaticRules: quiet ? null : rules, cache: cache);
                 }
                 catch (OperationCanceledException) when (operation.IsCancellationRequested) { return UiText.Get("Canceled"); }
-            }, keepGallery: true, cleanup: cleanup, workFinished: FinishProgress,
+            }, cleanup: cleanup, workFinished: FinishProgress,
             cacheCleanupStarted: () =>
             {
                 showProgress = false;
                 SetCommentArchiveProgress(UiText.Get("CommentArchiveCleaningCache"));
-            }, allowProgressCancel: true);
+            }, allowProgressCancel: true, refreshViews: () => RefreshProjectViewsAsync(project.Id));
         }
         finally
         {

@@ -359,7 +359,8 @@ public partial class MainWindow
             var cleanup = BeginCacheCleanup();
             await RunOperation(title, CreateArchiveOperation(this, viewModel, project, selection: null, restore: false,
                 cleanup, plan: plan, label: label, reportProgress: reportProgress, copyConfirmation: ShowCopyConfirmation),
-                keepGallery: true, cleanup: cleanup, workFinished: FinishProgress, cacheCleanupStarted: ShowCacheCleanup);
+                cleanup: cleanup, workFinished: FinishProgress, cacheCleanupStarted: ShowCacheCleanup,
+                refreshViews: () => RefreshProjectViewsAsync(project.Id));
         }
         finally { FinishProgress(); }
 

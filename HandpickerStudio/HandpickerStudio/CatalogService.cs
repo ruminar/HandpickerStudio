@@ -279,7 +279,8 @@ internal static partial class CatalogService
     }
 
     public static ImageScan ReadImages(Project active, Catalog catalog, HeldLabel[] holds, CancellationToken token,
-        bool includeArchive = true, string? archiveLabel = null, ILookup<Guid, ImageEntry>? candidates = null)
+        bool includeArchive = true, string? archiveLabel = null, ILookup<Guid, ImageEntry>? candidates = null,
+        bool prepareArchive = true)
     {
         List<ImageEntry> images = [];
         List<RootStatus> roots = [];
@@ -313,7 +314,7 @@ internal static partial class CatalogService
                 warnings.Add(archiveError);
             else if (includeArchive || outputAvailable && archiveLabel is not null)
                 ReadArchive(active.Id, root, catalog.Checkpoints, images, warnings,
-                    candidates is null && includeArchive && outputAvailable, token, archiveLabel, selected);
+                    prepareArchive && candidates is null && includeArchive && outputAvailable, token, archiveLabel, selected);
             if (!outputAvailable || (!includeArchive && archiveError is not null))
             {
                 roots.Add(new(root, !outputAvailable ? UiText.Get("CouldNotVerifyOutput") : UiText.Get("CouldNotVerifyArchive")));

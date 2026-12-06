@@ -584,12 +584,12 @@ public partial class MainWindow
             await RunOperation(UiText.Get("ArchiveRulesTab"), () =>
                 ArchiveHistory.Run(history, projects, project, holds, null, false, confirmCopy, cleanup, plan: plan,
                     reportProgress: reportProgress, token: operation.Token),
-                keepGallery: true, cleanup: cleanup, workFinished: FinishProgress,
+                cleanup: cleanup, workFinished: FinishProgress,
                 cacheCleanupStarted: () =>
                 {
                     progressActive = false;
                     SetCommentArchiveProgress(UiText.Get("CommentArchiveCleaningCache"));
-                }, allowProgressCancel: true);
+                }, allowProgressCancel: true, refreshViews: () => RefreshProjectViewsAsync(project.Id));
         }
         catch (OperationCanceledException) when (operation.IsCancellationRequested) { }
         catch (Exception error) when (IsOperationError(error))

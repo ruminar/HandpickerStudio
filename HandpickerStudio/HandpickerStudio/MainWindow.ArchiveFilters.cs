@@ -96,16 +96,20 @@ public partial class MainWindow
                 executed = true;
                 return ArchiveHistory.Run(history, projects, project, holds, null, true, confirmCopy, cleanup,
                     restorePlan: plan, reportProgress: progress.Report);
-            }, reload: false, cleanup: cleanup, workFinished: progress.Finish, cacheCleanupStarted: () =>
+            }, cleanup: cleanup, workFinished: progress.Finish, cacheCleanupStarted: () =>
             {
                 if (executed)
                     progress.ShowCacheCleanup();
+            }, refreshViews: async () =>
+            {
+                if (executed)
+                {
+                    progress.ShowReload();
+                    await RefreshProjectViewsAsync(project.Id);
+                }
             });
         }
         finally { progress.Finish(); }
-
-        if (executed)
-            await viewModel.ReloadAsync(keepGallery: true);
 
     }
 
