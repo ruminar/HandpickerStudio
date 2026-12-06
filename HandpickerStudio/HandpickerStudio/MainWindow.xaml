@@ -44,6 +44,27 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="FolderPaneResizeStyle" TargetType="Thumb">
+            <Setter Property="Height" Value="7" />
+            <Setter Property="Cursor" Value="SizeNS" />
+            <Setter Property="ToolTip" Value="{loc:Text DragToResizeThePane}" />
+            <Setter Property="AutomationProperties.Name" Value="{loc:Text DragToResizeThePane}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border Background="Transparent">
+                            <Border x:Name="Grip" Width="26" Height="2" CornerRadius="1"
+                                    Background="{DynamicResource BorderBrush}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Grip" Property="Background" Value="{DynamicResource SecondaryTextBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="FolderViewNodeStyle" TargetType="TreeViewItem">
             <Style.Resources>
                 <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="Transparent" />
@@ -327,36 +348,32 @@
                     <DockPanel Margin="8">
                         <CheckBox DockPanel.Dock="Top" Content="{loc:Text IncludeSubfolders}" Margin="0,0,0,8"
                                   IsChecked="{Binding IncludeSubfolders, Mode=OneWay}" Click="ToggleFolderSubfolders" />
-                        <ScrollViewer x:Name="FolderPairsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ScrollViewer x:Name="FolderPairsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                      ScrollChanged="FolderPairsViewportChanged">
                             <ItemsControl x:Name="FolderRootPairs">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <DockPanel Margin="0,0,2,0" MinHeight="240">
-                                            <DockPanel.Style>
-                                                <Style TargetType="DockPanel">
-                                                    <Setter Property="Height" Value="326" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Items.Count, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="1">
-                                                            <Setter Property="Height" Value="{Binding ViewportHeight, ElementName=FolderPairsScroll}" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </DockPanel.Style>
-                                            <TextBlock DockPanel.Dock="Top" Text="{Binding Name}" ToolTip="{Binding Name}"
-                                                       FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,4,0,4" />
-                                            <Grid>
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition Height="*" MinHeight="44" />
-                                                    <RowDefinition Height="7" />
-                                                    <RowDefinition Height="*" MinHeight="44" />
-                                                </Grid.RowDefinitions>
-                                                <TreeView Style="{StaticResource FolderViewTreeStyle}" ItemsSource="{Binding Output}" />
-                                                <GridSplitter Grid.Row="1" Height="7" HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                                                              ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
-                                                              ToolTip="{loc:Text DragToResizeThePane}" AutomationProperties.Name="{loc:Text DragToResizeThePane}" />
-                                                <TreeView Grid.Row="2" Style="{StaticResource FolderViewTreeStyle}" ItemsSource="{Binding Archive}" />
-                                            </Grid>
-                                        </DockPanel>
+                                        <StackPanel Margin="0,0,2,0">
+                                            <DockPanel Height="{Binding Height}">
+                                                <TextBlock DockPanel.Dock="Top" Text="{Binding Name}" ToolTip="{Binding Name}"
+                                                           FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,4,0,4" />
+                                                <Grid>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="*" MinHeight="44" />
+                                                        <RowDefinition Height="7" />
+                                                        <RowDefinition Height="*" MinHeight="44" />
+                                                    </Grid.RowDefinitions>
+                                                    <TreeView Style="{StaticResource FolderViewTreeStyle}" ItemsSource="{Binding Output}" />
+                                                    <GridSplitter Grid.Row="1" Style="{StaticResource FolderPaneResizeStyle}"
+                                                                  HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                                                  ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" />
+                                                    <TreeView Grid.Row="2" Style="{StaticResource FolderViewTreeStyle}" ItemsSource="{Binding Archive}" />
+                                                </Grid>
+                                            </DockPanel>
+                                            <Thumb Style="{StaticResource FolderPaneResizeStyle}" DragDelta="ResizeFolderRootPairs"
+                                                   Height="{Binding ResizeGripHeight}"
+                                                   Visibility="{Binding HasNext, Converter={StaticResource BooleanVisibility}}" />
+                                        </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
