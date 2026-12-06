@@ -78,6 +78,8 @@ public partial class MainWindow : Window
     private void OnClosed(object? sender, EventArgs e)
     {
         windowLifetime.Cancel();
+        folderTreesLoad?.Dispose();
+        folderTreesLoad = null;
         viewModel.Cancel();
     }
 
@@ -151,7 +153,13 @@ public partial class MainWindow : Window
             await viewModel.ToggleRootAsync(root);
     }
 
-    private async void Reload(object sender, RoutedEventArgs e) => await viewModel.ReloadAsync();
+    private async void Reload(object sender, RoutedEventArgs e)
+    {
+        if (viewModel.IsShowingFolder)
+            await ReloadFolderViewAsync();
+        else
+            await viewModel.ReloadAsync();
+    }
 
     private void SetGalleryPickerCursor(object sender, QueryCursorEventArgs e)
     {
@@ -226,7 +234,8 @@ public partial class MainWindow : Window
         int index = Array.IndexOf(images, image);
         if (index >= 0 && viewModel.SelectedProject is { } project)
         {
-            var viewer = new ImageViewerWindow(images, index, project, viewModel.SelectedCheckpoint, viewModel.GalleryCache) { Owner = this };
+            var viewer = new ImageViewerWindow(images, index, project, viewModel.SelectedCheckpoint, viewModel.GalleryCache,
+                readOnly: viewModel.IsShowingFolder) { Owner = this };
             viewer.ShowDialog();
             if (viewer.ImagesChanged)
                 await ReloadGalleryAfterRecycleAsync();

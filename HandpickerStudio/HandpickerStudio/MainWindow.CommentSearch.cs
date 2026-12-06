@@ -195,6 +195,7 @@ public partial class MainWindow
         {
             case nameof(MainViewModel.SelectedProject):
             case nameof(MainViewModel.SelectedCheckpoint):
+            case nameof(MainViewModel.SelectedFolder):
                 commentArchivePreparation?.Cancel();
                 _ = ShowSelectedCommentAsync();
                 break;
@@ -216,7 +217,7 @@ public partial class MainWindow
 
     private bool CanPrepareCommentArchive() => IsLoaded && IsCommentPaneAvailable &&
         !operationRunning && commentArchivePreparation is null && !viewModel.IsLoading && !viewModel.IsSearchingComments &&
-        viewModel.CanSave && viewModel.HasVisibleOutput &&
+        viewModel.CanSave && !viewModel.IsShowingFolder && viewModel.HasVisibleOutput &&
         !commentConditions.Any(condition => condition.HasPendingEdit);
 
     private void RefreshCommentArchiveButtons()

@@ -465,7 +465,7 @@ internal static partial class CatalogService
         }
     }
 
-    private static ImageVersion? ReadImageVersion(FileInfo file)
+    internal static ImageVersion? ReadImageVersion(FileInfo file)
     {
         try { return ImageVersion.Read(file); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
@@ -564,7 +564,7 @@ internal static partial class CatalogService
     internal static IEnumerable<string> EnumerateFiles(string path, Action<string> warn, CancellationToken token) =>
         EnumerateFileInfo(path, warn, token).Select(file => file.FullName);
 
-    private static IEnumerable<FileInfo> EnumerateFileInfo(string path, Action<string> warn, CancellationToken token)
+    internal static IEnumerable<FileInfo> EnumerateFileInfo(string path, Action<string> warn, CancellationToken token, bool recursive = true)
     {
         var folders = new Stack<string>();
         folders.Push(path);
@@ -586,7 +586,7 @@ internal static partial class CatalogService
             foreach (var entry in entries)
             {
                 token.ThrowIfCancellationRequested();
-                if (entry is DirectoryInfo)
+                if (recursive && entry is DirectoryInfo)
                     folders.Push(entry.FullName);
                 else if (entry is FileInfo file)
                     yield return file;

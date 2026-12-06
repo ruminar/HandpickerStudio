@@ -44,6 +44,34 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="FolderViewNodeStyle" TargetType="TreeViewItem">
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+            <Setter Property="IsEnabled" Value="{Binding IsAvailable}" />
+        </Style>
+        <HierarchicalDataTemplate x:Key="FolderViewNodeTemplate" ItemsSource="{Binding Children}"
+                                  ItemContainerStyle="{StaticResource FolderViewNodeStyle}">
+            <StackPanel Background="Transparent" ToolTip="{Binding FullPath}" ToolTipService.ShowOnDisabled="True">
+                <StackPanel.ContextMenu>
+                    <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                        <MenuItem Header="{loc:Text FolderViewOpenFolder}" Click="OpenFolderInExplorer" />
+                        <MenuItem Header="{loc:Text FolderViewReload}" Click="ReloadFolderNode" />
+                    </ContextMenu>
+                </StackPanel.ContextMenu>
+                <TextBlock Text="{Binding Name}" />
+                <TextBlock Text="{Binding Status}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" MaxWidth="194" />
+            </StackPanel>
+        </HierarchicalDataTemplate>
+        <Style x:Key="FolderViewTreeStyle" TargetType="TreeView">
+            <Setter Property="ItemTemplate" Value="{StaticResource FolderViewNodeTemplate}" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource FolderViewNodeStyle}" />
+            <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+            <EventSetter Event="TreeViewItem.Expanded" Handler="ExpandFolderNode" />
+            <EventSetter Event="SelectedItemChanged" Handler="SelectFolderNode" />
+        </Style>
         <DataTemplate x:Key="ImageListTemplate">
             <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="2,4,2,7">
                 <Grid>
@@ -266,6 +294,46 @@
                         </ScrollViewer>
                     </DockPanel>
                 </TabItem>
+                <TabItem x:Name="FolderViewTab" Header="{loc:Text FolderView}" HeaderTemplate="{StaticResource PaneTabHeaderTemplate}">
+                    <DockPanel Margin="8">
+                        <CheckBox DockPanel.Dock="Top" Content="{loc:Text IncludeSubfolders}" Margin="0,0,0,8"
+                                  IsChecked="{Binding IncludeSubfolders, Mode=OneWay}" Click="ToggleFolderSubfolders" />
+                        <ScrollViewer x:Name="FolderPairsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl x:Name="FolderRootPairs">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,0,2,0" MinHeight="240">
+                                            <DockPanel.Style>
+                                                <Style TargetType="DockPanel">
+                                                    <Setter Property="Height" Value="326" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Items.Count, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="1">
+                                                            <Setter Property="Height" Value="{Binding ViewportHeight, ElementName=FolderPairsScroll}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </DockPanel.Style>
+                                            <TextBlock DockPanel.Dock="Top" Text="{Binding Name}" ToolTip="{Binding Name}"
+                                                       FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,4,0,4" />
+                                            <Grid>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="*" MinHeight="44" />
+                                                    <RowDefinition Height="7" />
+                                                    <RowDefinition Height="*" MinHeight="44" />
+                                                </Grid.RowDefinitions>
+                                                <TreeView Style="{StaticResource FolderViewTreeStyle}" ItemsSource="{Binding Output}" />
+                                                <GridSplitter Grid.Row="1" Height="7" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                                              ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
+                                                              ToolTip="{loc:Text DragToResizeThePane}" AutomationProperties.Name="{loc:Text DragToResizeThePane}" />
+                                                <TreeView Grid.Row="2" Style="{StaticResource FolderViewTreeStyle}" ItemsSource="{Binding Archive}" />
+                                            </Grid>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </TabItem>
                 <TabItem x:Name="RuleSetsTab" Header="{loc:Text ArchiveRuleSetsTab}" HeaderTemplate="{StaticResource PaneTabHeaderTemplate}"
                          Loaded="LoadRuleSetsTab">
                     <DockPanel Margin="8">
@@ -347,7 +415,7 @@
                                 <ComboBoxItem Content="{loc:Text ImagesNewestFirst}" Tag="{x:Static local:GalleryImageOrder.NewestFirst}" />
                                 <ComboBoxItem Content="{loc:Text ImagesOldestFirst}" Tag="{x:Static local:GalleryImageOrder.OldestFirst}" />
                             </ComboBox>
-                            <Button Content="{Binding GalleryScopeCaption}" Click="OpenImageSources" Margin="0,0,8,0"
+                            <Button Content="{Binding GalleryScopeCaption}" Click="OpenImageSources" Margin="0,0,8,0" IsEnabled="{Binding CanChooseGallerySources}"
                                     MaxWidth="180" VerticalAlignment="Center" ToolTip="{Binding GalleryScopeCaption}"
                                     AutomationProperties.Name="{loc:Text GalleryImageScope}">
                                 <Button.ContentTemplate>
@@ -406,7 +474,8 @@
                                     </Path>
                                 </ToggleButton>
                             </Grid>
-                            <TextBlock Text="{Binding GalleryContext}" Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding GalleryContext}" ToolTip="{Binding GalleryContext}"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                     </DockPanel>
                     <Grid>
@@ -781,6 +850,7 @@
                                     <Separator Margin="0,0,0,6" />
                                     <UniformGrid x:Name="ArchiveRuleRunOptions" Columns="2" Margin="0,0,0,4">
                                         <Button Click="PreviewCurrentCheckpointRules" Margin="0,0,6,0" HorizontalAlignment="Stretch"
+                                                IsEnabled="{Binding CanChooseGallerySources}"
                                                 AutomationProperties.Name="{loc:Text RunCurrentCheckpointRules}">
                                             <TextBlock Text="{loc:Text RunCurrentCheckpointRules}" TextWrapping="Wrap" TextAlignment="Center" />
                                         </Button>

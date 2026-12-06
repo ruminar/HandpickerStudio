@@ -11,17 +11,20 @@ public partial class ImageViewerWindow : Window
     private readonly Project project;
     private readonly Checkpoint? checkpoint;
     private readonly PreviewCache? galleryCache;
+    private readonly bool readOnly;
     private int currentIndex;
     private int wheelRemainder;
     private bool operationRunning;
 
-    internal ImageViewerWindow(ImageEntry[] images, int startIndex, Project project, Checkpoint? checkpoint, PreviewCache? galleryCache)
+    internal ImageViewerWindow(ImageEntry[] images, int startIndex, Project project, Checkpoint? checkpoint, PreviewCache? galleryCache,
+        bool readOnly = false)
     {
         InitializeComponent();
         this.images = [.. images];
         this.project = project;
         this.checkpoint = checkpoint;
         this.galleryCache = galleryCache;
+        this.readOnly = readOnly;
         Preview.PreviewLoaded += (_, _) =>
         {
             if (previousPlacement.HasValue && WindowState == WindowState.Normal)
@@ -95,7 +98,7 @@ public partial class ImageViewerWindow : Window
 
     private void PrepareMenu(object sender, ContextMenuEventArgs e)
     {
-        ViewerRecycle.IsEnabled = !operationRunning && images.Count > 0;
+        ViewerRecycle.IsEnabled = !readOnly && !operationRunning && images.Count > 0;
         ViewerThumbnail.IsEnabled = ViewerRecycle.IsEnabled && checkpoint is not null && images[currentIndex].CheckpointPath is not null;
     }
 
@@ -103,7 +106,7 @@ public partial class ImageViewerWindow : Window
 
     private async void RecycleCurrent(object sender, RoutedEventArgs e)
     {
-        if (operationRunning || images.Count == 0)
+        if (readOnly || operationRunning || images.Count == 0)
             return;
 
         int removing = currentIndex;

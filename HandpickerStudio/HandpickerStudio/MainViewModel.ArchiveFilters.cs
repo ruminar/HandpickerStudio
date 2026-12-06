@@ -34,12 +34,15 @@ internal sealed partial class MainViewModel
     public string ArchiveSourceCaption => UiText.Format("ArchiveSourceCount", "Archive", ArchiveLabelsInProject.Sum(label => label.Count));
     public bool? ArchiveSourcesChecked => shownArchiveLabels.Count == 0 ? false :
         shownArchiveLabels.Count == ArchiveLabelsInProject.Length ? true : null;
-    public bool ShowArchiveMarks => HasVisibleOutput && shownArchiveLabels.Count != 0;
+    public bool ShowArchiveMarks => !IsShowingFolder && HasVisibleOutput && shownArchiveLabels.Count != 0;
 
     public string GalleryScopeCaption
     {
         get
         {
+            if (selectedFolder is not null)
+                return UiText.Get(IncludeSubfolders ? "IncludeSubfolders" : "FolderViewDirectOnly");
+
             string scope = (HasVisibleOutput, ArchiveSourcesChecked) switch
             {
                 (true, true) => UiText.Get("AllGalleryImages"),
@@ -147,6 +150,9 @@ internal sealed partial class MainViewModel
 
     private ImageEntry[] FilterGallerySources(ImageEntry[] images)
     {
+        if (IsShowingFolder)
+            return images;
+
         var today = DateOnly.FromDateTime(DateTime.Today);
         bool includeOutput = HasVisibleOutput;
         bool includeAllOutput = OutputSourcesChecked == true;

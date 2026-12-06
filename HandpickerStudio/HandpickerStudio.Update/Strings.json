@@ -1,4 +1,44 @@
 {
+  "FolderView": {
+    "ja": "フォルダビュー",
+    "en": "Folders",
+    "zh-Hans": "文件夹视图"
+  },
+  "IncludeSubfolders": {
+    "ja": "サブフォルダを含む",
+    "en": "Include subfolders",
+    "zh-Hans": "包含子文件夹"
+  },
+  "FolderViewDirectOnly": {
+    "ja": "直下の画像",
+    "en": "Images in this folder",
+    "zh-Hans": "当前文件夹的图像"
+  },
+  "FolderViewGalleryTitle": {
+    "ja": "フォルダ / {0}",
+    "en": "Folder / {0}",
+    "zh-Hans": "文件夹 / {0}"
+  },
+  "FolderViewUnavailable": {
+    "ja": "フォルダを参照できません。{0}",
+    "en": "The folder is unavailable. {0}",
+    "zh-Hans": "无法访问文件夹。{0}"
+  },
+  "FolderViewCannotRead": {
+    "ja": "フォルダを読み込めませんでした。{0}\n{1}",
+    "en": "Could not read the folder. {0}\n{1}",
+    "zh-Hans": "无法读取文件夹。{0}\n{1}"
+  },
+  "FolderViewOpenFolder": {
+    "ja": "エクスプローラーで開く",
+    "en": "Open in File Explorer",
+    "zh-Hans": "在文件资源管理器中打开"
+  },
+  "FolderViewReload": {
+    "ja": "再読み込み",
+    "en": "Reload",
+    "zh-Hans": "重新加载"
+  },
   "ArchiveRuleSetsTab": {
     "ja": "ルールセット",
     "en": "Rule sets",

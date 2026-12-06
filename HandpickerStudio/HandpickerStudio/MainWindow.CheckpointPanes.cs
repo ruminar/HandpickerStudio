@@ -30,6 +30,12 @@ public partial class MainWindow
             case nameof(MainViewModel.SelectedCheckpoint):
                 SynchronizeCheckpointSelection();
                 break;
+            case nameof(MainViewModel.SelectedProject):
+                RefreshFolderRoots();
+                break;
+            case nameof(MainViewModel.SelectedFolder):
+                SynchronizeFolderSelection();
+                break;
         }
         CommentSearchViewModelChanged(e.PropertyName);
     }

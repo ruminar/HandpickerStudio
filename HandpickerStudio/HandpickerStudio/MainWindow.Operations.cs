@@ -29,7 +29,7 @@ public partial class MainWindow
     private void PrepareImageMenu(object sender, ContextMenuEventArgs e)
     {
         var images = Gallery.SelectedItems.OfType<ImageEntry>().ToArray();
-        if (images.Length == 0 || viewModel.IsLoading || operationRunning)
+        if (images.Length == 0 || viewModel.IsLoading || operationRunning || viewModel.IsShowingFolder)
         {
             e.Handled = true;
             return;
@@ -61,7 +61,7 @@ public partial class MainWindow
 
     private async void RecycleSelectedImages(object sender, RoutedEventArgs e)
     {
-        if (viewModel.IsLoading || operationRunning || viewModel.SelectedProject is not { } project)
+        if (viewModel.IsLoading || operationRunning || viewModel.IsShowingFolder || viewModel.SelectedProject is not { } project)
             return;
         var images = Gallery.SelectedItems.OfType<ImageEntry>()
             .DistinctBy(image => image.FullPath, StringComparer.OrdinalIgnoreCase).ToArray();
@@ -88,7 +88,7 @@ public partial class MainWindow
 
     private async void MoveSelectedImages(object sender, RoutedEventArgs e)
     {
-        if (viewModel.IsLoading || operationRunning || viewModel.SelectedProject is not { } project)
+        if (viewModel.IsLoading || operationRunning || viewModel.IsShowingFolder || viewModel.SelectedProject is not { } project)
             return;
         var images = Gallery.SelectedItems.OfType<ImageEntry>().ToArray();
         if (images.Length == 0)

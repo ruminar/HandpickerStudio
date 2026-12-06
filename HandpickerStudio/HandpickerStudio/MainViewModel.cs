@@ -56,14 +56,17 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     public int UnresolvedCount => allImages.Count(image => image.Problem is not null);
     public string UnresolvedLabel => UiText.Format("Unassigned", UnresolvedCount);
     public bool IsShowingUnassigned => showingUnresolved;
-    public string GalleryTitle => showingUnresolved ? UiText.Get("Unassigned2") : selectedCheckpoint?.Name ?? UiText.Get("Images");
-    public string GalleryContext => selectedCheckpoint?.RelativePath ?? "";
+    public string GalleryTitle => selectedFolder is { } folder ? UiText.Format("FolderViewGalleryTitle", folder.Name) :
+        showingUnresolved ? UiText.Get("Unassigned2") : selectedCheckpoint?.Name ?? UiText.Get("Images");
+    public string GalleryContext => selectedFolder?.FullPath ?? selectedCheckpoint?.RelativePath ?? "";
     public string Warnings => string.Join(Environment.NewLine,
-        new[] { settingsNotice, cacheNotice }.Concat(scanWarnings).Where(value => value.Length != 0));
+        new[] { settingsNotice, cacheNotice, folderWarning }.Concat(scanWarnings).Where(value => value.Length != 0));
     public bool HasWarnings => Warnings.Length > 0;
     public bool IsGalleryEmpty => Images.Length == 0;
-    public string EmptyGalleryMessage => SelectedProject is null ? UiText.Get("AddAProjectToGetStarted") : IsLoading ? UiText.Get("Scanning") :
+    public string EmptyGalleryMessage => SelectedProject is null ? UiText.Get("AddAProjectToGetStarted") :
+        IsShowingFolder && folderWarning.Length != 0 ? folderWarning : IsLoadingFolder || IsLoading ? UiText.Get("Scanning") :
         IsSearchingComments ? UiText.Get("JpegCommentSearching") :
+        IsShowingFolder ? UiText.Get("NoImagesToDisplay") :
         !HasVisibleOutput && ArchiveSourcesChecked == false ? UiText.Get("NoGallerySourcesSelected") :
         selectedCheckpoint is null && !showingUnresolved ? UiText.Get("SelectACheckpointFromTheListOnThe") : UiText.Get("NoImagesToDisplay");
 
@@ -80,6 +83,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
                 return;
 
             selectedProject = value;
+            ClearFolderSelection();
             selectedCheckpoint = null;
             showingUnresolved = false;
             if (CanSave && settings.SelectedProjectId != value?.Id)
@@ -187,6 +191,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
 
         selectedCheckpoint = checkpoint;
         showingUnresolved = false;
+        ClearFolderSelection();
         _ = UpdateGalleryAsync();
     }
 
@@ -194,6 +199,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     {
         selectedCheckpoint = null;
         showingUnresolved = true;
+        ClearFolderSelection();
         _ = UpdateGalleryAsync();
     }
 
@@ -299,7 +305,6 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         var token = load.Token;
         Project? project = selectedProject;
         Project[] projects = settings.Projects;
-        string? selectedPath = selectedCheckpoint?.RelativePath;
 
         Groups = [];
         hasScannedImages = false;
@@ -324,6 +329,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             var catalog = await Task.Run(() => CatalogService.ReadCatalog(projects, project, token), token);
             token.ThrowIfCancellationRequested();
             Groups = catalog.Groups;
+            string? selectedPath = selectedCheckpoint?.RelativePath;
             selectedCheckpoint = catalog.Checkpoints.FirstOrDefault(item => item.RelativePath == selectedPath);
             CollisionReport = catalog.CollisionReport;
             scanWarnings = catalog.Warnings;
@@ -375,6 +381,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     {
         currentLoad?.Cancel();
         commentSearch?.Cancel();
+        folderLoad?.Cancel();
         GalleryCache?.Stop();
     }
 
@@ -449,6 +456,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         try
         {
             selectedProject = project;
+            if (selectedFolder is { } folder && (project?.Id != folder.ProjectId || !project.Roots.Contains(folder.Root)))
+                ClearFolderSelection();
             UpdateGalleryCache();
             Changed(nameof(Projects));
             Changed(nameof(SelectedProject));
@@ -459,7 +468,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
 
     private Task UpdateGalleryAsync()
     {
-        galleryCandidates = showingUnresolved ? allImages.Where(item => item.Problem is not null).ToArray() :
+        galleryCandidates = IsShowingFolder ? folderImages : showingUnresolved ? allImages.Where(item => item.Problem is not null).ToArray() :
             selectedCheckpoint is { } checkpoint ? allImages.Where(item => item.CheckpointPath == checkpoint.RelativePath).ToArray() : [];
         Changed(nameof(SelectedCheckpoint));
         Changed(nameof(IsShowingUnassigned));

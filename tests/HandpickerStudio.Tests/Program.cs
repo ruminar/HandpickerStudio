@@ -174,6 +174,7 @@ try
     TestArchiveLabels(temporary.CreateSubdirectory("ArchiveLabels").FullName);
     TestArchiveRules(temporary.CreateSubdirectory("ArchiveRules").FullName);
     TestSharedArchiveRuleSets(temporary.CreateSubdirectory("ArchiveRuleSets").FullName);
+    TestFolderBrowser(temporary.CreateSubdirectory("FolderBrowser").FullName);
     TestObsoleteArchiveRecords(temporary.CreateSubdirectory("ObsoleteArchiveRecords").FullName);
     TestRelabelDefaultArchive(temporary.CreateSubdirectory("RelabelDefaultArchive").FullName);
     TestArchiveFolderReuse(temporary.CreateSubdirectory("ArchiveFolderReuse").FullName);
@@ -573,6 +574,40 @@ static void TestSharedArchiveRuleSets(string workspace)
     try { afterDelete.AutomaticRules(otherPreference); }
     catch (InvalidDataException) { missingRejected = true; }
     Check(missingRejected, "automatic archiving refuses a missing assignment without falling back to default");
+}
+
+static void TestFolderBrowser(string workspace)
+{
+    var output = Directory.CreateDirectory(Path.Combine(workspace, "Output"));
+    var subfolder = output.CreateSubdirectory("Day");
+    output.CreateSubdirectory("Empty");
+    var archive = Path.Combine(workspace, "Archive");
+    var root = new ImageRoot(Guid.NewGuid(), "Root", output.FullName, archive, true);
+    var projectId = Guid.NewGuid();
+    var outputFolder = new FolderLocation(projectId, root, false, output.FullName);
+    File.WriteAllBytes(Path.Combine(output.FullName, "Direct.jpg"), Jpeg("direct"));
+    File.WriteAllBytes(Path.Combine(subfolder.FullName, "Nested.jpg"), Jpeg("nested"));
+    File.WriteAllText(Path.Combine(output.FullName, "Note.txt"), "not an image");
+    Check(FolderBrowser.ReadChildren(outputFolder, default).Select(child => child.Name).SequenceEqual(["Day", "Empty"]),
+        "folder browsing lists only actual child folders, including empty folders");
+    Check(FolderBrowser.ReadImages(outputFolder, false, default).Images.Select(image => image.RelativePath).SequenceEqual(["Direct.jpg"]) &&
+        FolderBrowser.ReadImages(outputFolder, true, default).Images.Select(image => image.RelativePath)
+            .ToHashSet(StringComparer.Ordinal).SetEquals(["Direct.jpg", "Day/Nested.jpg"]),
+        "the folder gallery supports both direct and recursive images rooted at the registered Output");
+
+    string archiveRoot = ArchiveDirectory.GetPath(projectId, root);
+    var archiveFolder = new FolderLocation(projectId, root, true, archiveRoot);
+    bool unavailable = false;
+    try { FolderBrowser.ReadChildren(archiveFolder, default); }
+    catch (DirectoryNotFoundException) { unavailable = true; }
+    Check(unavailable && !Directory.Exists(archive), "reading an absent Archive leaves it absent");
+
+    string retired = Directory.CreateDirectory(Path.Combine(archiveRoot, "Snow", "★Retired")).FullName;
+    File.WriteAllBytes(Path.Combine(retired, "Archived.jpg"), Jpeg("archived"));
+    Directory.CreateDirectory(ArchiveDirectory.GetPath(Guid.NewGuid(), root));
+    Check(FolderBrowser.ReadChildren(archiveFolder, default).Select(child => child.Name).SequenceEqual(["Snow"]) &&
+        FolderBrowser.ReadImages(archiveFolder, true, default).Images is [{ RelativePath: "Snow/★Retired/Archived.jpg", FromArchive: true }],
+        "physical Archive browsing stays within the selected project and includes retired folders");
 }
 
 static void TestArchiveLabels(string workspace)

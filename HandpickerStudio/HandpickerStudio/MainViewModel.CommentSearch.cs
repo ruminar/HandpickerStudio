@@ -9,8 +9,8 @@ internal sealed partial class MainViewModel
     private GalleryImageOrder galleryOrder;
     private int gallerySelectionCount;
 
-    public bool HasGalleryActivity => IsLoading || IsSearchingComments;
-    public string GalleryActivityText => IsLoading ? UiText.Get("Scanning") : UiText.Get("JpegCommentSearching");
+    public bool HasGalleryActivity => IsLoading || IsLoadingFolder || IsSearchingComments;
+    public string GalleryActivityText => IsLoading || IsLoadingFolder ? UiText.Get("Scanning") : UiText.Get("JpegCommentSearching");
     public string GallerySelectionText => UiText.Format("GallerySelectedImageCount", gallerySelectionCount);
     public string GalleryTotalText => UiText.Format("GalleryTotalImageCount", Images.Length);
     public string GallerySourceBreakdown { get; private set; } = FormatGallerySources([]);
@@ -41,7 +41,7 @@ internal sealed partial class MainViewModel
     public string ArchiveProjectLabel => UiText.Get(HasCommentFilter ? "ArchiveCommentMatchesProject" : "ArchiveAllInProject");
     public string CommentFilterAction => UiText.Get(HasCommentFilter ? "PauseJpegFilter" : "ResumeJpegFilter");
     public bool IsSearchingComments => commentSearch is not null;
-    public bool CanInteractWithGallery => !IsSearchingComments;
+    public bool CanInteractWithGallery => !IsSearchingComments && !IsLoadingFolder;
     public string CommentSearchWarning { get; private set; } = "";
     public string? CommentSearchStatus
     {
