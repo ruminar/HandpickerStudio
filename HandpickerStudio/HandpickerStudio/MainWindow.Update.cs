@@ -122,7 +122,7 @@ public partial class MainWindow
     {
         var owner = UpdateDialogOwner(settingsWindow);
         return IsLoaded && IsEnabled && owner.IsEnabled && !startupRunning && !displaySettingsRunning &&
-            !operationRunning && commentArchivePreparation is null && !viewModel.IsLoading && viewModel.CanSave &&
+            !operationRunning && !manualArchiveRunning && commentArchivePreparation is null && !viewModel.IsLoading && viewModel.CanSave &&
             !OwnedWindows.OfType<Window>().Any(window => window.IsVisible && window != owner) &&
             IsWindowEnabled(new WindowInteropHelper(owner).Handle);
     }

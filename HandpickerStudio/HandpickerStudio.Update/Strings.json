@@ -4,10 +4,50 @@
     "en": "Archive a folder",
     "zh-Hans": "归档文件夹"
   },
-  "FolderArchiveConfirmation": {
-    "ja": "このフォルダと配下のフォルダから {0} 枚の画像をArchiveに移動します。対象のCheckpointは {1} 件です。",
-    "en": "Move {0} images from this folder and its subfolders to Archive. Checkpoints represented: {1}.",
-    "zh-Hans": "将此文件夹及其子文件夹中的 {0} 张图像移至归档，涉及 {1} 个 Checkpoint。"
+  "ManualArchiveMethod": {
+    "ja": "保存方法",
+    "en": "Archive method",
+    "zh-Hans": "归档方式"
+  },
+  "ManualArchiveByLabel": {
+    "ja": "ラベルを指定",
+    "en": "Choose a label",
+    "zh-Hans": "指定标签"
+  },
+  "ManualArchiveByRules": {
+    "ja": "ルールセットで振り分け",
+    "en": "Sort using a rule set",
+    "zh-Hans": "按规则集分类"
+  },
+  "ManualArchiveCheck": {
+    "ja": "対象を確認",
+    "en": "Check targets",
+    "zh-Hans": "检查目标"
+  },
+  "ManualArchiveCheckPrompt": {
+    "ja": "保存方法を選び、「対象を確認」で移動する画像を確認してください。",
+    "en": "Choose an archive method and select Check targets to review the images that will be moved.",
+    "zh-Hans": "选择归档方式，然后点击“检查目标”以确认要移动的图像。"
+  },
+  "ManualArchiveCheckpointScope": {
+    "ja": "「{0}」で選択した {1} 件のCheckpoint",
+    "en": "{1} selected checkpoints in “{0}”",
+    "zh-Hans": "“{0}”中选中的 {1} 个 Checkpoint"
+  },
+  "ManualArchivePreviewSummary": {
+    "ja": "画像 {0} 枚をArchiveに移動します。対象のCheckpointは {1} 件です。",
+    "en": "Move {0} images to Archive. Checkpoints represented: {1}.",
+    "zh-Hans": "将 {0} 张图像移至归档，涉及 {1} 个 Checkpoint。"
+  },
+  "ManualArchiveLabelCount": {
+    "ja": "{0}　{1} 枚",
+    "en": "{0} · {1} images",
+    "zh-Hans": "{0} · {1} 张图像"
+  },
+  "ManualArchiveUnmatched": {
+    "ja": "ルールに一致しない {0} 枚はOutputに残ります。",
+    "en": "{0} images that match no rule will stay in Output.",
+    "zh-Hans": "未匹配任何规则的 {0} 张图像将保留在 Output 中。"
   },
   "FolderArchiveUnmatched": {
     "ja": "Checkpointの候補が見つからなかった {0} 枚は、保存先ラベルの $$$ に入ります。",

@@ -20,6 +20,8 @@ internal sealed record HeldLabel(string OutputPath, string Label, bool Scoped = 
 internal sealed record ArchivePreference(Guid ProjectId, bool Automatic = false, bool Confirmed = false,
     Guid? RuleSetId = null, bool IncludeDefault = false, bool KeepUnmatchedOutput = false);
 
+internal sealed record ManualArchiveOptions(Guid ProjectId, bool UseRules = false, string Label = "", Guid? RuleSetId = null);
+
 internal enum GalleryLayout { List, Tiles, SimpleTiles }
 
 internal enum AppearanceTheme { Light, Dark, System }
@@ -29,7 +31,7 @@ internal sealed record WorkspaceSettings(int Version, Project[] Projects, Guid? 
     AppearanceTheme Appearance = AppearanceTheme.Light, bool CreateImageCache = false,
     Guid? PreviewCacheOwner = null, string[]? PreviewCacheRoots = null, MainWindowPlacement? MainWindowPlacement = null,
     ArchivePreference[]? ArchivePreferences = null, bool CheckUpdatesOnStartup = true, string Language = UiText.System,
-    double? ArchiveRulesListShare = null, PaneTabsLayout? PaneTabs = null)
+    double? ArchiveRulesListShare = null, PaneTabsLayout? PaneTabs = null, ManualArchiveOptions[]? ManualArchives = null)
 {
     public const int DefaultTileSize = 174;
     public const int MinimumTileSize = 96;

@@ -17,35 +17,38 @@ internal static partial class ArchiveHistory
     internal static CommentArchivePlan PlanByComment(Project[] projects, Project project, HeldLabel[] holds,
         string? checkpointPath, string[] terms, CancellationToken token, PreviewCache? cache = null,
         Action<ArchiveProgress>? reportProgress = null, bool includeDefault = false) =>
-        PlanArchive(projects, project, holds, checkpointPath, false, displayedUnassigned: null, terms, token, cache,
+        PlanArchive(projects, project, holds, CheckpointSelection(checkpointPath), false, displayedUnassigned: null, terms, token, cache,
             reportProgress, includeDefault);
 
     internal static CommentArchivePlan PlanUnassignedByComment(Project[] projects, Project project, HeldLabel[] holds,
         ImageEntry[] displayed, string[] terms, CancellationToken token, PreviewCache? cache = null,
         Action<ArchiveProgress>? reportProgress = null, bool includeDefault = false) =>
-        PlanArchive(projects, project, holds, checkpointPath: null, true,
+        PlanArchive(projects, project, holds, selection: null, true,
             displayed.Where(IsUnassignedOutput).Select(image => image.FullPath).ToHashSet(StringComparer.OrdinalIgnoreCase),
             terms, token, cache, reportProgress, includeDefault);
 
     internal static CommentArchivePlan PlanUnassigned(Project[] projects, Project project, HeldLabel[] holds, CancellationToken token) =>
-        PlanArchive(projects, project, holds, checkpointPath: null, true, displayedUnassigned: null, [], token, cache: null, reportProgress: null);
+        PlanArchive(projects, project, holds, selection: null, true, displayedUnassigned: null, [], token, cache: null, reportProgress: null);
 
-    internal static CommentArchivePlan PlanByFolder(Project[] projects, Project project, HeldLabel[] holds, FolderTarget target,
-        CancellationToken token) =>
-        PlanArchive(projects, project, holds, checkpointPath: null, false, displayedUnassigned: null, [], token,
-            cache: null, reportProgress: null, folder: target);
+    internal static CommentArchivePlan PlanManualArchive(Project[] projects, Project project, HeldLabel[] holds,
+        HashSet<string>? selection, FolderTarget? folder, ArchiveRuleSet? ruleSet, CancellationToken token, PreviewCache? cache = null,
+        Action<ArchiveProgress>? reportProgress = null) =>
+        PlanArchive(projects, project, holds, selection, false, displayedUnassigned: null, [], token, cache, reportProgress,
+            rules: ruleSet is null ? null : ActiveRules(ruleSet.Rules), folder: folder);
 
     internal static CommentArchivePlan PlanByRules(Project[] projects, Project project, HeldLabel[] holds,
         string? checkpointPath, ArchiveRule[] rules, CancellationToken token, PreviewCache? cache = null,
         Action<ArchiveProgress>? reportProgress = null, bool includeDefault = false)
-    {
-        var active = rules.Where(rule => rule.Enabled).Select(rule => rule.Normalize()).ToArray();
-        return PlanArchive(projects, project, holds, checkpointPath, false, displayedUnassigned: null, [], token, cache,
-            reportProgress, includeDefault, active);
-    }
+        => PlanArchive(projects, project, holds, CheckpointSelection(checkpointPath), false, displayedUnassigned: null,
+            [], token, cache, reportProgress, includeDefault, ActiveRules(rules));
+
+    private static HashSet<string>? CheckpointSelection(string? path) => path is null ? null : new(StringComparer.Ordinal) { path };
+
+    private static ArchiveRule[] ActiveRules(ArchiveRule[] rules) =>
+        rules.Where(rule => rule.Enabled).Select(rule => rule.Normalize()).ToArray();
 
     private static CommentArchivePlan PlanArchive(Project[] projects, Project project, HeldLabel[] holds,
-        string? checkpointPath, bool unassignedOnly, HashSet<string>? displayedUnassigned, string[] terms, CancellationToken token,
+        HashSet<string>? selection, bool unassignedOnly, HashSet<string>? displayedUnassigned, string[] terms, CancellationToken token,
         PreviewCache? cache, Action<ArchiveProgress>? reportProgress, bool includeDefault = false, ArchiveRule[]? rules = null,
         FolderTarget? folder = null)
     {
@@ -63,8 +66,8 @@ internal static partial class ArchiveHistory
             (folderImages, folderWarnings) = FolderBrowser.ReadImages(folder.Folder, includeSubfolders: true, token);
         }
         var (catalog, scan) = ScanForArchive(projects, project, holds, token, includeDefault, folderImages?.ToLookup(image => image.Root.Id));
-        var checkpoints = EligibleCheckpoints(catalog, checkpointPath is null ? null : new(StringComparer.Ordinal) { checkpointPath });
-        if (rules is not null && checkpointPath is not null && !checkpoints.ContainsKey(checkpointPath))
+        var checkpoints = EligibleCheckpoints(catalog, selection);
+        if (rules is not null && selection?.Count == 1 && checkpoints.Count == 0)
             throw new IOException(UiText.Get("ArchiveRuleCheckpointUnavailable"));
         var candidates = new List<ArchiveCandidate>();
         var archiveLocations = new Dictionary<Guid, string>();

@@ -164,7 +164,8 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             return;
         Project[] projects = settings.Projects.Where(item => item.Id != project.Id).ToArray();
         Project? next = projects.FirstOrDefault();
-        if (!TrySave(settings with { Projects = projects, SelectedProjectId = next?.Id }))
+        if (!TrySave(settings with { Projects = projects, SelectedProjectId = next?.Id,
+            ManualArchives = settings.ManualArchives?.Where(item => item?.ProjectId != project.Id).ToArray() }))
             return;
 
         selectedCheckpoint = null;
@@ -294,6 +295,18 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
     }
 
     internal PaneTabsLayout? PaneTabs => settings.PaneTabs;
+
+    internal ManualArchiveOptions GetManualArchiveOptions(Guid projectId) =>
+        settings.ManualArchives?.FirstOrDefault(item => item?.ProjectId == projectId) ?? new(projectId);
+
+    internal void RememberManualArchiveOptions(ManualArchiveOptions options)
+    {
+        if (GetManualArchiveOptions(options.ProjectId) != options)
+            TrySave(settings with
+            {
+                ManualArchives = [.. (settings.ManualArchives ?? []).Where(item => item?.ProjectId != options.ProjectId), options]
+            });
+    }
 
     internal bool SavePaneTabs(PaneTabsLayout layout) => TrySave(settings with { PaneTabs = layout });
 

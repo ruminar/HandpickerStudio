@@ -40,7 +40,7 @@ internal static partial class ArchiveHistory
         CommentArchivePlan? plan, string label, Action<ArchiveProgress>? reportProgress, CancellationToken token,
         ProjectArchiveRules? automaticRules, PreviewCache? cache)
     {
-        var activeRules = automaticRules?.Rules.Where(rule => rule.Enabled).Select(rule => rule.Normalize()).ToArray();
+        var activeRules = automaticRules is null ? null : ActiveRules(automaticRules.Rules);
         reportProgress?.Invoke(new(automaticRules is null ? ArchiveProgressStage.Rescanning : ArchiveProgressStage.Scanning));
         var pending = plan?.Candidates
             .Where(item => item.SourceArchive is null || (item.Rule?.Label ?? label) != ArchiveLabels.Default)
@@ -48,7 +48,8 @@ internal static partial class ArchiveHistory
         bool automaticDefault = automaticRules?.IncludeDefault == true &&
             activeRules!.Any(rule => rule.Label != ArchiveLabels.Default);
         bool includeDefault = automaticDefault || pending?.Values.Any(item => item.SourceArchive is not null) == true;
-        var selected = plan?.Rules is null && plan?.Folder is null ? null : pending?.Values.Select(item => item.Image).ToLookup(image => image.Root.Id);
+        var selected = plan?.Rules is null && plan?.Folder is null && selection is null
+            ? null : pending?.Values.Select(item => item.Image).ToLookup(image => image.Root.Id);
         var (catalog, scan) = ScanForArchive(projects, project, holds, automaticRules is null ? CancellationToken.None : token, includeDefault, selected);
         if (plan?.Folder is { } folder)
             FolderOperations.Revalidate(folder, token);

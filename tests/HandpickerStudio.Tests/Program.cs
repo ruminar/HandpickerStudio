@@ -177,6 +177,7 @@ try
     TestSharedArchiveRuleSets(temporary.CreateSubdirectory("ArchiveRuleSets").FullName);
     TestFolderBrowser(temporary.CreateSubdirectory("FolderBrowser").FullName);
     TestFolderOperations(temporary.CreateSubdirectory("FolderOperations").FullName);
+    TestManualArchive(temporary.CreateSubdirectory("ManualArchive").FullName);
     TestObsoleteArchiveRecords(temporary.CreateSubdirectory("ObsoleteArchiveRecords").FullName);
     TestRelabelDefaultArchive(temporary.CreateSubdirectory("RelabelDefaultArchive").FullName);
     TestArchiveFolderReuse(temporary.CreateSubdirectory("ArchiveFolderReuse").FullName);
@@ -638,7 +639,8 @@ static void TestFolderOperations(string workspace)
     File.SetLastWriteTime(currentWrite, DateTime.Now);
     string outside = Save("Outside/20200101/image_Cat_0003.jpg");
     HeldLabel[] holds = [new(output, "Held")];
-    var plan = ArchiveHistory.PlanByFolder([project, other], project, holds, FolderOperations.Capture(folder, default), default);
+    var plan = ArchiveHistory.PlanManualArchive([project, other], project, holds, selection: null,
+        FolderOperations.Capture(folder, default), ruleSet: null, default);
     Check(plan.Candidates.Select(candidate => candidate.Image.FullPath).ToHashSet().SetEquals([eligible, removed, unknown]) &&
         plan.Warnings.Contains(UiText.Format("FolderArchiveOwnershipExcluded", 2)) &&
         plan.Warnings.Contains(UiText.Format("FolderArchiveDateExcluded", 3)) && !Directory.Exists(archive),
@@ -711,6 +713,64 @@ static void TestFolderOperations(string workspace)
         try { attempt(); }
         catch (Exception error) when (error is IOException or ArgumentException) { return; }
         throw new InvalidOperationException("Unsafe folder modification succeeded.");
+    }
+}
+
+static void TestManualArchive(string workspace)
+{
+    string models = Directory.CreateDirectory(Path.Combine(workspace, "Models")).FullName;
+    foreach (string name in new[] { "Cat", "Dog", "Fox" })
+        File.WriteAllText(Path.Combine(models, name + ".safetensors"), name);
+    string output = Directory.CreateDirectory(Path.Combine(workspace, "Output")).FullName;
+    var root = new ImageRoot(Guid.NewGuid(), "Images", output, Path.Combine(workspace, "Archive"), true);
+    var project = new Project(Guid.NewGuid(), "Current", models, "", "", [root]);
+    string cat = Save("image_Cat_0001.jpg", "snow portrait");
+    string dog = Save("image_Dog_0002.jpg", "portrait");
+    string fox = Save("image_Fox_0003.jpg", "snow");
+    string none = Save("image_None_0004.jpg", "snow");
+    string noRule = Save("image_Dog_0005.jpg", "night");
+    var rules = new ArchiveRuleSet(Guid.NewGuid(), "Season", [
+        new(Guid.NewGuid(), true, ["snow"], false, "Snow"),
+        new(Guid.NewGuid(), true, ["portrait"], false, "Portrait")]);
+    var selection = new HashSet<string>(StringComparer.Ordinal) { "Cat.safetensors", "Dog.safetensors" };
+    var plan = ArchiveHistory.PlanManualArchive([project], project, [], selection, null, rules, default);
+    Check(plan.Candidates.Length == 2 && plan.CheckpointCount == 2 && plan.Unmatched == 1 &&
+        plan.Candidates.Single(item => item.Image.FullPath == cat).Rule?.Label == "Snow" &&
+        plan.Candidates.Single(item => item.Image.FullPath == dog).Rule?.Label == "Portrait",
+        "manual rules preview honors multiple selected checkpoints and first-match order");
+    string late = Save("image_Cat_0006.jpg", "snow");
+    string history = Path.Combine(workspace, "Runtime");
+    ArchiveHistory.Run(history, [project], project, [], selection, false, (_, _) => false, null, plan: plan);
+    Check(!File.Exists(cat) && !File.Exists(dog) && new[] { fox, none, noRule, late }.All(File.Exists),
+        "manual rules execute the approved checkpoint plan and leave late additions and unmatched files in Output");
+
+    var scope = new FolderLocation(project.Id, root, false, output);
+    var folder = FolderOperations.Capture(scope, default);
+    var folderPlan = ArchiveHistory.PlanManualArchive([project], project, [], null, folder, rules, default);
+    Check(folderPlan.Candidates.Length == 3 && folderPlan.Unmatched == 1 &&
+        folderPlan.Candidates.Single(item => item.Image.FullPath == none).Rule?.Label == "Snow",
+        "manual folder rules can match a saved label for images with no checkpoint");
+    ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => false, null, plan: folderPlan);
+    Check(File.Exists(Path.Combine(ArchiveDirectory.GetPath(project.Id, root), "Snow", "$$$", "20200101", Path.GetFileName(none))) &&
+        File.Exists(noRule),
+        "manual folder rules route no-checkpoint images to the matching label's reserved folder");
+
+    var settings = new SettingsStore(Path.Combine(workspace, "settings.json"));
+    var options = new ManualArchiveOptions(project.Id, UseRules: true, Label: "Previous", RuleSetId: rules.Id);
+    var automatic = new ArchivePreference(project.Id, Automatic: true, Confirmed: true, RuleSetId: Guid.NewGuid());
+    settings.Save(WorkspaceSettings.Empty with { Projects = [project], ArchivePreferences = [automatic], ManualArchives = [options] });
+    var reloaded = new SettingsStore(Path.Combine(workspace, "settings.json")).Load();
+    Check(reloaded.ManualArchives is [var remembered] && remembered == options &&
+        reloaded.ArchivePreferences is [var otherPreference] && otherPreference == automatic,
+        "manual archive options round-trip with a stable set id independently of automatic archive");
+
+    string Save(string name, string comment)
+    {
+        string date = Directory.CreateDirectory(Path.Combine(output, "20200101")).FullName;
+        string path = Path.Combine(date, name);
+        File.WriteAllBytes(path, Jpeg(comment));
+        File.SetLastWriteTimeUtc(path, new DateTime(2020, 1, 1, 12, 0, 0, DateTimeKind.Utc));
+        return path;
     }
 }
 

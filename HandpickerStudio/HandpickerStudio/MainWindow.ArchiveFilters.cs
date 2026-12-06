@@ -120,14 +120,13 @@ public partial class MainWindow
         return confirmed;
     }
 
-    private sealed class ArchiveLabelInput(string[] choices, string message, string withDefaultMessage, bool hasOutput,
-        bool allowDefaultSource = true) : INotifyPropertyChanged
+    private sealed class ArchiveLabelInput(string[] choices, string message, string withDefaultMessage, bool hasOutput) : INotifyPropertyChanged
     {
         private string text = "";
         private bool includeDefault;
         public string Label { get; private set; } = ArchiveLabels.Default;
         public string Error { get; private set; } = "";
-        public bool CanIncludeDefault => allowDefaultSource && Error.Length == 0 && Label != ArchiveLabels.Default;
+        public bool CanIncludeDefault => Error.Length == 0 && Label != ArchiveLabels.Default;
         public bool IsValid => Error.Length == 0 && (hasOutput || IncludeDefault);
         public string ConfirmationText => IncludeDefault ? withDefaultMessage : message;
         public bool IncludeDefault
@@ -184,13 +183,10 @@ public partial class MainWindow
             };
             field.Children.Add(picker);
             field.Children.Add(new TextBlock { Text = UiText.Get("ArchiveLabelBlankUsesDefault"), TextWrapping = TextWrapping.Wrap });
-            if (allowDefaultSource)
-            {
-                var include = new CheckBox { Content = UiText.Get("IncludeDefaultArchiveImages"), Margin = new Thickness(0, 6, 0, 0) };
-                include.SetBinding(CheckBox.IsEnabledProperty, new Binding(nameof(CanIncludeDefault)));
-                include.SetBinding(CheckBox.IsCheckedProperty, new Binding(nameof(IncludeDefault)) { Mode = BindingMode.TwoWay });
-                field.Children.Add(include);
-            }
+            var include = new CheckBox { Content = UiText.Get("IncludeDefaultArchiveImages"), Margin = new Thickness(0, 6, 0, 0) };
+            include.SetBinding(CheckBox.IsEnabledProperty, new Binding(nameof(CanIncludeDefault)));
+            include.SetBinding(CheckBox.IsCheckedProperty, new Binding(nameof(IncludeDefault)) { Mode = BindingMode.TwoWay });
+            field.Children.Add(include);
             var error = new TextBlock { TextWrapping = TextWrapping.Wrap };
             error.SetResourceReference(TextBlock.ForegroundProperty, "WarningBrush");
             error.SetBinding(TextBlock.TextProperty, new Binding(nameof(Error)));

@@ -110,16 +110,18 @@ public partial class MainWindow
         if (viewModel.SelectedProject is not { } project)
             return Task.CompletedTask;
         var selection = SelectedCheckpoints().Select(item => item.RelativePath).ToHashSet(StringComparer.Ordinal);
-        return selection.Count == 0 ? Task.CompletedTask : RunArchiveAsync(project, selection, restore);
+        if (selection.Count == 0)
+            return Task.CompletedTask;
+        return restore ? RestoreSelectedArchiveAsync(project, selection) : RunManualArchiveAsync(project, selection);
     }
 
-    private async Task RunArchiveAsync(Project project, HashSet<string>? selection, bool restore)
+    private async Task RestoreSelectedArchiveAsync(Project project, HashSet<string> selection)
     {
         if (operationRunning || viewModel.IsLoading || !viewModel.CanSave)
             return;
         try
         {
-            if (!ConfirmArchive(this, viewModel, project, restore))
+            if (!ConfirmArchive(this, viewModel, project, restore: true))
                 return;
         }
         catch (Exception error) when (IsOperationError(error))
@@ -128,16 +130,15 @@ public partial class MainWindow
             return;
         }
         var cleanup = BeginCacheCleanup();
-        var progress = restore ? BeginRestoreProgress() : null;
+        var progress = BeginRestoreProgress();
         try
         {
-            await RunOperation(restore ? UiText.Get("UndoArchive") : UiText.Get("ArchiveImages"),
-                CreateArchiveOperation(this, viewModel, project, selection, restore, cleanup,
-                    reportProgress: progress?.Report, copyConfirmation: progress is null ? null : progress.ShowCopyConfirmation),
-                keepGallery: true, cleanup: cleanup, workFinished: progress is null ? null : progress.Finish,
-                cacheCleanupStarted: progress is null ? null : progress.ShowCacheCleanup);
+            await RunOperation(UiText.Get("UndoArchive"),
+                CreateArchiveOperation(this, viewModel, project, selection, restore: true, cleanup,
+                    reportProgress: progress.Report, copyConfirmation: progress.ShowCopyConfirmation),
+                keepGallery: true, cleanup: cleanup, workFinished: progress.Finish, cacheCleanupStarted: progress.ShowCacheCleanup);
         }
-        finally { progress?.Finish(); }
+        finally { progress.Finish(); }
     }
 
     private async Task RunStartupArchiveAsync(Project project)
