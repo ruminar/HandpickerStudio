@@ -177,6 +177,7 @@ try
     TestArchiveRules(temporary.CreateSubdirectory("ArchiveRules").FullName);
     TestSharedArchiveRuleSets(temporary.CreateSubdirectory("ArchiveRuleSets").FullName);
     TestFolderBrowser(temporary.CreateSubdirectory("FolderBrowser").FullName);
+    TestIndependentProject(temporary.CreateSubdirectory("IndependentProject").FullName);
     TestFolderOperations(temporary.CreateSubdirectory("FolderOperations").FullName);
     TestManualArchive(temporary.CreateSubdirectory("ManualArchive").FullName);
     TestObsoleteArchiveRecords(temporary.CreateSubdirectory("ObsoleteArchiveRecords").FullName);
@@ -619,6 +620,45 @@ static void TestFolderBrowser(string workspace)
     Check(FolderBrowser.ReadChildren(archiveFolder, default).Select(child => child.Name).SequenceEqual(["Snow"]) &&
         FolderBrowser.ReadImages(archiveFolder, true, default).Images is [{ RelativePath: "Snow/★Retired/Archived.jpg", FromArchive: true }],
         "physical Archive browsing stays within the selected project and includes retired folders");
+}
+
+static void TestIndependentProject(string workspace)
+{
+    string models = Directory.CreateDirectory(Path.Combine(workspace, "Models")).FullName;
+    string output = Directory.CreateDirectory(Path.Combine(workspace, "Output")).FullName;
+    string checkpoint = Path.Combine(models, "Cat.safetensors");
+    File.WriteAllText(checkpoint, "checkpoint fixture");
+    string image = Path.Combine(output, "image_Cat_0001.jpg");
+    File.WriteAllBytes(image, Jpeg("independent image"));
+    var root = new ImageRoot(Guid.NewGuid(), "Photos", output, Path.Combine(workspace, "IndependentArchive"), true);
+    var existing = new Project(Guid.NewGuid(), "Existing", models, "", "",
+        [root with { Id = Guid.NewGuid(), ArchivePath = Path.Combine(workspace, "CheckpointArchive") }]);
+    var independent = WorkspacePaths.Normalize(new Project(Guid.NewGuid(), " Independent ", "", "", "", [root],
+        Kind: ProjectKind.Independent));
+    string path = Path.Combine(workspace, "settings.json");
+    var settings = new SettingsStore(path);
+    settings.Save(WorkspaceSettings.Empty with { Projects = [existing] });
+    using (var json = JsonDocument.Parse(File.ReadAllBytes(path)))
+        Check(!json.RootElement.GetProperty("projects")[0].TryGetProperty("kind", out _) &&
+            settings.Load().Projects.Single().Kind == ProjectKind.Checkpoint,
+            "old settings without a project type still load as checkpoint projects");
+    settings.Save(settings.Load() with { Projects = [existing, independent], SelectedProjectId = independent.Id });
+    var loaded = new SettingsStore(path, readOnly: true).Load();
+    independent = loaded.Projects.Single(item => item.Id == loaded.SelectedProjectId);
+    Check(independent is { IsIndependent: true, Name: "Independent", CheckpointPath.Length: 0, EvaluationPath.Length: 0,
+        ComfyUiPath.Length: 0, ModelFolders.Length: 0 }, "independent project settings round-trip without Checkpoint, ComfyUI or Suite paths");
+
+    var catalog = CatalogService.ReadCatalog(loaded.Projects, independent, default);
+    var scan = CatalogService.ReadImages(independent, catalog, [], default, projects: loaded.Projects);
+    var folders = FolderBrowser.ReadImages(new(independent.Id, root, false, output), false, default);
+    Check(catalog.Checkpoints.Length == 0 && catalog.Groups.Length == 0 && scan.Images.Length == 0 && scan.Warnings.Length == 0 &&
+        folders.Images is [{ FullPath: var visible, Problem: null, CheckpointPath: null }] && visible == image &&
+        !Directory.Exists(root.ArchivePath), "independent projects inspect their roots and load images on folder selection without classifying them");
+
+    var checkpointCatalog = CatalogService.ReadCatalog(loaded.Projects, existing, default);
+    var checkpointScan = CatalogService.ReadImages(existing, checkpointCatalog, [], default, includeArchive: false, projects: loaded.Projects);
+    Check(checkpointScan.Images is [{ CheckpointPath: "Cat.safetensors" }] && checkpointScan.Warnings.Length == 0,
+        "an independent project sharing Output does not change checkpoint image ownership");
 }
 
 static void TestFolderOperations(string workspace)

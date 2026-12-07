@@ -13,7 +13,7 @@ public partial class MoveDestinationWindow : Window
     {
         this.images = images;
         InitializeComponent();
-        Project[] eligible = projects.Where(project => project.Roots.Any(root => root.Enabled)).ToArray();
+        Project[] eligible = projects.Where(project => !project.IsIndependent && project.Roots.Any(root => root.Enabled)).ToArray();
         ProjectsBox.ItemsSource = eligible;
         ProjectsBox.SelectedItem = eligible.FirstOrDefault(project => project.Id != currentProject) ?? eligible.FirstOrDefault();
     }

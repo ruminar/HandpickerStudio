@@ -12,7 +12,7 @@ public partial class MainWindow
     private async Task RunManualArchiveAsync(Project project, HashSet<string>? selection = null, FolderLocation? folder = null,
         bool unassignedOnly = false)
     {
-        if (!CanStartProjectFileOperation)
+        if (!CanStartProjectFileOperation || project.IsIndependent)
             return;
 
         var projects = viewModel.Projects;

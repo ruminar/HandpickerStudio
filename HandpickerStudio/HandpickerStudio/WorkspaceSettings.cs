@@ -8,11 +8,16 @@ internal sealed record ImageRoot(Guid Id, string Name, string OutputPath, string
 
 internal sealed record CheckpointFolder(string Path, bool AllowMissing = false);
 
+internal enum ProjectKind { Checkpoint, Independent }
+
 internal sealed record Project(Guid Id, string Name, string CheckpointPath, string EvaluationPath, string CachePath, ImageRoot[] Roots,
-    string ComfyUiPath = "", CheckpointFolder[]? CheckpointFolders = null)
+    string ComfyUiPath = "", CheckpointFolder[]? CheckpointFolders = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] ProjectKind Kind = ProjectKind.Checkpoint)
 {
+    internal bool IsIndependent => Kind == ProjectKind.Independent;
+
     [JsonIgnore]
-    public CheckpointFolder[] ModelFolders => CheckpointFolders ?? [new(CheckpointPath)];
+    public CheckpointFolder[] ModelFolders => IsIndependent ? [] : CheckpointFolders ?? [new(CheckpointPath)];
 }
 
 internal sealed record HeldLabel(string OutputPath, string Label, bool Scoped = false);
@@ -86,8 +91,10 @@ internal static class WorkspacePaths
 
     public static Project Normalize(Project project)
     {
+        if (!Enum.IsDefined(project.Kind))
+            throw new ArgumentException(UiText.Get("InvalidProjectKind"));
         if (project.Id == Guid.Empty || string.IsNullOrWhiteSpace(project.Name) || project.Roots is null)
-            throw new ArgumentException(UiText.Get("EnterAProjectNameAndSelectACheckpoint"));
+            throw new ArgumentException(UiText.Get(project.IsIndependent ? "EnterAProjectName" : "EnterAProjectNameAndSelectACheckpoint"));
 
         var roots = project.Roots.Select(root =>
         {
@@ -114,6 +121,13 @@ internal static class WorkspacePaths
             if (roots.Any(other => Overlap(root.OutputPath, other.ArchivePath)) || Overlap(root.OutputPath, effectiveCachePath))
                 throw new ArgumentException(UiText.Format("OutputOverlapsAnArchiveOrCacheLocation", root.Name));
         }
+
+        if (project.IsIndependent)
+            return project with
+            {
+                Name = project.Name.Trim(), CheckpointPath = "", EvaluationPath = "", ComfyUiPath = "", CheckpointFolders = null,
+                CachePath = cachePath, Roots = roots
+            };
 
         string installation = string.IsNullOrWhiteSpace(project.ComfyUiPath) ? "" : Normalize(project.ComfyUiPath);
         var modelFolders = project.CheckpointFolders?.Select(folder => folder is not null

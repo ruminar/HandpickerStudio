@@ -42,7 +42,7 @@ public partial class MainWindow
             LeftPaneTabs.Items.Add(tab);
         foreach (var tab in right.Concat(defaultRightTabs.Where(tab => !used.Contains(tab))))
             ImageFilterTabs.Items.Add(tab);
-        SetLeftPaneVisible(LeftPaneTabs.HasItems);
+        SetLeftPaneVisible(HasVisiblePaneTabs(LeftPaneTabs));
 
         TabItem[] Resolve(string[]? order) => (order ?? [])
             .Where(id => id is not null && tabs.ContainsKey(id)).Select(id => tabs[id]).Where(used.Add).ToArray();
@@ -63,6 +63,29 @@ public partial class MainWindow
             _ = ShowSelectedCommentAsync();
         }
     }
+
+    private void RefreshProjectPaneTabs(bool projectChanged)
+    {
+        bool independent = viewModel.SelectedProject?.IsIndependent == true;
+        bool wasIndependent = CheckpointTab.Visibility == Visibility.Collapsed;
+        CheckpointTab.Visibility = independent ? Visibility.Collapsed : Visibility.Visible;
+        if (independent)
+        {
+            foreach (var pane in new[] { LeftPaneTabs, ImageFilterTabs })
+                if (pane.SelectedItem == CheckpointTab)
+                    pane.SelectedItem = pane.Items.OfType<TabItem>().FirstOrDefault(tab => tab.Visibility == Visibility.Visible);
+            if (projectChanged)
+                OpenPaneTab(FolderViewTab);
+        }
+        else if (wasIndependent && viewModel.SelectedProject is not null)
+            OpenPaneTab(CheckpointTab);
+        SetLeftPaneVisible(HasVisiblePaneTabs(LeftPaneTabs));
+        if (!HasVisiblePaneTabs(ImageFilterTabs) && CommentPaneToggle.IsChecked == true)
+            SetCommentPaneVisible(false);
+    }
+
+    private static bool HasVisiblePaneTabs(TabControl pane) =>
+        pane.Items.OfType<TabItem>().Any(tab => tab.Visibility == Visibility.Visible);
 
     private void SetLeftPaneVisible(bool visible)
     {
@@ -102,7 +125,7 @@ public partial class MainWindow
         bool rightPaneRevealed = CommentPaneToggle.IsChecked != true;
         if (rightPaneRevealed)
             DisplayRightPane(true);
-        if (!LeftPaneTabs.HasItems)
+        if (!HasVisiblePaneTabs(LeftPaneTabs))
             SetLeftPaneVisible(true);
         try
         {
@@ -112,9 +135,9 @@ public partial class MainWindow
         {
             if (rightPaneRevealed && CommentPaneToggle.IsChecked != true)
                 DisplayRightPane(false);
-            if (!LeftPaneTabs.HasItems)
+            if (!HasVisiblePaneTabs(LeftPaneTabs))
                 SetLeftPaneVisible(false);
-            if (!ImageFilterTabs.HasItems && CommentPaneToggle.IsChecked == true)
+            if (!HasVisiblePaneTabs(ImageFilterTabs) && CommentPaneToggle.IsChecked == true)
                 SetCommentPaneVisible(false);
         }
     }

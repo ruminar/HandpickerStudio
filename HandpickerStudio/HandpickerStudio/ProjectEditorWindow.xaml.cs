@@ -29,6 +29,8 @@ public partial class ProjectEditorWindow : Window
         projectId = project?.Id ?? Guid.NewGuid();
         Title = project is null ? UiText.Get("AddProject") : UiText.Get("ProjectSettings");
         NameInput.Text = project?.Name ?? "";
+        ProjectKindPicker.SelectedIndex = project?.IsIndependent == true ? 1 : 0;
+        ProjectKindPicker.IsEnabled = project is null;
         CheckpointInput.Text = project?.CheckpointPath ?? "";
         EvaluationInput.Text = project?.EvaluationPath ?? "";
         ComfyUiInput.Text = project?.ComfyUiPath ?? "";
@@ -36,13 +38,12 @@ public partial class ProjectEditorWindow : Window
         roots = new((project?.Roots ?? []).Select(root => new RootDraft(root)));
         RootsGrid.ItemsSource = roots;
         RegisterThumbnailsButton.DataContext = viewModel;
-        ThumbnailTab.Visibility = project is null ? Visibility.Collapsed : Visibility.Visible;
-        ArchiveTab.Visibility = project is null ? Visibility.Collapsed : Visibility.Visible;
-        if (project is not null)
+        ThumbnailTab.Visibility = ArchiveTab.Visibility = RatingTransferTab.Visibility =
+            project is { IsIndependent: false } ? Visibility.Visible : Visibility.Collapsed;
+        if (project is { IsIndependent: false })
             LoadArchivePreference();
         ArchiveRootPicker.ItemsSource = project?.Roots.Where(root => root.Enabled).ToArray();
         ArchiveRootPicker.SelectedIndex = 0;
-        RatingTransferTab.Visibility = project is null ? Visibility.Collapsed : Visibility.Visible;
         RemoveProjectTab.Visibility = project is null ? Visibility.Collapsed : Visibility.Visible;
         if (project is not null)
             RemoveProjectDescription.Text = UiText.Format("ProjectRemovalDescription", project.Name);
@@ -51,7 +52,8 @@ public partial class ProjectEditorWindow : Window
             RatingTransferDescription.Text = UiText.Get("SelectARatingsJSONInGeneralAndSave");
         if (showRoots)
             EditorTabs.SelectedItem = RootsTab;
-        AdvancedSettings.IsExpanded = project is not null && ComfyUiInput.Text.Length == 0;
+        AdvancedSettings.IsExpanded = project is { IsIndependent: false } && ComfyUiInput.Text.Length == 0;
+        RefreshProjectKindFields();
         initialized = true;
         Loaded += async (_, _) =>
         {
@@ -69,6 +71,23 @@ public partial class ProjectEditorWindow : Window
 
     internal Project? Result { get; private set; }
     internal bool RemoveRequested { get; private set; }
+
+    private bool IsIndependent => ProjectKindPicker.SelectedIndex == 1;
+
+    private async void ProjectKindChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!initialized)
+            return;
+        RefreshProjectKindFields();
+        await DetectInstallationAsync();
+    }
+
+    private void RefreshProjectKindFields()
+    {
+        CheckpointSettings.Visibility = ManualPaths.Visibility = IsIndependent ? Visibility.Collapsed : Visibility.Visible;
+        AdvancedSettings.Header = UiText.Get(IsIndependent ? "ImageCacheLocation" : "ManualSetupAndCacheLocation");
+        ErrorText.Text = "";
+    }
 
     private void RequestProjectRemoval(object sender, RoutedEventArgs e)
     {
@@ -114,7 +133,10 @@ public partial class ProjectEditorWindow : Window
         {
             var imageRoots = roots.Select(root => root.ToSettings()).ToArray();
             Project edited;
-            if (string.IsNullOrWhiteSpace(ComfyUiInput.Text))
+            if (IsIndependent)
+                edited = WorkspacePaths.Normalize(new Project(projectId, NameInput.Text, "", "", CacheInput.Text, imageRoots,
+                    Kind: ProjectKind.Independent));
+            else if (string.IsNullOrWhiteSpace(ComfyUiInput.Text))
                 edited = WorkspacePaths.Normalize(new Project(projectId, NameInput.Text, CheckpointInput.Text,
                     EvaluationInput.Text, CacheInput.Text, imageRoots));
             else
@@ -146,7 +168,7 @@ public partial class ProjectEditorWindow : Window
             }
             if (!await ValidateReferenceRootsAsync(edited))
                 return;
-            if (!TrySaveArchivePreference())
+            if (!edited.IsIndependent && !TrySaveArchivePreference())
                 return;
             Result = edited;
             DialogResult = true;
@@ -203,6 +225,8 @@ public partial class ProjectEditorWindow : Window
     private async Task<bool> DetectInstallationAsync(bool debounce = false)
     {
         pendingDetection?.Cancel();
+        if (IsIndependent)
+            return false;
         string input = ComfyUiInput.Text.Trim();
         installation = null;
         bool automatic = input.Length > 0;

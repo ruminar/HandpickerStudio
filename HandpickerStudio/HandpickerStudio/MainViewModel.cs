@@ -67,6 +67,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         IsShowingFolder && folderWarning.Length != 0 ? folderWarning : IsLoadingFolder || IsLoading ? UiText.Get("Scanning") :
         IsSearchingComments ? UiText.Get("JpegCommentSearching") :
         IsShowingFolder ? UiText.Get("NoImagesToDisplay") :
+        SelectedProject.IsIndependent ? UiText.Get("SelectAFolderInFolderView") :
         !HasVisibleOutput && ArchiveSourcesChecked == false ? UiText.Get("NoGallerySourcesSelected") :
         selectedCheckpoint is null && !showingUnresolved ? UiText.Get("SelectACheckpointFromTheListOnThe") : UiText.Get("NoImagesToDisplay");
 
@@ -92,6 +93,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             UpdateGalleryCache();
             Changed();
             Changed(nameof(CanEditProject));
+            Changed(nameof(CanChooseGallerySources));
             _ = ReloadAsync();
         }
     }
@@ -339,7 +341,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             if (project is null)
                 return;
 
-            string[] migrationWarnings = prepareArchive && CanSave
+            string[] migrationWarnings = !project.IsIndependent && prepareArchive && CanSave
                 ? await Task.Run(() => ArchiveMigration.Run(projects, project, WorkspacePaths.ArchiveMigrationPath, token), token)
                 : [];
             var catalog = await Task.Run(() => CatalogService.ReadCatalog(projects, project, token), token);
@@ -350,10 +352,14 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             CollisionReport = catalog.CollisionReport;
             scanWarnings = [.. migrationWarnings, .. catalog.Warnings];
 
-            observedHolds = observedHolds.Concat(catalog.ObservedHolds).DistinctBy(CatalogService.HoldKey).ToArray();
-            var heldLabels = HeldLabels;
-            if (!heldLabels.SequenceEqual(settings.HeldLabels))
-                TrySave(settings with { HeldLabels = heldLabels });
+            HeldLabel[] heldLabels = [];
+            if (!project.IsIndependent)
+            {
+                observedHolds = observedHolds.Concat(catalog.ObservedHolds).DistinctBy(CatalogService.HoldKey).ToArray();
+                heldLabels = HeldLabels;
+                if (!heldLabels.SequenceEqual(settings.HeldLabels))
+                    TrySave(settings with { HeldLabels = heldLabels });
+            }
 
             NotifyScan();
             if (!keepGallery)
@@ -479,6 +485,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             Changed(nameof(Projects));
             Changed(nameof(SelectedProject));
             Changed(nameof(CanEditProject));
+            Changed(nameof(CanChooseGallerySources));
         }
         finally { updatingProjects = false; }
     }

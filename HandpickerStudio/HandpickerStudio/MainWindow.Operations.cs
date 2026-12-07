@@ -36,7 +36,7 @@ public partial class MainWindow
         }
 
         RecycleImagesMenu.IsEnabled = true;
-        MoveImagesMenu.IsEnabled = viewModel.Projects.Any(project => project.Roots.Any(root => root.Enabled));
+        MoveImagesMenu.IsEnabled = viewModel.Projects.Any(project => !project.IsIndependent && project.Roots.Any(root => root.Enabled));
         ThumbnailMenu.IsEnabled = images is [{ CheckpointPath: not null }];
         ReleaseLegacyHoldsMenu.Visibility = viewModel.CanSave && images.Any(image => image.LegacyHolds is { Length: > 0 })
             ? Visibility.Visible : Visibility.Collapsed;

@@ -171,11 +171,11 @@ public partial class MainWindow
             return;
         }
         RuleSetsList.SelectedItem = set;
-        bool canRun = viewModel.SelectedProject is not null && !viewModel.IsLoading &&
+        bool canRun = viewModel.SelectedProject is { IsIndependent: false } && !viewModel.IsLoading &&
             !RuleSetHasUnsavedChanges(set.Id);
         RuleSetRunCurrent.IsEnabled = canRun && viewModel.SelectedCheckpoint is { SharedRelativePath: false };
         RuleSetRunAll.IsEnabled = canRun;
-        RuleSetUseAutomatically.IsEnabled = viewModel.SelectedProject is not null && !viewModel.IsLoading;
+        RuleSetUseAutomatically.IsEnabled = viewModel.SelectedProject is { IsIndependent: false } && !viewModel.IsLoading;
     }
 
     private async void RunRuleSetForCurrentCheckpoint(object sender, RoutedEventArgs e)
@@ -192,7 +192,7 @@ public partial class MainWindow
 
     private void AssignAutomaticRuleSet(object sender, RoutedEventArgs e)
     {
-        if (!CanManageRuleSets || viewModel.SelectedProject is not { } project || RuleSetsList.SelectedItem is not ArchiveRuleSet set)
+        if (!CanManageRuleSets || viewModel.SelectedProject is not { IsIndependent: false } project || RuleSetsList.SelectedItem is not ArchiveRuleSet set)
             return;
         try
         {

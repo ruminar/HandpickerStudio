@@ -138,7 +138,7 @@ public partial class MainWindow
 
     private async Task RunStartupArchiveAsync(Project project)
     {
-        if (operationRunning || commentArchivePreparation is not null || viewModel.IsLoading || !viewModel.CanSave)
+        if (project.IsIndependent || operationRunning || commentArchivePreparation is not null || viewModel.IsLoading || !viewModel.CanSave)
             return;
 
         string title = UiText.Get("ArchiveImagesAutomaticallyAtAppStartup");

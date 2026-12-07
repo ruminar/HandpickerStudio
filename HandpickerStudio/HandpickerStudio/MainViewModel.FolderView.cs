@@ -11,7 +11,7 @@ internal sealed partial class MainViewModel
 
     internal FolderLocation? SelectedFolder => selectedFolder;
     public bool IsShowingFolder => selectedFolder is not null;
-    public bool CanChooseGallerySources => !IsShowingFolder;
+    public bool CanChooseGallerySources => !IsShowingFolder && selectedProject?.IsIndependent != true;
     public bool IncludeSubfolders { get; private set; }
     public bool IsLoadingFolder => folderLoad is not null;
 

@@ -216,6 +216,7 @@ public partial class MainWindow
     }
 
     private bool CanPrepareCommentArchive() => IsLoaded && IsCommentPaneAvailable &&
+        viewModel.SelectedProject is { IsIndependent: false } &&
         !operationRunning && commentArchivePreparation is null && !viewModel.IsLoading && !viewModel.IsSearchingComments &&
         viewModel.CanSave && !viewModel.IsShowingFolder && viewModel.HasVisibleOutput &&
         !commentConditions.Any(condition => condition.HasPendingEdit);

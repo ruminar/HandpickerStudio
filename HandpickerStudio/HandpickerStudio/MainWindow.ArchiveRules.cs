@@ -162,7 +162,7 @@ public partial class MainWindow
         CommentPaneToggle.ToolTip = recording is null ? filterName : filterName + Environment.NewLine + status;
         AutomationProperties.SetHelpText(CommentPaneToggle, status);
         ArchiveRuleRecordButton.Content = UiText.Get(recording is null ? "StartArchiveRuleRecording" : "StopArchiveRuleRecording");
-        ArchiveRuleRecordButton.IsEnabled = archiveRuleDraft is not null && viewModel.SelectedProject is not null && matchesProject &&
+        ArchiveRuleRecordButton.IsEnabled = archiveRuleDraft is not null && viewModel.SelectedProject is { IsIndependent: false } && matchesProject &&
             commentArchivePreparation is null && !savingArchiveRules;
         DiscardArchiveRuleRecordingButton.Visibility = ArchiveRuleRecordingStatus.Visibility;
     }
@@ -259,9 +259,9 @@ public partial class MainWindow
         ArchiveRuleSetPicker.IsEnabled = AddArchiveRuleSetButton.IsEnabled = CanManageRuleSets;
         ArchiveRuleSetNameInput.IsEnabled = CanManageRuleSets && archiveRuleDraft is not null;
         CommandManager.InvalidateRequerySuggested();
-        ArchiveRuleRunOptions.IsEnabled = !busy && viewModel.SelectedProject is not null &&
+        ArchiveRuleRunOptions.IsEnabled = !busy && viewModel.SelectedProject is { IsIndependent: false } &&
             archiveRuleDraft is { Dirty: false, Saved.Name.Length: > 0 };
-        ArchiveRuleIncludeDefault.IsEnabled = !busy && viewModel.SelectedProject is not null && archiveRuleDraft?.Dirty != true;
+        ArchiveRuleIncludeDefault.IsEnabled = !busy && viewModel.SelectedProject is { IsIndependent: false } && archiveRuleDraft?.Dirty != true;
         RefreshArchiveRuleRecording();
     }
 
@@ -503,7 +503,7 @@ public partial class MainWindow
     private async Task PreviewArchiveRulesAsync(Checkpoint? checkpoint, ArchiveRuleSet? requested = null)
     {
         if (operationRunning || commentArchivePreparation is not null || viewModel.IsLoading || !viewModel.CanSave ||
-            viewModel.SelectedProject is not { } project)
+            viewModel.SelectedProject is not { IsIndependent: false } project)
             return;
         var set = requested ?? archiveRuleDraft?.Saved;
         if (set is null || set.Name.Length == 0)

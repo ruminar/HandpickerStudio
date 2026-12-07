@@ -1,4 +1,39 @@
 {
+  "ProjectKind": {
+    "ja": "プロジェクトの種類",
+    "en": "Project type",
+    "zh-Hans": "项目类型"
+  },
+  "CheckpointProject": {
+    "ja": "Checkpointプロジェクト",
+    "en": "Checkpoint project",
+    "zh-Hans": "Checkpoint 项目"
+  },
+  "IndependentProject": {
+    "ja": "独立プロジェクト",
+    "en": "Independent project",
+    "zh-Hans": "独立项目"
+  },
+  "EnterAProjectName": {
+    "ja": "プロジェクト名を入力してください。",
+    "en": "Enter a project name.",
+    "zh-Hans": "请输入项目名称。"
+  },
+  "InvalidProjectKind": {
+    "ja": "プロジェクトの種類を確認してください。",
+    "en": "Check the project type.",
+    "zh-Hans": "请检查项目类型。"
+  },
+  "ImageCacheLocation": {
+    "ja": "画像キャッシュの保存先",
+    "en": "Image cache location",
+    "zh-Hans": "图像缓存位置"
+  },
+  "SelectAFolderInFolderView": {
+    "ja": "フォルダビューで画像を表示するフォルダを選んでください。",
+    "en": "Choose a folder in Folder view to see its images.",
+    "zh-Hans": "请在文件夹视图中选择要查看图像的文件夹。"
+  },
   "FolderArchiveTitle": {
     "ja": "フォルダをアーカイブ化",
     "en": "Archive a folder",

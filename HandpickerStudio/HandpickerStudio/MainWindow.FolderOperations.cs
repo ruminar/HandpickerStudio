@@ -21,7 +21,8 @@ public partial class MainWindow
             switch (item.Name)
             {
                 case "FolderArchiveCommand":
-                    item.Visibility = folder.FromArchive ? Visibility.Collapsed : Visibility.Visible;
+                    item.Visibility = folder.FromArchive || viewModel.SelectedProject?.IsIndependent == true
+                        ? Visibility.Collapsed : Visibility.Visible;
                     item.IsEnabled = ready;
                     break;
                 case "FolderRenameCommand":

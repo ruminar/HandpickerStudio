@@ -31,6 +31,7 @@ public partial class MainWindow
                 SynchronizeCheckpointSelection();
                 break;
             case nameof(MainViewModel.SelectedProject):
+                RefreshProjectPaneTabs(folderTreesProjectId != viewModel.SelectedProject?.Id);
                 RefreshFolderRoots();
                 break;
             case nameof(MainViewModel.SelectedFolder):

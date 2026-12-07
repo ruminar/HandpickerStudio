@@ -82,6 +82,10 @@ internal static partial class CatalogService
 
     public static Catalog ReadCatalog(Project[] projects, Project active, CancellationToken token, bool includeRatings = true)
     {
+        if (active.IsIndependent)
+            return new([], [], IndexLabels([]), [], "", [], true, ReadOutputFolders([active], token), []);
+
+        projects = projects.Where(project => !project.IsIndependent).ToArray();
         List<Checkpoint> checkpoints = [];
         List<string> warnings = [];
         HashSet<Guid> incomplete = [];
@@ -312,12 +316,17 @@ internal static partial class CatalogService
                 warnings.Add(outputError);
             if (referenceRoots.ArchiveErrors.TryGetValue(root.Id, out var archiveError))
                 warnings.Add(archiveError);
-            else if (includeArchive || outputAvailable && archiveLabel is not null)
+            else if (!active.IsIndependent && (includeArchive || outputAvailable && archiveLabel is not null))
                 ReadArchive(root, catalog.Checkpoints, images, warnings,
                     prepareArchive && candidates is null && includeArchive && outputAvailable, token, archiveLabel, selected);
             if (!outputAvailable || (!includeArchive && archiveError is not null))
             {
                 roots.Add(new(root, !outputAvailable ? UiText.Get("CouldNotVerifyOutput") : UiText.Get("CouldNotVerifyArchive")));
+                continue;
+            }
+            if (active.IsIndependent)
+            {
+                roots.Add(new(root, UiText.Get(archiveError is null ? "Connected" : "SomeItemsCouldNotBeRead")));
                 continue;
             }
 
