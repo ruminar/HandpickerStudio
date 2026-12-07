@@ -131,7 +131,7 @@ public partial class MainWindow
         {
             string locations = string.Join(Environment.NewLine, outputPaths);
             string message = returnToDefault ? UiText.Format("ReturnLabelToDefaultConfirmation", labelName, count) :
-                project.IsIndependent ? UiText.Format("FolderLabelRestoreConfirmation", labelName, count, locations) :
+                (folder is not null || project.IsIndependent) ? UiText.Format("FolderLabelRestoreConfirmation", labelName, count, locations) :
                 UiText.Format("LabelArchiveRestoreConfirmation", labelName, count) + Environment.NewLine + locations;
             if (folder is not null)
                 message = folder.FullPath + Environment.NewLine + Environment.NewLine + message;

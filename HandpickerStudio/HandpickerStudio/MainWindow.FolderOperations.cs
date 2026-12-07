@@ -26,7 +26,7 @@ public partial class MainWindow
                     item.IsEnabled = ready;
                     break;
                 case "FolderRestoreLabelCommand":
-                    item.Visibility = IsIndependentArchiveLabel(folder) ? Visibility.Visible : Visibility.Collapsed;
+                    item.Visibility = IsArchiveLabelFolder(folder) ? Visibility.Visible : Visibility.Collapsed;
                     item.IsEnabled = ready;
                     break;
                 case "FolderRenameCommand":
@@ -49,14 +49,14 @@ public partial class MainWindow
         await RunManualArchiveAsync(project, folder: folder);
     }
 
-    private bool IsIndependentArchiveLabel(FolderLocation folder) => folder.FromArchive && !folder.IsRoot &&
-        viewModel.SelectedProject is { IsIndependent: true } project && project.Id == folder.ProjectId &&
+    private bool IsArchiveLabelFolder(FolderLocation folder) => folder.FromArchive && !folder.IsRoot &&
+        viewModel.SelectedProject is { } project && project.Id == folder.ProjectId &&
         project.Roots.Contains(folder.Root) &&
         string.Equals(Path.GetDirectoryName(folder.FullPath), folder.RootPath, StringComparison.OrdinalIgnoreCase);
 
     private async void RestoreFolderArchiveLabel(object sender, RoutedEventArgs e)
     {
-        if (sender is MenuItem { DataContext: FolderTreeNode { Location: { } folder } } && IsIndependentArchiveLabel(folder))
+        if (sender is MenuItem { DataContext: FolderTreeNode { Location: { } folder } } && IsArchiveLabelFolder(folder))
             await RestoreArchiveLabelAsync(folder.Name, folder: folder);
     }
 
