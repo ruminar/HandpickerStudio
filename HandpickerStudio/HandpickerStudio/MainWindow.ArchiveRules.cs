@@ -162,7 +162,7 @@ public partial class MainWindow
         CommentPaneToggle.ToolTip = recording is null ? filterName : filterName + Environment.NewLine + status;
         AutomationProperties.SetHelpText(CommentPaneToggle, status);
         ArchiveRuleRecordButton.Content = UiText.Get(recording is null ? "StartArchiveRuleRecording" : "StopArchiveRuleRecording");
-        ArchiveRuleRecordButton.IsEnabled = archiveRuleDraft is not null && viewModel.SelectedProject is { IsIndependent: false } && matchesProject &&
+        ArchiveRuleRecordButton.IsEnabled = archiveRuleDraft is not null && viewModel.SelectedProject is not null && matchesProject &&
             commentArchivePreparation is null && !savingArchiveRules;
         DiscardArchiveRuleRecordingButton.Visibility = ArchiveRuleRecordingStatus.Visibility;
     }
@@ -259,9 +259,13 @@ public partial class MainWindow
         ArchiveRuleSetPicker.IsEnabled = AddArchiveRuleSetButton.IsEnabled = CanManageRuleSets;
         ArchiveRuleSetNameInput.IsEnabled = CanManageRuleSets && archiveRuleDraft is not null;
         CommandManager.InvalidateRequerySuggested();
-        ArchiveRuleRunOptions.IsEnabled = !busy && viewModel.SelectedProject is { IsIndependent: false } &&
+        ArchiveRuleRunOptions.IsEnabled = !busy && viewModel.SelectedProject is not null &&
             archiveRuleDraft is { Dirty: false, Saved.Name.Length: > 0 };
-        ArchiveRuleIncludeDefault.IsEnabled = !busy && viewModel.SelectedProject is { IsIndependent: false } && archiveRuleDraft?.Dirty != true;
+        ArchiveRuleIncludeDefault.IsEnabled = !busy && viewModel.SelectedProject is not null && archiveRuleDraft?.Dirty != true;
+        bool independent = viewModel.SelectedProject?.IsIndependent == true;
+        CurrentArchiveRuleCaption.Text = UiText.Get(independent ? "RunCurrentFolderRules" : "RunCurrentCheckpointRules");
+        AllArchiveRuleCaption.Text = UiText.Get(independent ? "RunProjectArchiveRules" : "RunAllCheckpointRules");
+        CurrentArchiveRuleButton.IsEnabled = independent ? CurrentRuleFolder is not null : viewModel.CanChooseGallerySources;
         RefreshArchiveRuleRecording();
     }
 
@@ -492,18 +496,27 @@ public partial class MainWindow
 
     private async void PreviewAllCheckpointRules(object sender, RoutedEventArgs e) => await PreviewArchiveRulesAsync(null);
 
-    private async void PreviewCurrentCheckpointRules(object sender, RoutedEventArgs e)
+    private async void PreviewCurrentCheckpointRules(object sender, RoutedEventArgs e) => await PreviewCurrentScopeRulesAsync();
+
+    private FolderLocation? CurrentRuleFolder => viewModel.SelectedFolder is { FromArchive: false, Root.Enabled: true } folder ? folder : null;
+
+    private async Task PreviewCurrentScopeRulesAsync(ArchiveRuleSet? requested = null)
     {
-        if (viewModel.SelectedCheckpoint is { } checkpoint)
-            await PreviewArchiveRulesAsync(checkpoint);
+        if (viewModel.SelectedProject?.IsIndependent == true)
+        {
+            if (CurrentRuleFolder is { } folder)
+                await PreviewArchiveRulesAsync(null, requested, folder);
+        }
+        else if (viewModel.SelectedCheckpoint is { } checkpoint)
+            await PreviewArchiveRulesAsync(checkpoint, requested);
         else
             ArchiveRulesNotice.Text = UiText.Get("ArchiveRuleCheckpointUnavailable");
     }
 
-    private async Task PreviewArchiveRulesAsync(Checkpoint? checkpoint, ArchiveRuleSet? requested = null)
+    private async Task PreviewArchiveRulesAsync(Checkpoint? checkpoint, ArchiveRuleSet? requested = null, FolderLocation? folder = null)
     {
         if (operationRunning || commentArchivePreparation is not null || viewModel.IsLoading || !viewModel.CanSave ||
-            viewModel.SelectedProject is not { IsIndependent: false } project)
+            viewModel.SelectedProject is not { } project)
             return;
         var set = requested ?? archiveRuleDraft?.Saved;
         if (set is null || set.Name.Length == 0)
@@ -542,14 +555,16 @@ public partial class MainWindow
             SetCommentArchiveProgress(progressText, canCancel: true);
 
             var plan = await Task.Run(() => ArchiveHistory.PlanByRules(projects, project, holds, checkpoint?.RelativePath,
-                rules, operation.Token, cache, reportProgress, includeDefault), operation.Token);
+                rules, operation.Token, cache, reportProgress, includeDefault,
+                folder is null ? null : FolderOperations.Capture(folder, operation.Token)), operation.Token);
             operation.Token.ThrowIfCancellationRequested();
             progressActive = false;
             SetCommentArchiveProgress(null);
             if (!ReferenceEquals(project, viewModel.SelectedProject) || RuleSetHasUnsavedChanges(set.Id) ||
                 OwnedWindows.OfType<Window>().Any(window => window.IsVisible))
                 return;
-            string scope = checkpoint?.RelativePath ?? UiText.Get("ArchiveRulesAllCheckpoints");
+            string scope = folder is not null ? UiText.Format("ArchiveFolderAndDescendants", folder.FullPath) :
+                checkpoint?.RelativePath ?? UiText.Get(project.IsIndependent ? "ArchiveAllEnabledRoots" : "ArchiveRulesAllCheckpoints");
             var lines = new List<string> { UiText.Format("ArchiveRuleSetPreviewName", set.Name),
                 UiText.Format("ArchiveRulesPreviewSummary", project.Name, scope, plan.Candidates.Length, plan.Unmatched) };
             lines.Add(UiText.Get(includeDefault ? "ArchiveRulesSourceOutputAndDefault" : "ArchiveRulesSourceOutput"));

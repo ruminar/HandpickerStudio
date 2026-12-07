@@ -120,6 +120,7 @@ internal partial class ManualArchiveWindow : Window
         var lines = new List<string>
         {
             plan.Candidates.Length == 0 ? UiText.Get("NoEligibleArchiveImages") :
+                plan.Independent ? UiText.Format("ManualArchiveImageCount", plan.Candidates.Length) :
                 plan.UnassignedOnly ? UiText.Format("ManualArchiveUnassignedSummary", plan.Candidates.Length) :
                     UiText.Format("ManualArchivePreviewSummary", plan.Candidates.Length, plan.CheckpointCount)
         };

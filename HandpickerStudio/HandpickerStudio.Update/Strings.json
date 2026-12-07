@@ -1,4 +1,49 @@
 {
+  "RunCurrentFolderRules": {
+    "ja": "このフォルダ以下で実行",
+    "en": "Run for this folder and subfolders",
+    "zh-Hans": "对当前文件夹及子文件夹执行"
+  },
+  "RunProjectArchiveRules": {
+    "ja": "プロジェクト全体で実行",
+    "en": "Run for the entire project",
+    "zh-Hans": "对整个项目执行"
+  },
+  "ArchiveAllEnabledRoots": {
+    "ja": "プロジェクト全体（有効な参照ルート）",
+    "en": "Entire project (enabled reference roots)",
+    "zh-Hans": "整个项目（已启用的引用根目录）"
+  },
+  "ArchiveFolderAndDescendants": {
+    "ja": "{0}（サブフォルダを含む）",
+    "en": "{0} (including subfolders)",
+    "zh-Hans": "{0}（包括子文件夹）"
+  },
+  "ManualArchiveImageCount": {
+    "ja": "画像 {0:N0} 枚をArchiveに移動します。",
+    "en": "Move {0:N0} images to Archive.",
+    "zh-Hans": "将 {0:N0} 张图像移至 Archive。"
+  },
+  "IndependentArchiveDateExcluded": {
+    "ja": "日付フォルダまたは最終更新日が前日以前の条件を満たさない画像を {0:N0} 枚除外しました。",
+    "en": "Excluded {0:N0} images with a dated folder or modification date that is not before today.",
+    "zh-Hans": "已排除 {0:N0} 张日期文件夹或修改日期不早于今天的图像。"
+  },
+  "IndependentArchiveDescription": {
+    "ja": "有効な参照ルートにある前日までのOutput画像をArchiveへ移動します。元のフォルダ構成を保ち、あとから元のOutputへ戻せます。",
+    "en": "Move eligible Output images from before today in enabled reference roots to Archive. Their folder structure is preserved so they can be restored to Output.",
+    "zh-Hans": "将已启用的引用根目录中符合条件的往日 Output 图像移至 Archive。图像的文件夹结构将保留，以便还原至 Output。"
+  },
+  "ArchiveCommentMatchesFolder": {
+    "ja": "一致画像をArchive化（このフォルダ以下）",
+    "en": "Archive matches (this folder and subfolders)",
+    "zh-Hans": "归档匹配图像（当前文件夹及子文件夹）"
+  },
+  "ArchiveAllInFolder": {
+    "ja": "Archive化（このフォルダ以下）",
+    "en": "Archive images (this folder and subfolders)",
+    "zh-Hans": "归档图像（当前文件夹及子文件夹）"
+  },
   "ProjectKind": {
     "ja": "プロジェクトの種類",
     "en": "Project type",

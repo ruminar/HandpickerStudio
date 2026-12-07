@@ -921,14 +921,13 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </UniformGrid.Resources>
-                                        <Button Click="PreviewCurrentCheckpointRules" Margin="0,0,6,0" HorizontalAlignment="Stretch"
-                                                IsEnabled="{Binding CanChooseGallerySources}"
-                                                AutomationProperties.Name="{loc:Text RunCurrentCheckpointRules}">
-                                            <TextBlock Text="{loc:Text RunCurrentCheckpointRules}" Style="{StaticResource ArchiveRuleRunLabelStyle}" />
+                                        <Button x:Name="CurrentArchiveRuleButton" Click="PreviewCurrentCheckpointRules" Margin="0,0,6,0" HorizontalAlignment="Stretch"
+                                                AutomationProperties.Name="{Binding Text, ElementName=CurrentArchiveRuleCaption}">
+                                            <TextBlock x:Name="CurrentArchiveRuleCaption" Text="{loc:Text RunCurrentCheckpointRules}" Style="{StaticResource ArchiveRuleRunLabelStyle}" />
                                         </Button>
                                         <Button Click="PreviewAllCheckpointRules" HorizontalAlignment="Stretch"
-                                                AutomationProperties.Name="{loc:Text RunAllCheckpointRules}">
-                                            <TextBlock Text="{loc:Text RunAllCheckpointRules}" Style="{StaticResource ArchiveRuleRunLabelStyle}" />
+                                                AutomationProperties.Name="{Binding Text, ElementName=AllArchiveRuleCaption}">
+                                            <TextBlock x:Name="AllArchiveRuleCaption" Text="{loc:Text RunAllCheckpointRules}" Style="{StaticResource ArchiveRuleRunLabelStyle}" />
                                         </Button>
                                     </UniformGrid>
                                     <CheckBox x:Name="ArchiveRuleIncludeDefault" Margin="0,2,0,4"

@@ -138,7 +138,7 @@ public partial class MainWindow
 
     private async Task RunStartupArchiveAsync(Project project)
     {
-        if (project.IsIndependent || operationRunning || commentArchivePreparation is not null || viewModel.IsLoading || !viewModel.CanSave)
+        if (operationRunning || commentArchivePreparation is not null || viewModel.IsLoading || !viewModel.CanSave)
             return;
 
         string title = UiText.Get("ArchiveImagesAutomaticallyAtAppStartup");
@@ -230,7 +230,8 @@ public partial class MainWindow
         bool turnOff = restore && preference.Automatic;
         if (!preference.Confirmed || turnOff)
         {
-            string action = UiText.Get(restore ? "ImagesPreviouslyArchivedAndStillInArchiveWill" : "EligibleOutputImagesFromBeforeTodayWillBe");
+            string action = UiText.Get(restore ? "ImagesPreviouslyArchivedAndStillInArchiveWill" :
+                project.IsIndependent ? "IndependentArchiveDescription" : "EligibleOutputImagesFromBeforeTodayWillBe");
             string message = preference.Confirmed ? project.Name + Environment.NewLine + action :
                 UiText.Format("ProjectThisConfirmationWillBeSkippedNextTime", project.Name, action);
             if (turnOff)

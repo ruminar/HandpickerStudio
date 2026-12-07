@@ -48,7 +48,7 @@ internal static partial class ArchiveHistory
         bool automaticDefault = automaticRules?.IncludeDefault == true &&
             activeRules!.Any(rule => rule.Label != ArchiveLabels.Default);
         bool includeDefault = automaticDefault || pending?.Values.Any(item => item.SourceArchive is not null) == true;
-        var selected = plan?.Rules is null && plan?.Folder is null && selection is null
+        var selected = !project.IsIndependent && plan?.Rules is null && plan?.Folder is null && selection is null
             ? null : pending?.Values.Select(item => item.Image).ToLookup(image => image.Root.Id);
         var (catalog, scan) = ScanForArchive(projects, project, holds, automaticRules is null ? CancellationToken.None : token, includeDefault, selected);
         if (plan?.Folder is { } folder)
@@ -92,7 +92,7 @@ internal static partial class ArchiveHistory
             DateOnly today = DateOnly.FromDateTime(DateTime.Today);
             Checkpoint? checkpoint = null;
             bool folderUnmatched = plan?.Folder is not null && image.HasNoCheckpointMatch;
-            bool eligible = plan?.UnassignedOnly == true
+            bool eligible = project.IsIndependent ? fromDefault || HasIndependentOutputDate(image, today) : plan?.UnassignedOnly == true
                 ? fromDefault && image.CheckpointPath is null || HasUnassignedArchiveDate(image, today)
                 : folderUnmatched ? HasPastOutputDate(image, today) :
                     image.CheckpointPath is { } owner && checkpoints.TryGetValue(owner, out checkpoint) &&
@@ -169,7 +169,8 @@ internal static partial class ArchiveHistory
                 string originalOutput = sourceArchive?.OutputPath ?? image.FullPath;
                 string destination = checkpoint is null ? ImageOperations.PrepareUnassignedArchiveDestination(project,
                     image with { RelativePath = Path.GetRelativePath(output, originalOutput) }, destinationLabel,
-                    folderUnmatched ? ArchiveDirectory.UnmatchedFolderName : sourceArchive?.UnassignedFolder ?? ArchiveDirectory.UnassignedFolderName) :
+                    project.IsIndependent || folderUnmatched ? ArchiveDirectory.UnmatchedFolderName :
+                        sourceArchive?.UnassignedFolder ?? ArchiveDirectory.UnassignedFolderName) :
                     ImageOperations.PrepareArchiveDestination(image, checkpoint, image.Root, destinationLabel, checkpointFolders);
                 if (Exists(destination))
                     throw new IOException(UiText.Format("AFileWithTheSameNameExistsIn", destination));
@@ -227,7 +228,7 @@ internal static partial class ArchiveHistory
         PruneEmptyDirectories(sources, catalog.OutputFolders.Values, result);
     }
 
-    internal static DateOnly? LastBucket(string relativePath)
+    internal static DateOnly? LastBucket(string relativePath, bool ignoreInvalidDates = false)
     {
         DateOnly? latest = null;
         foreach (string part in Path.GetDirectoryName(relativePath)!.Split('/', '\\'))
@@ -235,7 +236,11 @@ internal static partial class ArchiveHistory
             if (part.Length != 8 || !part.All(char.IsAsciiDigit))
                 continue;
             if (!DateOnly.TryParseExact(part, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
-                return null;
+            {
+                if (!ignoreInvalidDates)
+                    return null;
+                continue;
+            }
             if (latest is null || latest < day)
                 latest = day;
         }

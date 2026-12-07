@@ -38,9 +38,12 @@ public partial class ProjectEditorWindow : Window
         roots = new((project?.Roots ?? []).Select(root => new RootDraft(root)));
         RootsGrid.ItemsSource = roots;
         RegisterThumbnailsButton.DataContext = viewModel;
-        ThumbnailTab.Visibility = ArchiveTab.Visibility = RatingTransferTab.Visibility =
+        ThumbnailTab.Visibility = RatingTransferTab.Visibility =
             project is { IsIndependent: false } ? Visibility.Visible : Visibility.Collapsed;
-        if (project is { IsIndependent: false })
+        ArchiveTab.Visibility = project is null ? Visibility.Collapsed : Visibility.Visible;
+        if (project?.IsIndependent == true)
+            ArchiveDescription.Text = UiText.Get("IndependentArchiveDescription");
+        if (project is not null)
             LoadArchivePreference();
         ArchiveRootPicker.ItemsSource = project?.Roots.Where(root => root.Enabled).ToArray();
         ArchiveRootPicker.SelectedIndex = 0;
@@ -168,7 +171,7 @@ public partial class ProjectEditorWindow : Window
             }
             if (!await ValidateReferenceRootsAsync(edited))
                 return;
-            if (!edited.IsIndependent && !TrySaveArchivePreference())
+            if (!TrySaveArchivePreference())
                 return;
             Result = edited;
             DialogResult = true;

@@ -59,13 +59,13 @@ internal static partial class ArchiveHistory
                         {
                             token.ThrowIfCancellationRequested();
                             string name = Path.GetFileName(owner);
-                            if (name.StartsWith('★') || (unassignedOnly &&
+                            if (name.StartsWith('★') || (project.IsIndependent && name != ArchiveDirectory.UnmatchedFolderName) || (unassignedOnly &&
                                 !ArchiveDirectory.IsUnassignedFolder(name)))
                                 continue;
                             try
                             {
                                 string? checkpoint = ReadArchiveOwner(owner);
-                                if ((unassignedOnly && checkpoint is not null) ||
+                                if (((unassignedOnly || project.IsIndependent) && checkpoint is not null) ||
                                     (selection is not null && (checkpoint is null || !selection.Contains(checkpoint))))
                                     continue;
                                 foreach (string path in CatalogService.EnumerateFiles(owner, message => warnings.Add(message), token))

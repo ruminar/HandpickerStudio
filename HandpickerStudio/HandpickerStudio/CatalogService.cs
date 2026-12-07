@@ -284,7 +284,7 @@ internal static partial class CatalogService
 
     public static ImageScan ReadImages(Project active, Catalog catalog, HeldLabel[] holds, CancellationToken token,
         bool includeArchive = true, string? archiveLabel = null, ILookup<Guid, ImageEntry>? candidates = null,
-        bool prepareArchive = true, Project[]? projects = null)
+        bool prepareArchive = true, Project[]? projects = null, bool scanIndependentImages = false, FolderLocation? scope = null)
     {
         List<ImageEntry> images = [];
         List<RootStatus> roots = [];
@@ -296,6 +296,8 @@ internal static partial class CatalogService
         foreach (ImageRoot root in active.Roots)
         {
             token.ThrowIfCancellationRequested();
+            if (scope is not null && scope.Root.Id != root.Id)
+                continue;
             var selected = candidates?[root.Id];
             if (selected is not null && !selected.Any())
                 continue;
@@ -326,7 +328,9 @@ internal static partial class CatalogService
             }
             if (active.IsIndependent)
             {
-                roots.Add(new(root, UiText.Get(archiveError is null ? "Connected" : "SomeItemsCouldNotBeRead")));
+                if (scanIndependentImages && archiveError is null)
+                    ReadIndependentArchiveImages(active.Id, root, selected, scope, archiveLabel, images, warnings, token);
+                roots.Add(new(root, UiText.Get(previousWarnings == warnings.Count ? "Connected" : "SomeItemsCouldNotBeRead")));
                 continue;
             }
 
@@ -477,6 +481,41 @@ internal static partial class CatalogService
     {
         try { return ImageVersion.Read(file); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    private static void ReadIndependentArchiveImages(Guid projectId, ImageRoot root, IEnumerable<ImageEntry>? selected,
+        FolderLocation? scope, string? label, List<ImageEntry> images, List<string> warnings, CancellationToken token)
+    {
+        if (selected is not null)
+        {
+            images.AddRange(selected);
+            return;
+        }
+
+        AddImages(scope?.FullPath ?? root.OutputPath, root.OutputPath, fromArchive: false);
+        if (label is null)
+            return;
+
+        string labelFolder = Path.Combine(root.ArchivePath, label);
+        string owner = Path.Combine(labelFolder, ArchiveDirectory.UnmatchedFolderName);
+        string start = scope is null ? owner : Path.GetFullPath(Path.Combine(owner, Path.GetRelativePath(root.OutputPath, scope.FullPath)));
+        try
+        {
+            if (!ArchiveLabels.IsLabelFolder(labelFolder) || !DirectoryAvailable(start, warnings.Add, allowMissing: true, rejectLink: true))
+                return;
+            FolderBrowser.RequireDirectory(new(projectId, root, true, start), token);
+            AddImages(start, root.ArchivePath, fromArchive: true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { warnings.Add(error.Message); }
+
+        void AddImages(string start, string basePath, bool fromArchive)
+        {
+            string location = fromArchive ? $"{root.Name} / Archive / {label}" : $"{root.Name} / Output";
+            foreach (var file in EnumerateFileInfo(start, warnings.Add, token))
+                if (IsImage(file.FullName))
+                    images.Add(new(file.FullName, RelativePath(basePath, file.FullName), location, null, null, root,
+                        fromArchive, [], ContentVersion: ReadImageVersion(file), ArchiveLabel: fromArchive ? label : null));
+        }
     }
 
     internal static ILookup<string, Checkpoint> IndexLabels(IEnumerable<Checkpoint> checkpoints) =>

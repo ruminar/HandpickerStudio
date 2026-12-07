@@ -12,7 +12,7 @@ public partial class MainWindow
     private async Task RunManualArchiveAsync(Project project, HashSet<string>? selection = null, FolderLocation? folder = null,
         bool unassignedOnly = false)
     {
-        if (!CanStartProjectFileOperation || project.IsIndependent)
+        if (!CanStartProjectFileOperation)
             return;
 
         var projects = viewModel.Projects;
@@ -21,8 +21,9 @@ public partial class MainWindow
         string title = UiText.Get(folder is null ? "ArchiveImages" : "FolderArchiveTitle");
         if (unassignedOnly)
             title += " – " + UiText.Get("Unassigned2");
-        string scope = unassignedOnly ? UiText.Format("ManualArchiveUnassignedScope", project.Name) :
-            folder?.FullPath ?? UiText.Format("ManualArchiveCheckpointScope", project.Name, selection!.Count);
+        string scope = folder is not null ? UiText.Format("ArchiveFolderAndDescendants", folder.FullPath) :
+            unassignedOnly ? UiText.Format("ManualArchiveUnassignedScope", project.Name) :
+                UiText.Format("ManualArchiveCheckpointScope", project.Name, selection!.Count);
         if (selection is { Count: 1 })
             scope += Environment.NewLine + selection.Single();
 

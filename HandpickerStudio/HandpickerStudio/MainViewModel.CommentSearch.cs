@@ -31,11 +31,13 @@ internal sealed partial class MainViewModel
 
     public bool HasConfiguredCommentFilter => configuredCommentTerms.Length > 0;
     public bool HasCommentFilter => HasConfiguredCommentFilter && !commentFilterPaused;
-    public string ArchiveCurrentViewLabel => UiText.Get((IsShowingUnassigned, HasCommentFilter) switch
+    public string ArchiveCurrentViewLabel => UiText.Get((SelectedProject?.IsIndependent == true, IsShowingUnassigned, HasCommentFilter) switch
     {
-        (true, true) => "ArchiveCommentMatchesUnassigned",
-        (true, false) => "ArchiveAllUnassigned",
-        (false, true) => "ArchiveCommentMatchesCheckpoint",
+        (true, _, true) => "ArchiveCommentMatchesFolder",
+        (true, _, false) => "ArchiveAllInFolder",
+        (false, true, true) => "ArchiveCommentMatchesUnassigned",
+        (false, true, false) => "ArchiveAllUnassigned",
+        (false, false, true) => "ArchiveCommentMatchesCheckpoint",
         _ => "ArchiveAllInCheckpoint"
     });
     public string ArchiveProjectLabel => UiText.Get(HasCommentFilter ? "ArchiveCommentMatchesProject" : "ArchiveAllInProject");

@@ -171,17 +171,21 @@ public partial class MainWindow
             return;
         }
         RuleSetsList.SelectedItem = set;
-        bool canRun = viewModel.SelectedProject is { IsIndependent: false } && !viewModel.IsLoading &&
+        bool independent = viewModel.SelectedProject?.IsIndependent == true;
+        bool canRun = viewModel.SelectedProject is not null && !viewModel.IsLoading &&
             !RuleSetHasUnsavedChanges(set.Id);
-        RuleSetRunCurrent.IsEnabled = canRun && viewModel.SelectedCheckpoint is { SharedRelativePath: false };
+        RuleSetRunCurrent.Header = UiText.Get(independent ? "RunCurrentFolderRules" : "RunCurrentCheckpointRules");
+        RuleSetRunAll.Header = UiText.Get(independent ? "RunProjectArchiveRules" : "RunAllCheckpointRules");
+        RuleSetRunCurrent.IsEnabled = canRun && (independent ? CurrentRuleFolder is not null :
+            viewModel.SelectedCheckpoint is { SharedRelativePath: false });
         RuleSetRunAll.IsEnabled = canRun;
-        RuleSetUseAutomatically.IsEnabled = viewModel.SelectedProject is { IsIndependent: false } && !viewModel.IsLoading;
+        RuleSetUseAutomatically.IsEnabled = viewModel.SelectedProject is not null && !viewModel.IsLoading;
     }
 
     private async void RunRuleSetForCurrentCheckpoint(object sender, RoutedEventArgs e)
     {
-        if (RuleSetsList.SelectedItem is ArchiveRuleSet set && viewModel.SelectedCheckpoint is { } checkpoint)
-            await PreviewArchiveRulesAsync(checkpoint, set);
+        if (RuleSetsList.SelectedItem is ArchiveRuleSet set)
+            await PreviewCurrentScopeRulesAsync(set);
     }
 
     private async void RunRuleSetForAllCheckpoints(object sender, RoutedEventArgs e)
@@ -192,7 +196,7 @@ public partial class MainWindow
 
     private void AssignAutomaticRuleSet(object sender, RoutedEventArgs e)
     {
-        if (!CanManageRuleSets || viewModel.SelectedProject is not { IsIndependent: false } project || RuleSetsList.SelectedItem is not ArchiveRuleSet set)
+        if (!CanManageRuleSets || viewModel.SelectedProject is not { } project || RuleSetsList.SelectedItem is not ArchiveRuleSet set)
             return;
         try
         {

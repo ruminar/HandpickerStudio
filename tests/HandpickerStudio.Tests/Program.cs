@@ -178,6 +178,7 @@ try
     TestSharedArchiveRuleSets(temporary.CreateSubdirectory("ArchiveRuleSets").FullName);
     TestFolderBrowser(temporary.CreateSubdirectory("FolderBrowser").FullName);
     TestIndependentProject(temporary.CreateSubdirectory("IndependentProject").FullName);
+    TestIndependentArchive(temporary.CreateSubdirectory("IndependentArchive").FullName);
     TestFolderOperations(temporary.CreateSubdirectory("FolderOperations").FullName);
     TestManualArchive(temporary.CreateSubdirectory("ManualArchive").FullName);
     TestObsoleteArchiveRecords(temporary.CreateSubdirectory("ObsoleteArchiveRecords").FullName);
@@ -659,6 +660,72 @@ static void TestIndependentProject(string workspace)
     var checkpointScan = CatalogService.ReadImages(existing, checkpointCatalog, [], default, includeArchive: false, projects: loaded.Projects);
     Check(checkpointScan.Images is [{ CheckpointPath: "Cat.safetensors" }] && checkpointScan.Warnings.Length == 0,
         "an independent project sharing Output does not change checkpoint image ownership");
+}
+
+static void TestIndependentArchive(string workspace)
+{
+    var first = Root("First");
+    var second = Root("Second");
+    var project = new Project(Guid.NewGuid(), "Independent sorting", "", "", "", [first, second], Kind: ProjectKind.Independent);
+    Project[] projects = [project];
+    string history = Path.Combine(workspace, "Runtime");
+    string old = Save(first.OutputPath, "A/nested/old.jpg", "snow");
+    string unmatched = Save(first.OutputPath, "A/other.jpg", "sun");
+    string today = DateTime.Today.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+    string recent = Save(first.OutputPath, "A/recent.jpg", "snow", recent: true);
+    string recentFolder = Save(first.OutputPath, $"A/{today}/20261332/old.jpg", "snow");
+    string otherFolder = Save(first.OutputPath, "AB/old.jpg", "snow");
+    string otherRoot = Save(second.OutputPath, "A/old.jpg", "snow");
+    string archiveDefault = Path.Combine(ArchiveLabels.Prepare(first.ArchivePath, "default"), "$$$");
+    string defaultInScope = Save(archiveDefault, "A/before.jpg", "snow");
+    string defaultOutside = Save(archiveDefault, "AB/before.jpg", "snow");
+    var folder = FolderOperations.Capture(new(project.Id, first, false, Path.Combine(first.OutputPath, "A")), default);
+    var snow = new ArchiveRule(Guid.NewGuid(), true, ["snow"], false, "Snow");
+    var plan = ArchiveHistory.PlanByRules(projects, project, [], null, [snow], default, includeDefault: true, folder: folder);
+    Check(plan.Independent && plan.Unmatched == 1 && plan.Candidates.Select(item => item.Image.FullPath).ToHashSet()
+        .SetEquals([old, defaultInScope]) && plan.Warnings.Contains(UiText.Format("IndependentArchiveDateExcluded", 2)),
+        "independent folder sorting includes nested Output and corresponding default images, and excludes today's images and other scopes");
+    string late = Save(first.OutputPath, "A/late.jpg", "snow");
+    ArchiveHistory.Run(history, projects, project, [], null, false, (_, _) => false, null, plan: plan);
+    string labelPath = Path.Combine(first.ArchivePath, "Snow", "$$$");
+    Check(!File.Exists(old) && !File.Exists(defaultInScope) && File.Exists(Path.Combine(labelPath, "A", "nested", "old.jpg")) &&
+        File.Exists(Path.Combine(labelPath, "A", "before.jpg")) && new[] { recent, recentFolder, late, otherFolder, otherRoot, defaultOutside }.All(File.Exists),
+        "independent sorting moves only approved files into the reserved owner folder with Output-relative paths");
+
+    var byComment = ArchiveHistory.PlanByComment(projects, project, [], null, ["sun"], default, folder: folder);
+    Check(byComment.Candidates is [{ Image.FullPath: var match }] && match == unmatched,
+        "independent JPEG comment archiving can target an Output folder");
+    ArchiveHistory.Run(history, projects, project, [], null, false, (_, _) => false, null, plan: byComment, label: "Sun");
+    var all = ArchiveHistory.PlanByRules(projects, project, [], null, [snow], default);
+    Check(all.Candidates.Select(item => item.Image.FullPath).ToHashSet().SetEquals([late, otherFolder, otherRoot]),
+        "independent project-wide sorting covers every enabled root and defaults stay out unless included");
+    var preference = new ProjectArchiveRules(project.Id, [snow], IncludeDefault: false, KeepUnmatchedOutput: true);
+    ArchiveHistory.Run(history, projects, project, [], null, false, (_, _) => false, null, automaticRules: preference);
+    Check(new[] { late, otherFolder, otherRoot }.All(path => !File.Exists(path)) &&
+        File.Exists(Path.Combine(second.ArchivePath, "Snow", "$$$", "A", "old.jpg")),
+        "independent automatic sorting uses the same dedicated Archive layouts");
+
+    var relabel = ArchiveHistory.PlanLabelRestore(project, "Snow", default, returnToDefault: true, projects: projects);
+    ArchiveHistory.Run(history, projects, project, [], null, true, (_, _) => false, null, restorePlan: relabel);
+    Check(File.Exists(Path.Combine(first.ArchivePath, "default", "$$$", "A", "nested", "old.jpg")),
+        "independent archives return to default without changing their original Output path");
+    File.WriteAllText(late, "keep this conflicting Output file");
+    ArchiveHistory.Run(history, projects, project, [], null, true, (_, _) => false, null);
+    Check(new[] { old, unmatched, otherFolder, otherRoot }.All(File.Exists) &&
+        File.ReadAllText(late) == "keep this conflicting Output file" && File.Exists(Path.Combine(archiveDefault, "A", "late.jpg")),
+        "independent project restore returns images to their original roots and leaves conflicts untouched");
+
+    ImageRoot Root(string name) => new(Guid.NewGuid(), name, Directory.CreateDirectory(Path.Combine(workspace, name)).FullName,
+        Path.Combine(workspace, name + "Archive"), true);
+
+    static string Save(string root, string relative, string comment, bool recent = false)
+    {
+        string path = Path.GetFullPath(Path.Combine(root, relative));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, Jpeg(comment));
+        File.SetLastWriteTimeUtc(path, recent ? DateTime.UtcNow : new DateTime(2020, 1, 1, 12, 0, 0, DateTimeKind.Utc));
+        return path;
+    }
 }
 
 static void TestFolderOperations(string workspace)

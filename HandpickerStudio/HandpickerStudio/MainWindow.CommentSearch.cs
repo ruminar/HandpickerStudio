@@ -216,9 +216,8 @@ public partial class MainWindow
     }
 
     private bool CanPrepareCommentArchive() => IsLoaded && IsCommentPaneAvailable &&
-        viewModel.SelectedProject is { IsIndependent: false } &&
         !operationRunning && commentArchivePreparation is null && !viewModel.IsLoading && !viewModel.IsSearchingComments &&
-        viewModel.CanSave && !viewModel.IsShowingFolder && viewModel.HasVisibleOutput &&
+        viewModel.CanSave && (viewModel.SelectedProject?.IsIndependent == true || !viewModel.IsShowingFolder && viewModel.HasVisibleOutput) &&
         !commentConditions.Any(condition => condition.HasPendingEdit);
 
     private void RefreshCommentArchiveButtons()
@@ -226,6 +225,11 @@ public partial class MainWindow
         RefreshArchiveRuleRunOptions();
         bool ready = viewModel.SelectedProject is not null && CanPrepareCommentArchive();
         ArchiveCommentMatchesProject.IsEnabled = ready;
+        if (viewModel.SelectedProject?.IsIndependent == true)
+        {
+            ArchiveCommentMatchesCheckpoint.IsEnabled = ready && CurrentRuleFolder is not null;
+            return;
+        }
         DateOnly today = DateOnly.FromDateTime(DateTime.Today);
         ArchiveCommentMatchesCheckpoint.IsEnabled = ready && (viewModel.IsShowingUnassigned
             ? viewModel.Images.Any(image => ArchiveHistory.HasUnassignedArchiveDate(image, today) || ArchiveHistory.IsDefaultArchive(image))
@@ -252,9 +256,10 @@ public partial class MainWindow
         if (viewModel.SelectedProject is not { } project || !CanPrepareCommentArchive())
             return;
         string? displayed = viewModel.SelectedCheckpoint?.RelativePath;
+        var folder = !projectWide && project.IsIndependent ? CurrentRuleFolder : null;
         bool showingUnassigned = viewModel.IsShowingUnassigned;
         bool unassigned = !projectWide && showingUnassigned;
-        if (!projectWide && !unassigned && displayed is null)
+        if (!projectWide && !unassigned && displayed is null && folder is null)
             return;
 
         string title = projectWide ? viewModel.ArchiveProjectLabel : viewModel.ArchiveCurrentViewLabel;
@@ -270,14 +275,14 @@ public partial class MainWindow
         {
             string scope = UiText.Format(hasFilter ? "CommentArchiveProjectConfirmation" : "ArchiveAllProjectConfirmation", project.Name) +
                 Environment.NewLine +
-                UiText.Get("CommentArchiveIncludesOtherCheckpoints");
+                UiText.Get(project.IsIndependent ? "ArchiveAllEnabledRoots" : "CommentArchiveIncludesOtherCheckpoints");
             string message = WithUnfilteredNotice(scope);
             string withDefault = message + Environment.NewLine + UiText.Get("DefaultArchiveIncluded");
             if (!ConfirmCommentArchive(title, message, withDefault, hasOutput: true, out label, out includeDefault) || !StillApplicable())
                 return;
             RecordArchiveRule(project, terms, label);
         }
-        bool scanDefault = projectWide ? includeDefault : viewModel.ArchiveLabelsInProject.Any(item =>
+        bool scanDefault = projectWide ? includeDefault : project.IsIndependent || viewModel.ArchiveLabelsInProject.Any(item =>
             item.Name.Equals(ArchiveLabels.Default, StringComparison.OrdinalIgnoreCase) && item.Count != 0);
 
         using var preparation = CancellationTokenSource.CreateLinkedTokenSource(windowLifetime.Token);
@@ -298,7 +303,8 @@ public partial class MainWindow
                     ? ArchiveHistory.PlanUnassignedByComment(projects, project, holds, displayedImages, terms,
                         preparation.Token, cache, reportProgress, scanDefault)
                     : ArchiveHistory.PlanByComment(projects, project, holds, projectWide ? null : displayed, terms,
-                        preparation.Token, cache, reportProgress, scanDefault),
+                        preparation.Token, cache, reportProgress, scanDefault,
+                        folder is null ? null : FolderOperations.Capture(folder, preparation.Token)),
                     preparation.Token);
                 preparation.Token.ThrowIfCancellationRequested();
             }
@@ -342,12 +348,12 @@ public partial class MainWindow
 
                 string ConfirmCandidates(CommentArchivePlan candidates, int? fromDefault = null)
                 {
-                    string counts = unassigned
+                    string counts = folder is not null ? UiText.Format("ManualArchiveImageCount", candidates.Candidates.Length) : unassigned
                         ? UiText.Format("UnassignedArchiveCandidateCount", project.Name, candidates.Candidates.Length)
                         : UiText.Format("CommentArchiveConfirmation", project.Name, candidates.CheckpointCount, candidates.Candidates.Length);
                     if (fromDefault is { } count)
                         counts += Environment.NewLine + UiText.Format("DefaultArchiveIncludedCount", count);
-                    string scope = unassigned
+                    string scope = folder is not null ? UiText.Format("ArchiveFolderAndDescendants", folder.FullPath) : unassigned
                         ? string.Join(Environment.NewLine, candidates.Candidates.Select(candidate => candidate.Image.Root.OutputPath)
                             .Distinct(StringComparer.OrdinalIgnoreCase))
                         : displayed!;
@@ -412,6 +418,7 @@ public partial class MainWindow
         }
 
         bool StillApplicable() => ReferenceEquals(viewModel.SelectedProject, project) &&
+            (folder is null || folder == viewModel.SelectedFolder) &&
             displayed == viewModel.SelectedCheckpoint?.RelativePath && showingUnassigned == viewModel.IsShowingUnassigned &&
             ReferenceEquals(viewModel.CommentTerms, terms) &&
             CanPrepareCommentArchive();

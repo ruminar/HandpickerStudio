@@ -108,7 +108,7 @@
             <TabItem x:Name="ArchiveTab" Header="{loc:Text ArchiveSettings}">
                 <DockPanel Margin="14">
                     <StackPanel DockPanel.Dock="Top">
-                        <TextBlock Text="{loc:Text MoveEligibleOutputImagesFromBeforeTodayInto}"
+                        <TextBlock x:Name="ArchiveDescription" Text="{loc:Text MoveEligibleOutputImagesFromBeforeTodayInto}"
                                    TextWrapping="Wrap" />
                         <StackPanel x:Name="AutomaticArchiveOptions" Margin="0,12,0,12" IsEnabled="False">
                             <CheckBox x:Name="AutoArchiveCheckBox" Content="{loc:Text ArchiveImagesAutomaticallyAtAppStartup}"
