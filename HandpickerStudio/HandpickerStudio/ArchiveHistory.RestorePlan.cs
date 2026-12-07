@@ -17,22 +17,24 @@ internal static partial class ArchiveHistory
         PlanRestore(project, selection: null, unassignedOnly: true, label: null, token, reportProgress, projects: projects);
 
     internal static ArchiveRestorePlan PlanLabelRestore(Project project, string label, CancellationToken token,
-        Action<ArchiveProgress>? reportProgress = null, bool returnToDefault = false, Project[]? projects = null)
+        Action<ArchiveProgress>? reportProgress = null, bool returnToDefault = false, Project[]? projects = null,
+        Guid? rootId = null)
     {
         label = ArchiveLabels.Normalize(label);
         if (returnToDefault && label == ArchiveLabels.Default)
             return new(project.Id, [], [], ReturnToDefault: true);
-        return PlanRestore(project, selection: null, unassignedOnly: false, label, token, reportProgress, returnToDefault, projects);
+        return PlanRestore(project, selection: null, unassignedOnly: false, label, token, reportProgress, returnToDefault, projects, rootId);
     }
 
     private static ArchiveRestorePlan PlanRestore(Project project, HashSet<string>? selection, bool unassignedOnly, string? label,
-        CancellationToken token, Action<ArchiveProgress>? reportProgress, bool returnToDefault = false, Project[]? projects = null)
+        CancellationToken token, Action<ArchiveProgress>? reportProgress, bool returnToDefault = false, Project[]? projects = null,
+        Guid? rootId = null)
     {
         reportProgress?.Invoke(new(ArchiveProgressStage.ScanningRestoreFolders));
         var referenceRoots = ReferenceRootCheck.Inspect(project, token, projects: projects, validateArchiveLayout: true);
         var paths = new List<(ImageRoot Root, ArchiveSource Source)>();
         var warnings = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var root in project.Roots.Where(root => root.Enabled))
+        foreach (var root in project.Roots.Where(root => root.Enabled && (rootId is null || root.Id == rootId)))
         {
             token.ThrowIfCancellationRequested();
             if (RestoreRootProblem(referenceRoots, root.Id) is { } blocked)
@@ -134,7 +136,7 @@ internal static partial class ArchiveHistory
         return (location, output);
     }
 
-    private static string? ReadArchiveOwner(string directory)
+    internal static string? ReadArchiveOwner(string directory)
     {
         if (!ArchiveDirectory.RequireManagedDirectory(directory))
             throw new DirectoryNotFoundException(directory);

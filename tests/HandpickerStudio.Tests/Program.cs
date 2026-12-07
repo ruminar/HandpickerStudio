@@ -705,6 +705,22 @@ static void TestIndependentArchive(string workspace)
         File.Exists(Path.Combine(second.ArchivePath, "Snow", "$$$", "A", "old.jpg")),
         "independent automatic sorting uses the same dedicated Archive layouts");
 
+    Save(Path.Combine(first.ArchivePath, "Unmanaged", "$$$"), "ignored.jpg", "snow");
+    var totals = CatalogService.CountIndependentImages(project, projects, default);
+    Check(!totals.IsPartial && totals.OutputCount == 2 && totals.Labels["Snow"].Count == 5 &&
+        totals.Labels["Snow"].OutputPaths.SequenceEqual([first.OutputPath, second.OutputPath]) &&
+        totals.Labels["Sun"].Count == 1 && totals.Labels["default"].Count == 1 && !totals.Labels.ContainsKey("Unmanaged"),
+        "independent counts cover both enabled roots and ignore unmanaged Archive folders");
+
+    var scopedRestore = ArchiveHistory.PlanLabelRestore(project, "Snow", default, projects: projects, rootId: second.Id);
+    Check(scopedRestore.Candidates is [{ Source.OutputPath: var restored }] && restored == otherRoot,
+        "a right-clicked Archive label plans a restore for only its own reference root");
+    ArchiveHistory.Run(history, projects, project, [], null, true, (_, _) => false, null, restorePlan: scopedRestore);
+    totals = CatalogService.CountIndependentImages(project, projects, default);
+    Check(File.Exists(otherRoot) && totals.OutputCount == 3 && totals.Labels["Snow"].Count == 4 &&
+        totals.Labels["Snow"].OutputPaths.SequenceEqual([first.OutputPath]),
+        "independent counts follow scoped restores and the other root's same label stays in Archive");
+
     var relabel = ArchiveHistory.PlanLabelRestore(project, "Snow", default, returnToDefault: true, projects: projects);
     ArchiveHistory.Run(history, projects, project, [], null, true, (_, _) => false, null, restorePlan: relabel);
     Check(File.Exists(Path.Combine(first.ArchivePath, "default", "$$$", "A", "nested", "old.jpg")),

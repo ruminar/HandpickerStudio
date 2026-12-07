@@ -52,6 +52,7 @@ internal sealed record Catalog(Checkpoint[] Checkpoints, CheckpointGroup[] Group
 internal sealed record OutputFolder(string Location, string PhysicalPath, string HoldPath);
 
 internal sealed record ImageScan(ImageEntry[] Images, RootStatus[] Roots, string[] Warnings);
+internal sealed record IndependentImageTotals(int OutputCount, Dictionary<string, (int Count, string[] OutputPaths)> Labels, bool IsPartial);
 
 internal static partial class CatalogService
 {
@@ -481,6 +482,57 @@ internal static partial class CatalogService
     {
         try { return ImageVersion.Read(file); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    internal static IndependentImageTotals CountIndependentImages(Project project, Project[] projects, CancellationToken token)
+    {
+        var check = ReferenceRootCheck.Inspect(project, token, projects: projects, validateArchiveLayout: true);
+        var labels = new Dictionary<string, (int Count, string[] OutputPaths)>(StringComparer.OrdinalIgnoreCase);
+        bool partial = check.Conflicts.Count != 0 || check.OutputErrors.Count != 0 || check.ArchiveErrors.Count != 0;
+        int outputCount = 0;
+
+        foreach (var root in project.Roots.Where(root => root.Enabled))
+        {
+            token.ThrowIfCancellationRequested();
+            if (check.Conflicts.Any(conflict => conflict.Affects(root.Id)))
+                continue;
+            if (!check.OutputErrors.ContainsKey(root.Id))
+                outputCount += CountImages(root.OutputPath);
+            if (check.ArchiveErrors.ContainsKey(root.Id))
+                continue;
+
+            try
+            {
+                if (!ArchiveDirectory.HasDirectory(root.ArchivePath))
+                    continue;
+                var archive = new FolderLocation(project.Id, root, true, root.ArchivePath);
+                foreach (var folder in FolderBrowser.ReadChildren(archive, token))
+                {
+                    token.ThrowIfCancellationRequested();
+                    try
+                    {
+                        if (!ArchiveLabels.IsLabelFolder(folder.FullPath))
+                            continue;
+                        string owner = Path.Combine(folder.FullPath, ArchiveDirectory.UnmatchedFolderName);
+                        if (!ArchiveDirectory.RequireManagedDirectory(owner))
+                            continue;
+                        if (ArchiveHistory.ReadArchiveOwner(owner) is not null)
+                            continue;
+                        int count = CountImages(owner);
+                        if (count == 0)
+                            continue;
+                        var previous = labels.GetValueOrDefault(folder.Name, (Count: 0, OutputPaths: Array.Empty<string>()));
+                        labels[folder.Name] = (previous.Count + count, [.. previous.OutputPaths, root.OutputPath]);
+                    }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { partial = true; }
+                }
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { partial = true; }
+        }
+
+        return new(outputCount, labels, partial);
+
+        int CountImages(string folder) => EnumerateFiles(folder, _ => partial = true, token).Count(IsImage);
     }
 
     private static void ReadIndependentArchiveImages(Guid projectId, ImageRoot root, IEnumerable<ImageEntry>? selected,

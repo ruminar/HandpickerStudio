@@ -614,6 +614,11 @@
     "en": "Return images in “{0}” to Output ({1:N0} images shown in the tree).\nThe paths below each label and checkpoint are preserved.",
     "zh-Hans": "将标签“{0}”中的图像移回 Output（树中显示 {1:N0} 张图像）。\n移动时会保留标签和 Checkpoint 下的相对路径。"
   },
+  "FolderLabelRestoreConfirmation": {
+    "ja": "ラベル「{0}」の画像 {1:N0} 枚を、以下のOutput内の元の場所に戻します。\n{2}",
+    "en": "Return {1:N0} images in “{0}” to their original locations in the following Output folders.\n{2}",
+    "zh-Hans": "将标签“{0}”中的 {1:N0} 张图像恢复到以下 Output 文件夹中的原位置。\n{2}"
+  },
   "ImageFilterPane": {
     "ja": "画像フィルター",
     "en": "Image filters",

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO;
 
 namespace HandpickerStudio;
 
@@ -24,14 +25,25 @@ internal sealed class GalleryArchiveLabel(string name, int count, bool isShown, 
 internal sealed partial class MainViewModel
 {
     private Guid? archiveFilterProject;
+    private CancellationTokenSource? independentTotalsLoad;
+    private IndependentImageTotals? independentTotals;
+    private bool independentTotalsVisible;
+    private bool independentTotalsFailed;
     private readonly HashSet<string> shownArchiveLabels = new(StringComparer.OrdinalIgnoreCase) { ArchiveLabels.Default };
     public GalleryArchiveLabel[] ArchiveLabelsInProject { get; private set; } = [new(ArchiveLabels.Default, 0, true, [])];
     public bool ShowTodayOutputImages { get; private set; } = true;
     public bool ShowPastOutputImages { get; private set; } = true;
     public bool? OutputSourcesChecked => ShowTodayOutputImages == ShowPastOutputImages ? ShowTodayOutputImages : null;
     internal bool HasVisibleOutput => OutputSourcesChecked != false;
-    public string OutputSourceCaption => UiText.Format("ArchiveSourceCount", "Output", allImages.Count(image => !image.FromArchive));
-    public string ArchiveSourceCaption => UiText.Format("ArchiveSourceCount", "Archive", ArchiveLabelsInProject.Sum(label => label.Count));
+    public bool CanToggleImageSources => selectedProject?.IsIndependent != true;
+    public string OutputSourceCaption => independentTotals is { } totals
+        ? UiText.Format("ArchiveSourceCount", "Output", totals.OutputCount)
+        : CanToggleImageSources ? UiText.Format("ArchiveSourceCount", "Output", allImages.Count(image => !image.FromArchive)) : "Output";
+    public string ArchiveSourceCaption => CanToggleImageSources || independentTotals is not null
+        ? UiText.Format("ArchiveSourceCount", "Archive", ArchiveLabelsInProject.Sum(label => label.Count)) : "Archive";
+    public string ImageTotalsStatus => CanToggleImageSources ? "" :
+        independentTotalsFailed || independentTotals?.IsPartial == true ? UiText.Get("SomeItemsCouldNotBeRead") :
+        independentTotals is null ? UiText.Get("Checking") : "";
     public bool? ArchiveSourcesChecked => shownArchiveLabels.Count == 0 ? false :
         shownArchiveLabels.Count == ArchiveLabelsInProject.Length ? true : null;
     public bool ShowArchiveMarks => !IsShowingFolder && HasVisibleOutput && shownArchiveLabels.Count != 0;
@@ -118,12 +130,14 @@ internal sealed partial class MainViewModel
         bool reset = archiveFilterProject != selectedProject?.Id;
         archiveFilterProject = selectedProject?.Id;
         bool showNew = reset || ArchiveSourcesChecked == true;
-        var labels = allImages.Where(image => image.ArchiveLabel is not null)
+        var labels = independentTotals is { } totals ? totals.Labels.ToDictionary(StringComparer.OrdinalIgnoreCase) :
+            allImages.Where(image => image.ArchiveLabel is not null)
             .GroupBy(image => image.ArchiveLabel!, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => (Count: group.Count(), OutputPaths: group
                 .Select(image => image.Root.OutputPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()),
                 StringComparer.OrdinalIgnoreCase);
-        labels.TryAdd(ArchiveLabels.Default, (0, []));
+        if (CanToggleImageSources || independentTotals is not null)
+            labels.TryAdd(ArchiveLabels.Default, (0, []));
         var previousLabels = ArchiveLabelsInProject.Select(label => label.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         ArchiveLabelsInProject = labels.OrderBy(item => !item.Key.Equals(ArchiveLabels.Default, StringComparison.OrdinalIgnoreCase))
             .ThenBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
@@ -136,7 +150,59 @@ internal sealed partial class MainViewModel
         Changed(nameof(ArchiveLabelsInProject));
         Changed(nameof(OutputSourceCaption));
         Changed(nameof(ArchiveSourceCaption));
+        Changed(nameof(CanToggleImageSources));
+        Changed(nameof(ImageTotalsStatus));
         NotifyArchiveSources();
+    }
+
+    internal void SetImageSourcesVisible(bool visible)
+    {
+        independentTotalsVisible = visible;
+        if (visible)
+            _ = LoadIndependentTotalsAsync();
+    }
+
+    private void InvalidateIndependentTotals()
+    {
+        independentTotalsLoad?.Cancel();
+        independentTotalsLoad = null;
+        independentTotals = null;
+        independentTotalsFailed = false;
+    }
+
+    private async Task LoadIndependentTotalsAsync()
+    {
+        if (!independentTotalsVisible || IsLoading || independentTotals is not null || independentTotalsLoad is not null ||
+            selectedProject is not { IsIndependent: true } project)
+            return;
+
+        using var load = new CancellationTokenSource();
+        independentTotalsLoad = load;
+        var token = load.Token;
+        var projects = settings.Projects;
+        independentTotalsFailed = false;
+        Changed(nameof(ImageTotalsStatus));
+        try
+        {
+            var totals = await Task.Run(() => CatalogService.CountIndependentImages(project, projects, token), token);
+            token.ThrowIfCancellationRequested();
+            independentTotals = totals;
+            RefreshArchiveSources();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            if (ReferenceEquals(independentTotalsLoad, load))
+            {
+                independentTotalsFailed = true;
+                Changed(nameof(ImageTotalsStatus));
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(independentTotalsLoad, load))
+                independentTotalsLoad = null;
+        }
     }
 
     private void NotifyArchiveSources()

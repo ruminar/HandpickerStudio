@@ -320,12 +320,13 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         var token = load.Token;
         Project? project = selectedProject;
         Project[] projects = settings.Projects;
+        InvalidateIndependentTotals();
 
         Groups = [];
         hasScannedImages = false;
         if (!keepGallery)
             allImages = [];
-        if (archiveFilterProject != project?.Id)
+        if (archiveFilterProject != project?.Id || project?.IsIndependent == true)
             RefreshArchiveSources();
         Roots = project?.Roots.Select(root => new RootStatus(root, root.Enabled ? UiText.Get("Checking") : UiText.Get("DisabledConnectionUnchecked"))).ToArray() ?? [];
         CollisionReport = "";
@@ -396,6 +397,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
                 Changed(nameof(CanRegisterMissingThumbnails));
                 NotifyGalleryActivity();
                 Changed(nameof(EmptyGalleryMessage));
+                _ = LoadIndependentTotalsAsync();
             }
         }
     }
@@ -405,6 +407,7 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
         currentLoad?.Cancel();
         commentSearch?.Cancel();
         folderLoad?.Cancel();
+        InvalidateIndependentTotals();
         GalleryCache?.Stop();
     }
 

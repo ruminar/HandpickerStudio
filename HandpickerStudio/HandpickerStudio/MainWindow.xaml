@@ -83,6 +83,8 @@
                 <StackPanel.ContextMenu>
                     <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
                         <MenuItem x:Name="FolderArchiveCommand" Header="{loc:Text ArchiveImages}" Click="ArchiveFolder" />
+                        <MenuItem x:Name="FolderRestoreLabelCommand" Header="{loc:Text ReturnLabelToOutput}"
+                                  Click="RestoreFolderArchiveLabel" Visibility="Collapsed" />
                         <MenuItem Header="{loc:Text FolderViewOpenFolder}" Click="OpenFolderInExplorer" />
                         <MenuItem Header="{loc:Text FolderViewReload}" Click="ReloadFolderNode" />
                         <MenuItem x:Name="FolderRenameCommand" Header="{loc:Text FolderRename}" Click="RenameFolder" />
@@ -723,22 +725,26 @@
                             </ScrollViewer>
                         </TabItem>
                         <TabItem x:Name="ImageSourcesTab" Header="{loc:Text DisplayedImages}" HeaderTemplate="{StaticResource PaneTabHeaderTemplate}">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                          IsVisibleChanged="ImageSourcesVisibilityChanged">
                                     <StackPanel Margin="4,6,4,0">
                                         <CheckBox Content="{Binding OutputSourceCaption}" IsChecked="{Binding OutputSourcesChecked, Mode=OneWay}"
-                                                  Click="ToggleOutputSources" Margin="0,0,0,5" />
+                                                  IsEnabled="{Binding CanToggleImageSources}" Click="ToggleOutputSources" Margin="0,0,0,5" />
                                         <CheckBox Content="{loc:Text ShowTodayOutputImages}" IsChecked="{Binding ShowTodayOutputImages, Mode=OneWay}"
+                                                  Visibility="{Binding CanToggleImageSources, Converter={StaticResource BooleanVisibility}}"
                                                   Click="ToggleTodayOutputImages" Margin="18,0,0,5" />
                                         <CheckBox Content="{loc:Text ShowPastOutputImages}" IsChecked="{Binding ShowPastOutputImages, Mode=OneWay}"
+                                                  Visibility="{Binding CanToggleImageSources, Converter={StaticResource BooleanVisibility}}"
                                                   Click="TogglePastOutputImages" Margin="18,0,0,5" />
                                         <CheckBox Content="{Binding ArchiveSourceCaption}" IsChecked="{Binding ArchiveSourcesChecked, Mode=OneWay}"
-                                                  Click="ToggleArchiveSources" Margin="0,0,0,4" />
+                                                  IsEnabled="{Binding CanToggleImageSources}" Click="ToggleArchiveSources" Margin="0,0,0,4" />
                                         <ItemsControl ItemsSource="{Binding ArchiveLabelsInProject}" Margin="18,0,0,0">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
                                                     <CheckBox Content="{Binding Caption}" IsChecked="{Binding IsShown, Mode=OneWay}"
+                                                              IsEnabled="{Binding DataContext.CanToggleImageSources, RelativeSource={RelativeSource AncestorType=Window}}"
                                                               Click="ToggleArchiveSource" ContextMenuOpening="PrepareLabelRestoreMenu"
-                                                              Margin="0,0,0,4" ToolTip="{Binding Caption}">
+                                                              ContextMenuService.ShowOnDisabled="True" Margin="0,0,0,4" ToolTip="{Binding Caption}">
                                                         <CheckBox.ContextMenu>
                                                             <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
                                                                 <MenuItem Header="{loc:Text ReturnLabelToDefault}" Click="ReturnArchiveLabelToDefault"
@@ -752,6 +758,7 @@
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
+                                        <TextBlock Text="{Binding ImageTotalsStatus}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
                                     </StackPanel>
                             </ScrollViewer>
                         </TabItem>

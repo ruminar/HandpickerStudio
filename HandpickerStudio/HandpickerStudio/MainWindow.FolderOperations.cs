@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -24,6 +25,10 @@ public partial class MainWindow
                     item.Visibility = folder.FromArchive ? Visibility.Collapsed : Visibility.Visible;
                     item.IsEnabled = ready;
                     break;
+                case "FolderRestoreLabelCommand":
+                    item.Visibility = IsIndependentArchiveLabel(folder) ? Visibility.Visible : Visibility.Collapsed;
+                    item.IsEnabled = ready;
+                    break;
                 case "FolderRenameCommand":
                 case "FolderRecycleCommand":
                     item.IsEnabled = editable;
@@ -42,6 +47,17 @@ public partial class MainWindow
             return;
 
         await RunManualArchiveAsync(project, folder: folder);
+    }
+
+    private bool IsIndependentArchiveLabel(FolderLocation folder) => folder.FromArchive && !folder.IsRoot &&
+        viewModel.SelectedProject is { IsIndependent: true } project && project.Id == folder.ProjectId &&
+        project.Roots.Contains(folder.Root) &&
+        string.Equals(Path.GetDirectoryName(folder.FullPath), folder.RootPath, StringComparison.OrdinalIgnoreCase);
+
+    private async void RestoreFolderArchiveLabel(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: FolderTreeNode { Location: { } folder } } && IsIndependentArchiveLabel(folder))
+            await RestoreArchiveLabelAsync(folder.Name, folder: folder);
     }
 
     private async void RenameFolder(object sender, RoutedEventArgs e) => await RunFolderMutationAsync(sender, rename: true);
