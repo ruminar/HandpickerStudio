@@ -29,16 +29,19 @@ public partial class MainWindow
     private void PrepareImageMenu(object sender, ContextMenuEventArgs e)
     {
         var images = Gallery.SelectedItems.OfType<ImageEntry>().ToArray();
-        if (images.Length == 0 || viewModel.IsLoading || operationRunning || viewModel.IsShowingFolder)
+        if (images.Length == 0 || !CanStartProjectFileOperation)
         {
             e.Handled = true;
             return;
         }
 
+        SelectGalleryFileMenu.IsEnabled = RenameGalleryFileMenu.IsEnabled = images.Length == 1;
+        var logicalVisibility = viewModel.IsShowingFolder ? Visibility.Collapsed : Visibility.Visible;
+        RecycleImagesMenu.Visibility = MoveImagesMenu.Visibility = ThumbnailMenu.Visibility = GalleryLogicalMenuSeparator.Visibility = logicalVisibility;
         RecycleImagesMenu.IsEnabled = true;
         MoveImagesMenu.IsEnabled = viewModel.Projects.Any(project => !project.IsIndependent && project.Roots.Any(root => root.Enabled));
         ThumbnailMenu.IsEnabled = images is [{ CheckpointPath: not null }];
-        ReleaseLegacyHoldsMenu.Visibility = viewModel.CanSave && images.Any(image => image.LegacyHolds is { Length: > 0 })
+        ReleaseLegacyHoldsMenu.Visibility = !viewModel.IsShowingFolder && images.Any(image => image.LegacyHolds is { Length: > 0 })
             ? Visibility.Visible : Visibility.Collapsed;
     }
 

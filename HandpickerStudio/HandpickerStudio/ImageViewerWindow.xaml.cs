@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -15,6 +16,7 @@ public partial class ImageViewerWindow : Window
     private int currentIndex;
     private int wheelRemainder;
     private bool operationRunning;
+    private (Point Origin, ImageEntry Image)? imageDrag;
 
     internal ImageViewerWindow(ImageEntry[] images, int startIndex, Project project, Checkpoint? checkpoint, PreviewCache? galleryCache,
         bool readOnly = false)
@@ -68,6 +70,18 @@ public partial class ImageViewerWindow : Window
 
     private void NavigateWithKey(object sender, KeyEventArgs e)
     {
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is Key.C or Key.X)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat)
+            {
+                if (e.Key == Key.C)
+                    CopyCurrentFile(sender, e);
+                else
+                    CutCurrentFile(sender, e);
+            }
+            return;
+        }
         if (e.Key == Key.Delete)
         {
             e.Handled = true;
@@ -103,6 +117,61 @@ public partial class ImageViewerWindow : Window
     }
 
     private void ConfirmClose(object? sender, CancelEventArgs e) => e.Cancel = operationRunning;
+
+    private async void CopyCurrentFile(object sender, RoutedEventArgs e) => await WriteCurrentClipboardAsync(cut: false);
+    private async void CutCurrentFile(object sender, RoutedEventArgs e) => await WriteCurrentClipboardAsync(cut: true);
+
+    private async Task WriteCurrentClipboardAsync(bool cut)
+    {
+        if (!operationRunning && images.Count != 0 &&
+            await ImageClipboard.WriteAsync(project, [images[currentIndex]], cut) is { } warning && IsLoaded)
+            MessageBox.Show(this, warning, UiText.Get(cut ? "CutImageFiles" : "Copy"));
+    }
+
+    private void CopyCurrentFileName(object sender, RoutedEventArgs e) => CopyCurrentFileText(image => image.Name);
+    private void CopyCurrentFilePath(object sender, RoutedEventArgs e) => CopyCurrentFileText(image => image.FullPath);
+
+    private void CopyCurrentFileText(Func<ImageEntry, string> select)
+    {
+        if (images.Count == 0)
+            return;
+        try { ImageClipboard.CopyText([select(images[currentIndex])]); }
+        catch (Exception error) when (MainWindow.IsOperationError(error)) { MessageBox.Show(this, error.Message, UiText.Get("Copy")); }
+    }
+
+    private void SelectCurrentFileInExplorer(object sender, RoutedEventArgs e)
+    {
+        if (images.Count != 0)
+            MainWindow.SelectFileInExplorer(this, images[currentIndex]);
+    }
+
+    private void ImageDragPress(object sender, MouseButtonEventArgs e) =>
+        imageDrag = !operationRunning && images.Count != 0 && e.ClickCount == 1 && Keyboard.Modifiers == ModifierKeys.None
+            ? (e.GetPosition(ImageViewport), images[currentIndex])
+            : null;
+
+    private async void ImageDragMove(object sender, MouseEventArgs e)
+    {
+        if (operationRunning || e.LeftButton != MouseButtonState.Pressed || imageDrag is not { } drag ||
+            Owner is not MainWindow main || !MainWindow.ReachedDragThreshold(drag.Origin, e.GetPosition(ImageViewport)))
+            return;
+        imageDrag = null;
+        e.Handled = true;
+        await main.DragImageFilesAsync(ImageViewport, project, [drag.Image]);
+    }
+
+    internal void RefreshTransferredFiles(string[] paths)
+    {
+        if (images.Count == 0)
+            return;
+        var removed = paths.Where(path => !File.Exists(path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (images.RemoveAll(image => removed.Contains(image.FullPath)) == 0)
+            return;
+        if (images.Count == 0)
+            Close();
+        else
+            ShowAt(Math.Min(currentIndex, images.Count - 1));
+    }
 
     private async void RecycleCurrent(object sender, RoutedEventArgs e)
     {

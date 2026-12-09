@@ -180,6 +180,7 @@ try
     TestIndependentProject(temporary.CreateSubdirectory("IndependentProject").FullName);
     TestIndependentArchive(temporary.CreateSubdirectory("IndependentArchive").FullName);
     TestFolderOperations(temporary.CreateSubdirectory("FolderOperations").FullName);
+    TestImageFileTransfer(temporary.CreateSubdirectory("ImageFileTransfer").FullName);
     TestManualArchive(temporary.CreateSubdirectory("ManualArchive").FullName);
     TestObsoleteArchiveRecords(temporary.CreateSubdirectory("ObsoleteArchiveRecords").FullName);
     TestRelabelDefaultArchive(temporary.CreateSubdirectory("RelabelDefaultArchive").FullName);
@@ -660,6 +661,80 @@ static void TestIndependentProject(string workspace)
     var checkpointScan = CatalogService.ReadImages(existing, checkpointCatalog, [], default, includeArchive: false, projects: loaded.Projects);
     Check(checkpointScan.Images is [{ CheckpointPath: "Cat.safetensors" }] && checkpointScan.Warnings.Length == 0,
         "an independent project sharing Output does not change checkpoint image ownership");
+}
+
+static void TestImageFileTransfer(string workspace)
+{
+    string output = Directory.CreateDirectory(Path.Combine(workspace, "Output")).FullName;
+    string archive = Directory.CreateDirectory(Path.Combine(workspace, "Archive")).FullName;
+    string external = Directory.CreateDirectory(Path.Combine(workspace, "External")).FullName;
+    var root = new ImageRoot(Guid.NewGuid(), "Images", output, archive, true);
+    var project = new Project(Guid.NewGuid(), "Transfer", "", "", "", [root], Kind: ProjectKind.Independent);
+    var outputFolder = new FolderLocation(project.Id, root, false, output);
+    var archiveFolder = new FolderLocation(project.Id, root, true, archive);
+    var archiveTarget = ImageFileTransfer.CaptureDestination(project, [project], archiveFolder, default);
+    string source = MakeFile(output, "today.jpg");
+    string existing = MakeFile(output, "collision.jpg");
+    string existingDestination = MakeFile(archive, "collision.jpg");
+    string other = MakeFile(external, "notes.txt");
+    string directory = Directory.CreateDirectory(Path.Combine(external, "directory.png")).FullName;
+    string child = MakeFile(directory, "child.jpg");
+    string old = MakeFile(external, "same-path.jpg");
+    var oldImage = new ImageEntry(old, Path.GetFileName(old), "", null, null,
+        root with { OutputPath = external }, false, []);
+    var externalProject = project with { Roots = [oldImage.Root] };
+    var cut = ImageOperations.Capture(externalProject, oldImage);
+    File.Move(old, old + ".bak");
+    MakeFile(external, Path.GetFileName(old));
+    string[] offered = [source, existing, other, directory, old];
+
+    var result = ImageFileTransfer.Execute(archiveTarget, offered, move: true, [cut], (_, _) => false, null, default);
+    Check(result.Completed.SequenceEqual([source]) && result.Skipped == 1 && result.Failed == 1 && !result.AllMoved(offered.Length),
+        "mixed and partially failed move is never reported as a whole-list move");
+    Check(!File.Exists(source) && File.Exists(Path.Combine(archive, "today.jpg")) &&
+        new[] { existing, existingDestination, other, child, old }.All(File.Exists),
+        "today's image moves to raw Archive while nonimages, folders, conflicts, and replacement files remain");
+    var view = FolderBrowser.ReadImages(archiveFolder, false, default);
+    Check(view.Images.Any(image => image.Name == "today.jpg") && File.Exists(existingDestination),
+        "an image placed directly in an Archive root remains visible in folder view");
+
+    string copy = MakeFile(external, "copy.jpg");
+    var outputTarget = ImageFileTransfer.CaptureDestination(project, [project], outputFolder, default);
+    result = ImageFileTransfer.Execute(outputTarget, [copy], move: false, [], (_, _) => false, null, default);
+    string copied = Path.Combine(output, "copy.jpg");
+    Check(result.Completed.SequenceEqual([copy]) && File.Exists(copy) && File.ReadAllBytes(copied).SequenceEqual(File.ReadAllBytes(copy)) &&
+        File.GetLastWriteTimeUtc(copied) == File.GetLastWriteTimeUtc(copy), "copy preserves the original bytes and last-write timestamp");
+
+    var image = view.Images.Single(item => item.Name == "today.jpg");
+    ImageFileTransfer.Rename(ImageOperations.Capture(project, image), archiveTarget, "renamed", null, default);
+    Check(File.Exists(Path.Combine(archive, "renamed.jpg")) && !File.Exists(image.FullPath),
+        "rename supports a regular image in the Archive root");
+    Directory.Move(output, Path.Combine(workspace, "previous-output"));
+    Directory.CreateDirectory(output);
+    result = ImageFileTransfer.Execute(outputTarget, [copy], move: true, [], (_, _) => false, null, default);
+    Check(result.Failed == 1 && File.Exists(copy) && !File.Exists(copied),
+        "replacement destination aborts the batch before moving sources");
+
+    var olderCopy = ImageClipboard.BeginRequest(42);
+    var newerCopy = ImageClipboard.BeginRequest(42);
+    Check(!ImageClipboard.IsCurrent(olderCopy, 42) && ImageClipboard.IsCurrent(newerCopy, 42) &&
+        !ImageClipboard.IsCurrent(newerCopy, 43), "a late clipboard preparation cannot overwrite a newer request or an external write");
+
+    var effects = System.Windows.DragDropEffects.Copy | System.Windows.DragDropEffects.Move;
+    Check(ShellImageTransfer.ChooseDropEffect(effects, System.Windows.DragDropKeyStates.None, sameVolume: false) ==
+          System.Windows.DragDropEffects.Copy &&
+        ShellImageTransfer.ChooseDropEffect(effects, System.Windows.DragDropKeyStates.None, sameVolume: true) ==
+          System.Windows.DragDropEffects.Move &&
+        ShellImageTransfer.ChooseDropEffect(effects, System.Windows.DragDropKeyStates.ShiftKey, sameVolume: false) ==
+          System.Windows.DragDropEffects.Move, "multiple or uncertain volumes default to copy and Shift explicitly selects move");
+    Check(ImageFileTransfer.SameVolume([copy], archive), "same-volume detection uses the real backing volume");
+
+    static string MakeFile(string folder, string name)
+    {
+        string path = Path.Combine(folder, name);
+        File.WriteAllBytes(path, Jpeg("transfer fixture"));
+        return path;
+    }
 }
 
 static void TestIndependentArchive(string workspace)

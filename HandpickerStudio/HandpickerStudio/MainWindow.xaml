@@ -79,7 +79,8 @@
         <HierarchicalDataTemplate x:Key="FolderViewNodeTemplate" ItemsSource="{Binding Children}"
                                   ItemContainerStyle="{StaticResource FolderViewNodeStyle}">
             <StackPanel x:Name="FolderHeader" Background="Transparent" ToolTip="{Binding ToolTipText}" ToolTipService.ShowOnDisabled="True"
-                        ContextMenuOpening="PrepareFolderMenu">
+                        ContextMenuOpening="PrepareFolderMenu" AllowDrop="True" DragOver="FileDragOver"
+                        DragLeave="FileDragLeave" Drop="DropImageFiles">
                 <StackPanel.ContextMenu>
                     <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
                         <MenuItem x:Name="FolderArchiveCommand" Header="{loc:Text ArchiveImages}" Click="ArchiveFolder" />
@@ -87,7 +88,8 @@
                                   Click="RestoreFolderArchiveLabel" Visibility="Collapsed" />
                         <MenuItem Header="{loc:Text FolderViewOpenFolder}" Click="OpenFolderInExplorer" />
                         <MenuItem Header="{loc:Text FolderViewReload}" Click="ReloadFolderNode" />
-                        <MenuItem x:Name="FolderRenameCommand" Header="{loc:Text FolderRename}" Click="RenameFolder" />
+                        <MenuItem x:Name="FolderPasteFilesCommand" Header="{loc:Text PasteImageFiles}" InputGestureText="Ctrl+V" Click="PasteFolderFiles" />
+                        <MenuItem x:Name="FolderRenameCommand" Header="{loc:Text FolderRename}" InputGestureText="F2" Click="RenameFolder" />
                         <MenuItem x:Name="FolderRecycleCommand" Header="{loc:Text FolderRecycle}" Click="RecycleFolder" />
                     </ContextMenu>
                 </StackPanel.ContextMenu>
@@ -119,9 +121,13 @@
                 <DataTrigger Binding="{Binding Status}" Value="">
                     <Setter TargetName="FolderStatus" Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding ElementName=FolderHeader, Path=(loc:MainWindow.IsFileDropTarget)}" Value="True">
+                    <Setter TargetName="FolderHeader" Property="Background" Value="{DynamicResource SelectionFillBrush}" />
+                </DataTrigger>
             </HierarchicalDataTemplate.Triggers>
         </HierarchicalDataTemplate>
         <Style x:Key="FolderViewTreeStyle" TargetType="TreeView">
+            <EventSetter Event="PreviewKeyDown" Handler="FolderFileKeys" />
             <Setter Property="ItemTemplate" Value="{StaticResource FolderViewNodeTemplate}" />
             <Setter Property="ItemContainerStyle" Value="{StaticResource FolderViewNodeStyle}" />
             <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
@@ -544,8 +550,11 @@
                     <Grid>
                         <ListBox x:Name="Gallery" ItemsSource="{Binding Images}" BorderThickness="0" SelectionMode="Extended"
                                  IsEnabled="{Binding CanInteractWithGallery}" SelectionChanged="GalleryCommentSelectionChanged"
-                                 Background="{DynamicResource PanelBrush}" Foreground="{DynamicResource TextBrush}"
+                                 Foreground="{DynamicResource TextBrush}"
                                  PreviewMouseDoubleClick="OpenImage" PreviewMouseWheel="ScrollGalleryWithWheel" KeyDown="OpenImageWithKey"
+                                 PreviewKeyDown="GalleryFileKeys" PreviewMouseLeftButtonDown="GalleryImageDragPress"
+                                 PreviewMouseLeftButtonUp="GalleryImageDragRelease" PreviewMouseMove="GalleryImageDragMove"
+                                 AllowDrop="True" DragOver="FileDragOver" DragLeave="FileDragLeave" Drop="DropImageFiles"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                  PreviewMouseRightButtonDown="ImageMenuTarget" ContextMenuOpening="PrepareImageMenu"
                                  ScrollViewer.CanContentScroll="True"
@@ -553,6 +562,13 @@
                                  VirtualizingPanel.ScrollUnit="Item">
                             <ListBox.ContextMenu>
                                 <ContextMenu>
+                                    <MenuItem Header="{loc:Text Copy}" InputGestureText="Ctrl+C" Click="CopyGalleryFiles" />
+                                    <MenuItem Header="{loc:Text CutImageFiles}" InputGestureText="Ctrl+X" Click="CutGalleryFiles" />
+                                    <MenuItem Header="{loc:Text CopyImageFileNames}" Click="CopyGalleryFileNames" />
+                                    <MenuItem Header="{loc:Text CopyImageFilePaths}" Click="CopyGalleryFilePaths" />
+                                    <MenuItem x:Name="SelectGalleryFileMenu" Header="{loc:Text SelectImageInExplorer}" Click="SelectGalleryFileInExplorer" />
+                                    <MenuItem x:Name="RenameGalleryFileMenu" Header="{loc:Text RenameImageFile}" InputGestureText="F2" Click="RenameGalleryFile" />
+                                    <Separator x:Name="GalleryLogicalMenuSeparator" />
                                     <MenuItem x:Name="RecycleImagesMenu" Header="{loc:Text MoveToRecycleBin}" InputGestureText="Delete" Click="RecycleSelectedImages" />
                                     <MenuItem x:Name="MoveImagesMenu" Header="{loc:Text MoveToProject}" Click="MoveSelectedImages" />
                                     <MenuItem x:Name="ThumbnailMenu" Header="{loc:Text SetAsThumbnail}" Click="SetSelectedThumbnail" />
@@ -561,8 +577,12 @@
                             </ListBox.ContextMenu>
                             <ListBox.Style>
                                 <Style TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+                                    <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
                                     <Setter Property="ItemTemplate" Value="{StaticResource ImageListTemplate}" />
                                     <Style.Triggers>
+                                        <Trigger Property="loc:MainWindow.IsFileDropTarget" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource SelectionFillBrush}" />
+                                        </Trigger>
                                         <DataTrigger Binding="{Binding GalleryView}" Value="{x:Static local:GalleryLayout.Tiles}">
                                             <Setter Property="ItemTemplate" Value="{StaticResource ImageTileTemplate}" />
                                             <Setter Property="ItemsPanel" Value="{StaticResource ImageTilePanel}" />

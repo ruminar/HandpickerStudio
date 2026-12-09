@@ -1,4 +1,64 @@
 {
+  "CutImageFiles": {
+    "ja": "切り取り",
+    "en": "Cut",
+    "zh-Hans": "剪切"
+  },
+  "PasteImageFiles": {
+    "ja": "画像ファイルを貼り付け",
+    "en": "Paste image files",
+    "zh-Hans": "粘贴图像文件"
+  },
+  "CopyImageFileNames": {
+    "ja": "ファイル名をコピー",
+    "en": "Copy file names",
+    "zh-Hans": "复制文件名"
+  },
+  "CopyImageFilePaths": {
+    "ja": "ファイルパスをコピー",
+    "en": "Copy file paths",
+    "zh-Hans": "复制文件路径"
+  },
+  "SelectImageInExplorer": {
+    "ja": "エクスプローラーで選択",
+    "en": "Select in File Explorer",
+    "zh-Hans": "在文件资源管理器中选中"
+  },
+  "OnlyImageFileCopied": {
+    "ja": "画像データを準備できなかったため、元ファイルをコピーしました。\n{0}",
+    "en": "Copied the original file because image data could not be prepared.\n{0}",
+    "zh-Hans": "无法准备图像数据，已复制原文件。\n{0}"
+  },
+  "FileTransferMoved": {
+    "ja": "移動 {0:N0} 件 / スキップ {1:N0} 件 / 未完了 {2:N0} 件",
+    "en": "Moved: {0:N0} / Skipped: {1:N0} / Incomplete: {2:N0}",
+    "zh-Hans": "已移动 {0:N0} 个 / 已跳过 {1:N0} 个 / 未完成 {2:N0} 个"
+  },
+  "FileTransferCopied": {
+    "ja": "コピー {0:N0} 件 / スキップ {1:N0} 件 / 失敗 {2:N0} 件",
+    "en": "Copied: {0:N0} / Skipped: {1:N0} / Failed: {2:N0}",
+    "zh-Hans": "已复制 {0:N0} 个 / 已跳过 {1:N0} 个 / 失败 {2:N0} 个"
+  },
+  "RenameImageFile": {
+    "ja": "画像ファイル名の変更",
+    "en": "Rename image file",
+    "zh-Hans": "重命名图像文件"
+  },
+  "ImageFileName": {
+    "ja": "ファイル名（拡張子を除く）",
+    "en": "File name without extension",
+    "zh-Hans": "文件名（不含扩展名）"
+  },
+  "RenameArchiveImageNotice": {
+    "ja": "この画像をOutputに戻す場合は、変更後のファイル名が使われます。",
+    "en": "If this image is restored to Output, it will keep the new file name.",
+    "zh-Hans": "如果将此图像恢复到 Output，将使用新的文件名。"
+  },
+  "RenameOutputImageNotice": {
+    "ja": "ファイル名を変更すると、画像が属するCheckpointが変わる場合があります。",
+    "en": "Renaming this image may change its associated checkpoint.",
+    "zh-Hans": "重命名此图像可能会改变其所属的 Checkpoint。"
+  },
   "RunCurrentFolderRules": {
     "ja": "このフォルダ以下で実行",
     "en": "Run for this folder and subfolders",

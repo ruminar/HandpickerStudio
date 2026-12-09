@@ -20,9 +20,16 @@
         </DockPanel>
         <TextBlock DockPanel.Dock="Bottom" Text="{Binding ElementName=Preview, Path=ToolTip}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}" />
         <Border x:Name="ImageViewport" Background="#182032" CornerRadius="5" Padding="6"
-                MouseLeftButtonDown="ToggleExpandedView" ContextMenuOpening="PrepareMenu">
+                MouseLeftButtonDown="ToggleExpandedView" ContextMenuOpening="PrepareMenu"
+                PreviewMouseLeftButtonDown="ImageDragPress" PreviewMouseMove="ImageDragMove">
             <Border.ContextMenu>
                 <ContextMenu>
+                    <MenuItem Header="{loc:Text Copy}" InputGestureText="Ctrl+C" Click="CopyCurrentFile" />
+                    <MenuItem Header="{loc:Text CutImageFiles}" InputGestureText="Ctrl+X" Click="CutCurrentFile" />
+                    <MenuItem Header="{loc:Text CopyImageFileNames}" Click="CopyCurrentFileName" />
+                    <MenuItem Header="{loc:Text CopyImageFilePaths}" Click="CopyCurrentFilePath" />
+                    <MenuItem Header="{loc:Text SelectImageInExplorer}" Click="SelectCurrentFileInExplorer" />
+                    <Separator />
                     <MenuItem x:Name="ViewerRecycle" Header="{loc:Text MoveToRecycleBin}" InputGestureText="Delete" Click="RecycleCurrent" />
                     <MenuItem x:Name="ViewerThumbnail" Header="{loc:Text SetAsThumbnail}" Click="SetCurrentThumbnail" />
                 </ContextMenu>

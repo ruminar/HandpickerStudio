@@ -4,7 +4,7 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>HandpickerStudio</AssemblyName>
     <PackageId>HandpickerStudio.Launcher</PackageId>
-    <Version>0.1.7</Version>
+    <Version>0.1.8</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationIcon>../HandpickerStudio/Assets/HandpickerStudio.ico</ApplicationIcon>

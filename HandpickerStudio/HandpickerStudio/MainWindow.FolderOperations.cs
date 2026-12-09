@@ -29,6 +29,9 @@ public partial class MainWindow
                     item.Visibility = IsArchiveLabelFolder(folder) ? Visibility.Visible : Visibility.Collapsed;
                     item.IsEnabled = ready;
                     break;
+                case "FolderPasteFilesCommand":
+                    item.IsEnabled = ready;
+                    break;
                 case "FolderRenameCommand":
                 case "FolderRecycleCommand":
                     item.IsEnabled = editable;
@@ -60,13 +63,22 @@ public partial class MainWindow
             await RestoreArchiveLabelAsync(folder.Name, folder: folder);
     }
 
-    private async void RenameFolder(object sender, RoutedEventArgs e) => await RunFolderMutationAsync(sender, rename: true);
-    private async void RecycleFolder(object sender, RoutedEventArgs e) => await RunFolderMutationAsync(sender, rename: false);
+    private async void RenameFolder(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: FolderTreeNode node })
+            await RunFolderMutationAsync(node, rename: true);
+    }
 
-    private async Task RunFolderMutationAsync(object sender, bool rename)
+    private async void RecycleFolder(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: FolderTreeNode node })
+            await RunFolderMutationAsync(node, rename: false);
+    }
+
+    private async Task RunFolderMutationAsync(FolderTreeNode node, bool rename)
     {
         if (!CanStartProjectFileOperation || viewModel.SelectedProject is not { } project ||
-            sender is not MenuItem { DataContext: FolderTreeNode { Location: { } folder } node } ||
+            node is not { Status.Length: 0, Location: { } folder } ||
             project.Id != folder.ProjectId || !project.Roots.Contains(folder.Root) || FolderOperations.IsProtected(folder))
             return;
 
