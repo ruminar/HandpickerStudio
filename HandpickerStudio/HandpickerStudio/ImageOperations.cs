@@ -6,6 +6,8 @@ using System.Windows.Media.Imaging;
 
 namespace HandpickerStudio;
 
+internal readonly record struct ArchiveFolderKey(Guid RootId, string CheckpointPath, string Label);
+
 internal sealed record ImageTarget(ImageEntry Image, string RootPath, FileStamp Stamp);
 internal sealed record ImageMoveMatch(ImageEntry Image, Checkpoint? Checkpoint, string? Problem);
 
@@ -81,7 +83,7 @@ internal static class ImageOperations
     }
 
     internal static string PrepareArchiveDestination(ImageEntry image, Checkpoint checkpoint, ImageRoot destinationRoot,
-        string label = ArchiveLabels.Default, Dictionary<(Guid RootId, string CheckpointPath), string>? checkpointFolders = null)
+        string label = ArchiveLabels.Default, Dictionary<ArchiveFolderKey, string>? checkpointFolders = null)
     {
         string checkpointFolder = PrepareArchive(checkpoint, destinationRoot, label, checkpointFolders);
         string relativePath = image.RelativePath;
@@ -112,15 +114,14 @@ internal static class ImageOperations
             throw new IOException(UiText.Get("ArchiveImageOutsideManagedFolders"));
 
         string folder = Path.Combine(ArchiveLabels.Prepare(archive, label), ownerFolder);
-        ArchiveDirectory.RequireManagedDirectory(folder);
+        EnsureManagedDirectory(folder);
         if (Path.Exists(Path.Combine(folder, ArchiveDirectory.CheckpointOwnerFileName)))
             throw new IOException(UiText.Format("CouldNotUseTheManagedArchiveFolder", folder));
-        Directory.CreateDirectory(folder);
         return folder;
     }
 
     internal static string PrepareReturnToDefault(string archive, ImageRoot root, string source, string originalOutput,
-        string? checkpointPath, Dictionary<(Guid RootId, string CheckpointPath), string> checkpointFolders)
+        string? checkpointPath, Dictionary<ArchiveFolderKey, string> checkpointFolders)
     {
         string[] parts = Path.GetRelativePath(archive, source).Split(Path.DirectorySeparatorChar, 3);
         string relative = Path.GetRelativePath(root.OutputPath, originalOutput);
@@ -399,7 +400,7 @@ internal static class ImageOperations
     }
 
     private static string PrepareArchive(Checkpoint checkpoint, ImageRoot root, string label,
-        Dictionary<(Guid RootId, string CheckpointPath), string>? checkpointFolders)
+        Dictionary<ArchiveFolderKey, string>? checkpointFolders)
     {
         checkpoint.RequireUniquePath();
         if (!root.Enabled || !checkpoint.Project.Roots.Contains(root) || !Directory.Exists(root.OutputPath))
@@ -411,10 +412,10 @@ internal static class ImageOperations
     }
 
     private static string PrepareCheckpointArchiveFolder(string archive, Guid rootId, string label, string checkpointPath,
-        string safeName, Dictionary<(Guid RootId, string CheckpointPath), string>? checkpointFolders)
+        string safeName, Dictionary<ArchiveFolderKey, string>? checkpointFolders)
     {
         string labelFolder = ArchiveLabels.Prepare(archive, label);
-        var key = (rootId, checkpointPath);
+        var key = new ArchiveFolderKey(rootId, checkpointPath, Path.GetFileName(labelFolder).ToUpperInvariant());
         if (checkpointFolders?.TryGetValue(key, out string? cached) == true &&
             string.Equals(Path.GetDirectoryName(cached), labelFolder, StringComparison.OrdinalIgnoreCase) &&
             Directory.Exists(cached) && FindCheckpointFolders(checkpointPath, [new DirectoryInfo(cached)]).Any())
@@ -432,8 +433,7 @@ internal static class ImageOperations
         string suffix = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(checkpointPath)))[..16];
         safeName = safeName[..Math.Min(safeName.Length, 100)];
         string folder = Path.Combine(labelFolder, $"{safeName}-{suffix}");
-        ArchiveDirectory.RequireManagedDirectory(folder);
-        Directory.CreateDirectory(folder);
+        EnsureManagedDirectory(folder);
         string ownerPath = Path.Combine(folder, ArchiveDirectory.CheckpointOwnerFileName);
         string temporary = ownerPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -453,6 +453,15 @@ internal static class ImageOperations
         return folder;
     }
 
+    private static void EnsureManagedDirectory(string directory)
+    {
+        if (ArchiveDirectory.RequireManagedDirectory(directory))
+            return;
+        Directory.CreateDirectory(directory);
+        if (!ArchiveDirectory.RequireManagedDirectory(directory))
+            throw new DirectoryNotFoundException(directory);
+    }
+
     internal static void CreateBelow(string root, string directory,
         Dictionary<(string Root, string Directory), string[]>? preparedFolders = null)
     {
@@ -460,10 +469,7 @@ internal static class ImageOperations
         if (preparedFolders?.TryGetValue(key, out string[]? prepared) == true)
         {
             foreach (string folder in prepared)
-            {
-                if (!ArchiveDirectory.RequireManagedDirectory(folder))
-                    Directory.CreateDirectory(folder);
-            }
+                EnsureManagedDirectory(folder);
             return;
         }
 
@@ -474,8 +480,7 @@ internal static class ImageOperations
             if (segment == ".")
                 continue;
             current = Path.Combine(current, segment);
-            ArchiveDirectory.RequireManagedDirectory(current);
-            Directory.CreateDirectory(current);
+            EnsureManagedDirectory(current);
             folders?.Add(current);
         }
         if (preparedFolders is not null)

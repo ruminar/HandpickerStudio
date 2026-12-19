@@ -312,9 +312,12 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
 
     internal bool SavePaneTabs(PaneTabsLayout layout) => TrySave(settings with { PaneTabs = layout });
 
-    public async Task ReloadAsync(bool keepGallery = false, Action? beforeGalleryUpdate = null, bool prepareArchive = true)
+    public async Task ReloadAsync(bool keepGallery = false, Action? beforeGalleryUpdate = null, bool prepareArchive = true,
+        bool refreshFolderSeparately = false)
     {
         currentLoad?.Cancel();
+        if (refreshFolderSeparately && IsShowingFolder)
+            commentSearch?.Cancel();
         using var load = new CancellationTokenSource();
         currentLoad = load;
         var token = load.Token;
@@ -376,7 +379,9 @@ internal sealed partial class MainViewModel : INotifyPropertyChanged
             scanWarnings = [.. migrationWarnings, .. catalog.Warnings, .. scan.Warnings];
             NotifyScan();
             beforeGalleryUpdate?.Invoke();
-            await UpdateGalleryAsync();
+            // A tree refresh resolves the surviving folder and reads its live contents after this scan.
+            if (!refreshFolderSeparately || !IsShowingFolder)
+                await UpdateGalleryAsync();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)

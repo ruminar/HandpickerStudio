@@ -258,20 +258,31 @@ public partial class MainWindow
             return;
 
         node.Status = status;
+        if (node.Children.Count == children.Length &&
+            node.Children.Select(child => child.Location).SequenceEqual(children))
+        {
+            if (node.IsTreeRoot)
+                ArrangeFolderRootPairs();
+            return;
+        }
+
         var previous = node.Children.Where(child => child.Location is not null)
             .ToDictionary(child => child.FullPath, StringComparer.OrdinalIgnoreCase);
         var current = children.Select(child => previous.GetValueOrDefault(child.FullPath) is { } existing &&
             existing.FullPath == child.FullPath ? existing : new(child, node)).ToArray();
+        var retained = current.ToHashSet();
         refreshingFolderTree = true;
         try
         {
             for (int index = node.Children.Count - 1; index >= 0; index--)
-                if (!current.Contains(node.Children[index]))
+                if (!retained.Contains(node.Children[index]))
                     node.Children.RemoveAt(index);
             for (int index = 0; index < current.Length; index++)
             {
                 var child = current[index];
-                int existing = node.Children.IndexOf(child);
+                if (index < node.Children.Count && node.Children[index] == child)
+                    continue;
+                int existing = previous.GetValueOrDefault(child.FullPath) == child ? node.Children.IndexOf(child) : -1;
                 if (existing < 0)
                     node.Children.Insert(index, child);
                 else if (existing != index)
@@ -348,7 +359,7 @@ public partial class MainWindow
         if (viewModel.SelectedProject?.Id != projectId)
             return;
         var pairs = folderPairs;
-        await viewModel.ReloadAsync(keepGallery: true, prepareArchive: !viewModel.IsShowingFolder);
+        await viewModel.ReloadAsync(keepGallery: true, prepareArchive: !viewModel.IsShowingFolder, refreshFolderSeparately: true);
         if (viewModel.SelectedProject?.Id != projectId || !ReferenceEquals(pairs, folderPairs))
             return;
 

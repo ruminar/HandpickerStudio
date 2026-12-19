@@ -254,6 +254,27 @@ static void TestUnfilteredArchive(string workspace)
     Check(!File.Exists(png) && !File.Exists(noComment) && new[] { unassigned, today, added }.All(File.Exists),
         "unfiltered execution moves the fixed eligible set only");
 
+    string blocked = Save("20200101", "image_Cat_0004.png");
+    string last = Save("20200101", "image_Cat_0005.png");
+    var retryPlan = ArchiveHistory.PlanByComment([project], project, [], null, [], default);
+    string late = Save("20200101", "image_Cat_0006.png");
+    using var cancel = new CancellationTokenSource();
+    using (File.Open(blocked, FileMode.Open, FileAccess.Read, FileShare.None))
+    {
+        ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => false, null, plan: retryPlan,
+            token: cancel.Token, reportProgress: update =>
+            {
+                if (update is { Stage: ArchiveProgressStage.Moving, Processed: 2 })
+                    cancel.Cancel();
+            });
+    }
+    Check(cancel.IsCancellationRequested && !File.Exists(added) && new[] { blocked, last, late }.All(File.Exists),
+        "a locked candidate and cancellation preserve the failed, pending and unapproved files");
+    ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => false, null, plan: retryPlan);
+    Check(!File.Exists(blocked) && !File.Exists(last) && File.Exists(late) &&
+        Directory.GetFiles(root.ArchivePath, Path.GetFileName(added), SearchOption.AllDirectories).Length == 1,
+        "retry skips an already moved image and never admits later additions");
+
     string Save(string folder, string name)
     {
         string directory = Directory.CreateDirectory(Path.Combine(output, folder)).FullName;
@@ -1218,7 +1239,7 @@ static void TestArchiveFolderReuse(string workspace)
     var root = new ImageRoot(Guid.NewGuid(), "Root", output, Path.Combine(workspace, "Archive"), true);
     var project = new Project(Guid.NewGuid(), "Folder reuse", models, "", "", [root]);
     var checkpoint = new Checkpoint(project, "Known.safetensors", model, "Known");
-    var folders = new Dictionary<(Guid RootId, string CheckpointPath), string>();
+    var folders = new Dictionary<ArchiveFolderKey, string>();
     const string label = "Fantasy";
     const string ownerFile = ArchiveDirectory.CheckpointOwnerFileName;
 
@@ -1228,6 +1249,11 @@ static void TestArchiveFolderReuse(string workspace)
     string labelFolder = Path.GetDirectoryName(original)!;
     string earlier = Directory.CreateDirectory(Path.Combine(labelFolder, "00-earlier")).FullName;
     File.Copy(Path.Combine(original, ownerFile), Path.Combine(earlier, ownerFile));
+
+    string winter = ImageOperations.PrepareArchiveDestination(first, checkpoint, root, "Winter", folders);
+    Check(folders.Count == 2 && winter != destination &&
+        ImageOperations.PrepareArchiveDestination(first, checkpoint, root, " fantasy ", folders) == destination,
+        "alternating labels reuse their own verified checkpoint folders independent of label casing");
 
     var second = Image(Path.Combine("20200101", "image_Known_0002.jpg"));
     string reused = ImageOperations.PrepareArchiveDestination(second, checkpoint, root, label, folders);
@@ -1244,7 +1270,7 @@ static void TestArchiveFolderReuse(string workspace)
     File.WriteAllText(Path.Combine(original, ownerFile), """{"checkpointRelativePath":"Different.safetensors"}""");
     string rebound = ImageOperations.PrepareArchiveDestination(second, checkpoint, root, label, folders);
     Check(rebound == Path.Combine(renamed, second.RelativePath) &&
-        folders[(root.Id, checkpoint.RelativePath)] == renamed,
+        folders[new(root.Id, checkpoint.RelativePath, label.ToUpperInvariant())] == renamed,
         "a cached archive folder with a changed owner is discovered again before use");
 
     ImageEntry Image(string relative)

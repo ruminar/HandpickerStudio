@@ -50,7 +50,10 @@ internal static partial class ArchiveHistory
         bool includeDefault = automaticDefault || pending?.Values.Any(item => item.SourceArchive is not null) == true;
         var selected = !project.IsIndependent && plan?.Rules is null && plan?.Folder is null && selection is null
             ? null : pending?.Values.Select(item => item.Image).ToLookup(image => image.Root.Id);
-        var (catalog, scan) = ScanForArchive(projects, project, holds, automaticRules is null ? CancellationToken.None : token, includeDefault, selected);
+        // Keep directory enumeration (including reparse-point exclusions and access warnings) on
+        // paths that previously required it. Only approved files need ownership and ordering.
+        var (catalog, scan) = ScanForArchive(projects, project, holds, automaticRules is null ? CancellationToken.None : token,
+            includeDefault, selected, approvedPath: selected is null && pending is not null ? pending.ContainsKey : null);
         if (plan?.Folder is { } folder)
             FolderOperations.Revalidate(folder, token);
         var matchedByRule = new Dictionary<Guid, int>();
@@ -60,7 +63,7 @@ internal static partial class ArchiveHistory
             result.Report(warning);
 
         var checkpoints = EligibleCheckpoints(catalog, selection);
-        var checkpointFolders = new Dictionary<(Guid RootId, string CheckpointPath), string>();
+        var checkpointFolders = new Dictionary<ArchiveFolderKey, string>();
         var sources = new HashSet<CleanupSource>();
         var archiveLocations = new Dictionary<Guid, string>();
         if (automaticRules is not null)
@@ -256,7 +259,7 @@ internal static partial class ArchiveHistory
         var referenceRoots = ReferenceRootCheck.Inspect(project, CancellationToken.None, projects: projects, validateArchiveLayout: true);
         var sources = new HashSet<CleanupSource>();
         var preparedOutputFolders = new Dictionary<(string Root, string Directory), string[]>();
-        var checkpointFolders = new Dictionary<(Guid RootId, string CheckpointPath), string>();
+        var checkpointFolders = new Dictionary<ArchiveFolderKey, string>();
         foreach (string warning in approved.Warnings)
             result.Report(warning);
         for (int index = 0; index < approved.Candidates.Length; index++)

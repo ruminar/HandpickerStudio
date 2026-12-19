@@ -121,10 +121,14 @@ internal sealed partial class MainViewModel
         try
         {
             var cache = GalleryCache;
-            var result = await Task.Run(() => SearchComments(project, candidates, terms, cache, search.Token), search.Token);
+            var order = galleryOrder;
+            var result = await Task.Run(() => SearchComments(project, candidates, terms, cache, order, search.Token), search.Token);
             if (ReferenceEquals(commentSearch, search) && !search.IsCancellationRequested)
             {
-                SetGalleryImages(result.Images, preserveSelection);
+                if (galleryOrder == order)
+                    PublishGalleryImages(result.Images, result.Breakdown, preserveSelection);
+                else
+                    SetGalleryImages(result.Images, preserveSelection);
                 if (result.Unreadable > 0)
                     CommentSearchWarning = UiText.Format("JpegCommentsUnreadable", result.Unreadable);
                 Changed(nameof(CommentSearchWarning));
@@ -141,8 +145,8 @@ internal sealed partial class MainViewModel
         }
     }
 
-    private static (ImageEntry[] Images, int Unreadable) SearchComments(Project project, ImageEntry[] candidates,
-        string[] terms, PreviewCache? cache, CancellationToken token)
+    private static (ImageEntry[] Images, string Breakdown, int Unreadable) SearchComments(Project project, ImageEntry[] candidates,
+        string[] terms, PreviewCache? cache, GalleryImageOrder order, CancellationToken token)
     {
         var matches = new List<ImageEntry>();
         int unreadable = 0;
@@ -156,15 +160,19 @@ internal sealed partial class MainViewModel
             }
             catch (Exception error) when (JpegComments.IsReadError(error)) { unreadable++; }
         }
-        return (matches.ToArray(), unreadable);
+        token.ThrowIfCancellationRequested();
+        return (CatalogService.OrderImages(matches, order), FormatGallerySources(matches), unreadable);
     }
 
-    private void SetGalleryImages(ImageEntry[] images, bool preserveSelection)
+    private void SetGalleryImages(ImageEntry[] images, bool preserveSelection) =>
+        PublishGalleryImages(CatalogService.OrderImages(images, galleryOrder), FormatGallerySources(images), preserveSelection);
+
+    private void PublishGalleryImages(ImageEntry[] images, string breakdown, bool preserveSelection)
     {
         if (preserveSelection)
             BeforeFilteredGalleryChange?.Invoke();
-        Images = CatalogService.OrderImages(images, galleryOrder);
-        GallerySourceBreakdown = FormatGallerySources(images);
+        Images = images;
+        GallerySourceBreakdown = breakdown;
         Changed(nameof(Images));
         Changed(nameof(IsGalleryEmpty));
         Changed(nameof(EmptyGalleryMessage));
@@ -197,7 +205,7 @@ internal sealed partial class MainViewModel
         Changed(nameof(GallerySelectionText));
     }
 
-    private static string FormatGallerySources(ImageEntry[] images)
+    private static string FormatGallerySources(IEnumerable<ImageEntry> images)
     {
         int outputCount = 0;
         var archiveCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { [ArchiveLabels.Default] = 0 };

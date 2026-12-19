@@ -200,12 +200,13 @@ internal static partial class ArchiveHistory
         string.Equals(image.ArchiveLabel, ArchiveLabels.Default, StringComparison.OrdinalIgnoreCase);
 
     private static (Catalog Catalog, ImageScan Scan) ScanForArchive(Project[] projects, Project project, HeldLabel[] holds,
-        CancellationToken token, bool includeDefault = false, ILookup<Guid, ImageEntry>? candidates = null, FolderLocation? scope = null)
+        CancellationToken token, bool includeDefault = false, ILookup<Guid, ImageEntry>? candidates = null, FolderLocation? scope = null,
+        Predicate<string>? approvedPath = null)
     {
         var catalog = CatalogService.ReadCatalog(projects, project, token, includeRatings: false);
         return (catalog, CatalogService.ReadImages(project, catalog, project.IsIndependent ? [] : [.. holds, .. catalog.ObservedHolds], token,
             includeArchive: false, archiveLabel: includeDefault ? ArchiveLabels.Default : null, candidates: candidates,
-            projects: projects, scanIndependentImages: project.IsIndependent, scope: scope));
+            projects: projects, scanIndependentImages: project.IsIndependent, scope: scope, approvedPath: approvedPath));
     }
 
     private static Dictionary<string, Checkpoint> EligibleCheckpoints(Catalog catalog, HashSet<string>? selection) =>

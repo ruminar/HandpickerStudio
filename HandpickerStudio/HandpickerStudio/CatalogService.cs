@@ -285,10 +285,12 @@ internal static partial class CatalogService
 
     public static ImageScan ReadImages(Project active, Catalog catalog, HeldLabel[] holds, CancellationToken token,
         bool includeArchive = true, string? archiveLabel = null, ILookup<Guid, ImageEntry>? candidates = null,
-        bool prepareArchive = true, Project[]? projects = null, bool scanIndependentImages = false, FolderLocation? scope = null)
+        bool prepareArchive = true, Project[]? projects = null, bool scanIndependentImages = false, FolderLocation? scope = null,
+        Predicate<string>? approvedPath = null)
     {
         List<ImageEntry> images = [];
         List<RootStatus> roots = [];
+        HashSet<string>? archiveOwners = null;
         var referenceRoots = ReferenceRootCheck.Inspect(active, token, projects: projects, validateArchiveLayout: true);
         var warnings = referenceRoots.Conflicts.Select(conflict => conflict.Message).ToList();
         var holdPaths = holds.Select(hold => hold.OutputPath).Distinct(StringComparer.OrdinalIgnoreCase).ToDictionary(path => path,
@@ -320,8 +322,12 @@ internal static partial class CatalogService
             if (referenceRoots.ArchiveErrors.TryGetValue(root.Id, out var archiveError))
                 warnings.Add(archiveError);
             else if (!active.IsIndependent && (includeArchive || outputAvailable && archiveLabel is not null))
-                ReadArchive(root, catalog.Checkpoints, images, warnings,
-                    prepareArchive && candidates is null && includeArchive && outputAvailable, token, archiveLabel, selected);
+            {
+                archiveOwners ??= catalog.Checkpoints.Where(item => !item.SharedRelativePath)
+                    .Select(item => item.RelativePath).ToHashSet(StringComparer.Ordinal);
+                ReadArchive(root, archiveOwners, images, warnings,
+                    prepareArchive && candidates is null && includeArchive && outputAvailable, token, archiveLabel, selected, approvedPath);
+            }
             if (!outputAvailable || (!includeArchive && archiveError is not null))
             {
                 roots.Add(new(root, !outputAvailable ? UiText.Get("CouldNotVerifyOutput") : UiText.Get("CouldNotVerifyArchive")));
@@ -339,15 +345,11 @@ internal static partial class CatalogService
             var held = holds.Where(item => WorkspacePaths.Overlap(holdPaths[item.OutputPath], outputPath))
                 .ToLookup(item => item.Label, StringComparer.OrdinalIgnoreCase);
             var unconfirmed = catalog.UnconfirmedOutputs.Where(path => WorkspacePaths.Overlap(path, outputPath)).ToArray();
-            var outputFiles = selected is null
-                ? EnumerateFileInfo(root.OutputPath, error => warnings.Add(UiText.Format("OutputFor", root.Name, error)), token)
-                : selected.Where(image => !image.FromArchive).Select(image => new FileInfo(image.FullPath));
-            foreach (var file in outputFiles)
+            var outputFiles = ScanImageFiles(root.OutputPath, selected, fromArchive: false,
+                error => warnings.Add(UiText.Format("OutputFor", root.Name, error)), token, approvedPath);
+            foreach (var (path, version) in outputFiles)
             {
                 token.ThrowIfCancellationRequested();
-                string path = file.FullName;
-                if (!IsImage(path))
-                    continue;
 
                 string relativePath = RelativePath(root.OutputPath, path);
                 string physicalPath = Path.Combine(outputPath, relativePath.Replace('/', Path.DirectorySeparatorChar));
@@ -377,7 +379,7 @@ internal static partial class CatalogService
                     reason += " · " + string.Join("、", matches.Select(item => $"{item.Project.Name}/{item.RelativePath}"));
                 var legacyHolds = onlyLegacy && isComplete && matches is [var current] && current.Project.Id == active.Id ? imageHolds : null;
                 images.Add(new(path, relativePath, $"{root.Name} / Output", owner, reason, root, false,
-                    matches.Where(item => item.Project.Id == active.Id).Select(item => item.RelativePath).ToArray(), legacyHolds, ReadImageVersion(file),
+                    matches.Where(item => item.Project.Id == active.Id).Select(item => item.RelativePath).ToArray(), legacyHolds, version,
                     HasNoCheckpointMatch: matches.Length == 0 && !isHeld && isComplete));
             }
             roots.Add(new(root, previousWarnings == warnings.Count ? UiText.Get("Connected") : UiText.Get("SomeItemsCouldNotBeRead")));
@@ -399,9 +401,9 @@ internal static partial class CatalogService
             .ThenBy(image => image.Location, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    private static void ReadArchive(ImageRoot root, Checkpoint[] checkpoints,
+    private static void ReadArchive(ImageRoot root, HashSet<string> archiveOwners,
         List<ImageEntry> images, List<string> warnings, bool prepare, CancellationToken token,
-        string? archiveLabel, IEnumerable<ImageEntry>? candidates)
+        string? archiveLabel, IEnumerable<ImageEntry>? candidates, Predicate<string>? approvedPath)
     {
         string archive = root.ArchivePath;
         try
@@ -424,7 +426,7 @@ internal static partial class CatalogService
                 if (document.RootElement.ValueKind != JsonValueKind.Object ||
                     !document.RootElement.TryGetProperty("checkpointRelativePath", out var key) || key.ValueKind != JsonValueKind.String)
                     return null;
-                return checkpoints.FirstOrDefault(checkpoint => !checkpoint.SharedRelativePath && checkpoint.RelativePath == key.GetString())?.RelativePath;
+                return archiveOwners.TryGetValue(key.GetString()!, out var owner) ? owner : null;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
             {
@@ -441,15 +443,11 @@ internal static partial class CatalogService
         if (archiveLabel is not null && !DirectoryAvailable(scanRoot,
             error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), allowMissing: true, rejectLink: true))
             return;
-        var archiveFiles = candidates is null
-            ? EnumerateFileInfo(scanRoot, error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), token)
-            : candidates.Where(image => image.FromArchive).Select(image => new FileInfo(image.FullPath));
-        foreach (var file in archiveFiles)
+        var archiveFiles = ScanImageFiles(scanRoot, candidates, fromArchive: true,
+            error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), token, approvedPath);
+        foreach (var (path, version) in archiveFiles)
         {
             token.ThrowIfCancellationRequested();
-            string path = file.FullName;
-            if (!IsImage(path))
-                continue;
 
             string relativePath = RelativePath(archive, path);
             string[] parts = relativePath.Split('/', 3);
@@ -474,8 +472,29 @@ internal static partial class CatalogService
             images.Add(new(path, relativePath, $"{root.Name} / Archive / {label}", owner,
                 owner is null ? UiText.Get(unclassified ? "ArchivedAsUnassigned" : "CouldNotDetermineWhichCheckpointOwnsTheArchived") : null,
                 root, true, owner is null ? [] : [owner],
-                ContentVersion: ReadImageVersion(file), ArchiveLabel: label));
+                ContentVersion: version, ArchiveLabel: label));
         }
+    }
+
+    private static IEnumerable<(string Path, ImageVersion? Version)> ScanImageFiles(string directory,
+        IEnumerable<ImageEntry>? candidates, bool fromArchive, Action<string> warn, CancellationToken token,
+        Predicate<string>? approvedPath)
+    {
+        if (candidates is not null)
+        {
+            // ContentVersion is a cache hint. ArchiveHistory verifies the live handle and stamp before moving.
+            foreach (var image in candidates)
+            {
+                token.ThrowIfCancellationRequested();
+                if (image.FromArchive == fromArchive && IsImage(image.FullPath))
+                    yield return (image.FullPath, image.ContentVersion);
+            }
+            yield break;
+        }
+
+        foreach (var file in EnumerateFileInfo(directory, warn, token))
+            if (IsImage(file.FullName) && (approvedPath is null || approvedPath(file.FullName)))
+                yield return (file.FullName, approvedPath is null ? ReadImageVersion(file) : null);
     }
 
     internal static ImageVersion? ReadImageVersion(FileInfo file)
