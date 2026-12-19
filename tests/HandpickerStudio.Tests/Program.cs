@@ -247,6 +247,9 @@ static void TestUnfilteredArchive(string workspace)
         projectPlan.Candidates.Select(item => item.Image.FullPath).ToHashSet().SetEquals([png, noComment]) &&
         unassignedPlan.Candidates.Select(item => item.Image.FullPath).SequenceEqual([unassigned]),
         "Archive without a comment filter includes PNG and comment-less JPEG while still respecting scope and date");
+    Check(currentPlan.Candidates.Concat(projectPlan.Candidates).Concat(unassignedPlan.Candidates)
+            .All(candidate => candidate.Image.ContentVersion is null),
+        "unfiltered Archive captures file identity without loading gallery or comment-cache attributes");
     Check(ArchiveHistory.PlanByComment([project], project, [], null, ["match"], default).Candidates.Length == 0,
         "with a filter, non-JPEG and comment-less images remain excluded");
     string added = Save("20200101", "image_Cat_0003.png");
@@ -318,6 +321,19 @@ static void TestRelabelDefaultArchive(string workspace)
         CatalogService.ReadImages(project, CatalogService.ReadCatalog([project], project, default), [], default)
             .Images.Single(item => item.FullPath == relabelled).ArchiveLabel == "Snow",
         "relabel moves matching default images and leaves unmatched and unassigned images alone");
+    var changedOwnerPlan = ArchiveHistory.PlanLabelRestore(project, "Snow", default, returnToDefault: true);
+    var changedOwnerCandidate = changedOwnerPlan.Candidates.Single(item => item.Source.FullPath == relabelled);
+    string ownerMarker = Path.Combine(root.ArchivePath, "Snow",
+        Path.GetRelativePath(Path.Combine(root.ArchivePath, "Snow"), relabelled).Split(Path.DirectorySeparatorChar)[0],
+        ArchiveDirectory.CheckpointOwnerFileName);
+    byte[] savedOwner = File.ReadAllBytes(ownerMarker);
+    File.WriteAllText(ownerMarker, """{"checkpointRelativePath":"Other.safetensors"}""");
+    ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, null,
+        restorePlan: changedOwnerPlan with { Candidates = [changedOwnerCandidate] });
+    Check(File.Exists(relabelled) && !File.Exists(defaultMatch),
+        "returning to default rejects an owner changed after the plan even when the image is unchanged");
+    File.WriteAllBytes(ownerMarker, savedOwner);
+
     File.WriteAllText(defaultMatch, "existing image");
     var revert = ArchiveHistory.PlanLabelRestore(project, "Snow", default, returnToDefault: true);
     ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, null, restorePlan: revert);
@@ -346,6 +362,13 @@ static void TestRelabelDefaultArchive(string workspace)
         includeDefault: true);
     ArchiveHistory.Run(history, [project], project, [], null, false, (_, _) => true, null, plan: unknown, label: "Unassigned");
     revert = ArchiveHistory.PlanLabelRestore(project, "Unassigned", default, returnToDefault: true);
+    string unassignedMarker = Path.Combine(root.ArchivePath, "Unassigned", ArchiveDirectory.UnassignedFolderName,
+        ArchiveDirectory.CheckpointOwnerFileName);
+    File.WriteAllText(unassignedMarker, """{"checkpointRelativePath":"Known.safetensors"}""");
+    ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, null, restorePlan: revert);
+    Check(File.Exists(revert.Candidates.Single().Source.FullPath) && !File.Exists(defaultUnassigned),
+        "returning to default rejects a new owner marker in an unassigned source folder");
+    File.Delete(unassignedMarker);
     ArchiveHistory.Run(history, [project], project, [], null, true, (_, _) => true, null, restorePlan: revert);
     Check(File.Exists(defaultUnassigned) && Scan().Single(item => item.FullPath == defaultUnassigned).CheckpointPath is null &&
         ArchiveHistory.PlanLabelRestore(project, "DEFAULT", default, returnToDefault: true).Candidates.Length == 0,
@@ -781,6 +804,8 @@ static void TestIndependentArchive(string workspace)
     Check(plan.Independent && plan.Unmatched == 1 && plan.Candidates.Select(item => item.Image.FullPath).ToHashSet()
         .SetEquals([old, defaultInScope]) && plan.Warnings.Contains(UiText.Format("IndependentArchiveDateExcluded", 2)),
         "independent folder sorting includes nested Output and corresponding default images, and excludes today's images and other scopes");
+    Check(plan.Candidates.All(candidate => candidate.Image.ContentVersion is null),
+        "independent sorting without a comment cache skips image versions for Output and default");
     string late = Save(first.OutputPath, "A/late.jpg", "snow");
     ArchiveHistory.Run(history, projects, project, [], null, false, (_, _) => false, null, plan: plan);
     string labelPath = Path.Combine(first.ArchivePath, "Snow", "$$$");

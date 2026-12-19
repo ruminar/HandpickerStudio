@@ -57,6 +57,7 @@ internal static partial class ArchiveHistory
         if (displayedUnassigned is { Count: 0 } && !includeDefault)
             return new(project.Id, [], [], unassignedOnly);
 
+        bool readContentVersion = cache is not null && (terms.Length != 0 || rules?.Any(rule => !rule.MatchAll) == true);
         reportProgress?.Invoke(new(ArchiveProgressStage.Scanning));
         ImageEntry[]? folderImages = null;
         string[] folderWarnings = [];
@@ -66,9 +67,9 @@ internal static partial class ArchiveHistory
                 throw new ArgumentException(UiText.Get("CommentArchivePlanInvalid"));
             FolderOperations.Revalidate(folder, token);
             if (!project.IsIndependent)
-                (folderImages, folderWarnings) = FolderBrowser.ReadImages(folder.Folder, includeSubfolders: true, token);
+                (folderImages, folderWarnings) = FolderBrowser.ReadImages(folder.Folder, includeSubfolders: true, token, readContentVersion);
         }
-        var (catalog, scan) = ScanForArchive(projects, project, holds, token, includeDefault,
+        var (catalog, scan) = ScanForArchive(projects, project, holds, token, readContentVersion, includeDefault,
             folderImages?.ToLookup(image => image.Root.Id), project.IsIndependent ? folder?.Folder : null);
         var checkpoints = EligibleCheckpoints(catalog, selection);
         if (rules is not null && selection?.Count == 1 && checkpoints.Count == 0)
@@ -200,13 +201,14 @@ internal static partial class ArchiveHistory
         string.Equals(image.ArchiveLabel, ArchiveLabels.Default, StringComparison.OrdinalIgnoreCase);
 
     private static (Catalog Catalog, ImageScan Scan) ScanForArchive(Project[] projects, Project project, HeldLabel[] holds,
-        CancellationToken token, bool includeDefault = false, ILookup<Guid, ImageEntry>? candidates = null, FolderLocation? scope = null,
-        Predicate<string>? approvedPath = null)
+        CancellationToken token, bool readContentVersion, bool includeDefault = false, ILookup<Guid, ImageEntry>? candidates = null,
+        FolderLocation? scope = null, Predicate<string>? approvedPath = null)
     {
         var catalog = CatalogService.ReadCatalog(projects, project, token, includeRatings: false);
         return (catalog, CatalogService.ReadImages(project, catalog, project.IsIndependent ? [] : [.. holds, .. catalog.ObservedHolds], token,
             includeArchive: false, archiveLabel: includeDefault ? ArchiveLabels.Default : null, candidates: candidates,
-            projects: projects, scanIndependentImages: project.IsIndependent, scope: scope, approvedPath: approvedPath));
+            projects: projects, scanIndependentImages: project.IsIndependent, scope: scope, approvedPath: approvedPath,
+            readContentVersion: readContentVersion));
     }
 
     private static Dictionary<string, Checkpoint> EligibleCheckpoints(Catalog catalog, HashSet<string>? selection) =>

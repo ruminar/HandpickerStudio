@@ -286,7 +286,7 @@ internal static partial class CatalogService
     public static ImageScan ReadImages(Project active, Catalog catalog, HeldLabel[] holds, CancellationToken token,
         bool includeArchive = true, string? archiveLabel = null, ILookup<Guid, ImageEntry>? candidates = null,
         bool prepareArchive = true, Project[]? projects = null, bool scanIndependentImages = false, FolderLocation? scope = null,
-        Predicate<string>? approvedPath = null)
+        Predicate<string>? approvedPath = null, bool readContentVersion = true)
     {
         List<ImageEntry> images = [];
         List<RootStatus> roots = [];
@@ -326,7 +326,8 @@ internal static partial class CatalogService
                 archiveOwners ??= catalog.Checkpoints.Where(item => !item.SharedRelativePath)
                     .Select(item => item.RelativePath).ToHashSet(StringComparer.Ordinal);
                 ReadArchive(root, archiveOwners, images, warnings,
-                    prepareArchive && candidates is null && includeArchive && outputAvailable, token, archiveLabel, selected, approvedPath);
+                    prepareArchive && candidates is null && includeArchive && outputAvailable, token, archiveLabel, selected, approvedPath,
+                    readContentVersion);
             }
             if (!outputAvailable || (!includeArchive && archiveError is not null))
             {
@@ -336,7 +337,7 @@ internal static partial class CatalogService
             if (active.IsIndependent)
             {
                 if (scanIndependentImages && archiveError is null)
-                    ReadIndependentArchiveImages(active.Id, root, selected, scope, archiveLabel, images, warnings, token);
+                    ReadIndependentArchiveImages(active.Id, root, selected, scope, archiveLabel, images, warnings, token, readContentVersion);
                 roots.Add(new(root, UiText.Get(previousWarnings == warnings.Count ? "Connected" : "SomeItemsCouldNotBeRead")));
                 continue;
             }
@@ -346,7 +347,7 @@ internal static partial class CatalogService
                 .ToLookup(item => item.Label, StringComparer.OrdinalIgnoreCase);
             var unconfirmed = catalog.UnconfirmedOutputs.Where(path => WorkspacePaths.Overlap(path, outputPath)).ToArray();
             var outputFiles = ScanImageFiles(root.OutputPath, selected, fromArchive: false,
-                error => warnings.Add(UiText.Format("OutputFor", root.Name, error)), token, approvedPath);
+                error => warnings.Add(UiText.Format("OutputFor", root.Name, error)), token, approvedPath, readContentVersion);
             foreach (var (path, version) in outputFiles)
             {
                 token.ThrowIfCancellationRequested();
@@ -403,7 +404,7 @@ internal static partial class CatalogService
 
     private static void ReadArchive(ImageRoot root, HashSet<string> archiveOwners,
         List<ImageEntry> images, List<string> warnings, bool prepare, CancellationToken token,
-        string? archiveLabel, IEnumerable<ImageEntry>? candidates, Predicate<string>? approvedPath)
+        string? archiveLabel, IEnumerable<ImageEntry>? candidates, Predicate<string>? approvedPath, bool readContentVersion)
     {
         string archive = root.ArchivePath;
         try
@@ -444,7 +445,7 @@ internal static partial class CatalogService
             error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), allowMissing: true, rejectLink: true))
             return;
         var archiveFiles = ScanImageFiles(scanRoot, candidates, fromArchive: true,
-            error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), token, approvedPath);
+            error => warnings.Add(UiText.Format("ArchiveFor", root.Name, error)), token, approvedPath, readContentVersion);
         foreach (var (path, version) in archiveFiles)
         {
             token.ThrowIfCancellationRequested();
@@ -478,7 +479,7 @@ internal static partial class CatalogService
 
     private static IEnumerable<(string Path, ImageVersion? Version)> ScanImageFiles(string directory,
         IEnumerable<ImageEntry>? candidates, bool fromArchive, Action<string> warn, CancellationToken token,
-        Predicate<string>? approvedPath)
+        Predicate<string>? approvedPath, bool readContentVersion)
     {
         if (candidates is not null)
         {
@@ -494,7 +495,7 @@ internal static partial class CatalogService
 
         foreach (var file in EnumerateFileInfo(directory, warn, token))
             if (IsImage(file.FullName) && (approvedPath is null || approvedPath(file.FullName)))
-                yield return (file.FullName, approvedPath is null ? ReadImageVersion(file) : null);
+                yield return (file.FullName, readContentVersion ? ReadImageVersion(file) : null);
     }
 
     internal static ImageVersion? ReadImageVersion(FileInfo file)
@@ -555,7 +556,8 @@ internal static partial class CatalogService
     }
 
     private static void ReadIndependentArchiveImages(Guid projectId, ImageRoot root, IEnumerable<ImageEntry>? selected,
-        FolderLocation? scope, string? label, List<ImageEntry> images, List<string> warnings, CancellationToken token)
+        FolderLocation? scope, string? label, List<ImageEntry> images, List<string> warnings, CancellationToken token,
+        bool readContentVersion)
     {
         if (selected is not null)
         {
@@ -585,7 +587,8 @@ internal static partial class CatalogService
             foreach (var file in EnumerateFileInfo(start, warnings.Add, token))
                 if (IsImage(file.FullName))
                     images.Add(new(file.FullName, RelativePath(basePath, file.FullName), location, null, null, root,
-                        fromArchive, [], ContentVersion: ReadImageVersion(file), ArchiveLabel: fromArchive ? label : null));
+                        fromArchive, [], ContentVersion: readContentVersion ? ReadImageVersion(file) : null,
+                        ArchiveLabel: fromArchive ? label : null));
         }
     }
 

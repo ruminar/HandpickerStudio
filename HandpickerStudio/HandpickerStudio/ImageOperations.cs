@@ -128,13 +128,6 @@ internal static class ImageOperations
         if (parts.Length != 3 || !parts[2].Equals(relative, StringComparison.OrdinalIgnoreCase))
             throw new IOException(UiText.Get("ArchiveImageOutsideManagedFolders"));
 
-        var ownerFolder = new DirectoryInfo(Path.Combine(archive, parts[0], parts[1]));
-        if (!ArchiveDirectory.RequireManagedDirectory(ownerFolder.FullName) ||
-            (checkpointPath is null
-                ? Path.Exists(Path.Combine(ownerFolder.FullName, ArchiveDirectory.CheckpointOwnerFileName))
-                : !FindCheckpointFolders(checkpointPath, [ownerFolder]).Any()))
-            throw new IOException(UiText.Get("ArchiveImageOutsideManagedFolders"));
-
         string destinationFolder = checkpointPath is null ? PrepareUnassignedArchiveFolder(archive, ArchiveLabels.Default, parts[1]) :
             PrepareCheckpointArchiveFolder(archive, root.Id, ArchiveLabels.Default, checkpointPath,
                 CatalogService.SafeName(checkpointPath), checkpointFolders);

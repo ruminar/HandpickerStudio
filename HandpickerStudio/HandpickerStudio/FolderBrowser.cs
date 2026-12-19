@@ -30,7 +30,8 @@ internal static class FolderBrowser
         return children.OrderBy(child => child.Name, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
-    internal static (ImageEntry[] Images, string[] Warnings) ReadImages(FolderLocation folder, bool includeSubfolders, CancellationToken token)
+    internal static (ImageEntry[] Images, string[] Warnings) ReadImages(FolderLocation folder, bool includeSubfolders, CancellationToken token,
+        bool readContentVersion = true)
     {
         RequireDirectory(folder, token);
         var warnings = new List<string>();
@@ -42,7 +43,7 @@ internal static class FolderBrowser
                 continue;
             string relative = Path.GetRelativePath(folder.RootPath, file.FullName).Replace('\\', '/');
             images.Add(new(file.FullName, relative, location, null, null, folder.Root, folder.FromArchive, [],
-                ContentVersion: CatalogService.ReadImageVersion(file)));
+                ContentVersion: readContentVersion ? CatalogService.ReadImageVersion(file) : null));
         }
         return (images.ToArray(), warnings.Distinct().ToArray());
     }

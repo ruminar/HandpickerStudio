@@ -50,10 +50,11 @@ internal static partial class ArchiveHistory
         bool includeDefault = automaticDefault || pending?.Values.Any(item => item.SourceArchive is not null) == true;
         var selected = !project.IsIndependent && plan?.Rules is null && plan?.Folder is null && selection is null
             ? null : pending?.Values.Select(item => item.Image).ToLookup(image => image.Root.Id);
+        bool readContentVersion = cache is not null && activeRules?.Any(rule => !rule.MatchAll) == true;
         // Keep directory enumeration (including reparse-point exclusions and access warnings) on
         // paths that previously required it. Only approved files need ownership and ordering.
         var (catalog, scan) = ScanForArchive(projects, project, holds, automaticRules is null ? CancellationToken.None : token,
-            includeDefault, selected, approvedPath: selected is null && pending is not null ? pending.ContainsKey : null);
+            readContentVersion, includeDefault, selected, approvedPath: selected is null && pending is not null ? pending.ContainsKey : null);
         if (plan?.Folder is { } folder)
             FolderOperations.Revalidate(folder, token);
         var matchedByRule = new Dictionary<Guid, int>();
@@ -279,14 +280,16 @@ internal static partial class ArchiveHistory
                     result.Missing++;
                     continue;
                 }
-                if (source != ReadArchiveSource(root, source.FullPath))
-                    throw new IOException(UiText.Format("TheOutputOrArchiveLocationChanged", source.FullPath));
+                if (!approved.ReturnToDefault)
+                    RevalidateRestoreSource(root, source);
 
                 using var file = VerifiedFile.Open(source.FullPath, source.ArchiveRoot, candidate.Stamp, forMove: true);
                 string destination;
                 string destinationRoot;
                 if (approved.ReturnToDefault)
                 {
+                    // Check the current owner after opening the image, just before preparing the destination.
+                    RevalidateRestoreSource(root, source);
                     destination = ImageOperations.PrepareReturnToDefault(source.ArchiveRoot, root, source.FullPath,
                         source.OutputPath, source.CheckpointPath, checkpointFolders);
                     destinationRoot = source.ArchiveRoot;
@@ -317,6 +320,12 @@ internal static partial class ArchiveHistory
             reportProgress?.Invoke(new(ArchiveProgressStage.CleaningRestoreFolders));
             PruneEmptyDirectories(sources, CatalogService.ReadOutputFolders(projects, CancellationToken.None).Values, result);
         }
+    }
+
+    private static void RevalidateRestoreSource(ImageRoot root, ArchiveSource source)
+    {
+        if (source != ReadArchiveSource(root, source.FullPath))
+            throw new IOException(UiText.Format("TheOutputOrArchiveLocationChanged", source.FullPath));
     }
 
     private static string? RestoreRootProblem(ReferenceRootCheck roots, Guid rootId) =>
